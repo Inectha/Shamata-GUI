@@ -439,10 +439,32 @@ export const StudioModals: React.FC<StudioModalsProps> = (props) => {
         lang={lang}
         uiTheme={props.uiTheme}
         appVersion={props.appVersion}
+        engineLabel={(() => {
+          const shamataEng = props.engineConfigs.find(
+            (e) => e.id === 'builtin-shamata' || e.name.toLowerCase().includes('shamata')
+          );
+          if (shamataEng?.name && /\d+\.\d+/.test(shamataEng.name)) return shamataEng.name;
+          if (shamataEng?.capabilities?.evalNet) {
+            return `Shamata NNUE · ${shamataEng.capabilities.evalNet}`;
+          }
+          return 'Shamata NNUE 1.0.0';
+        })()}
         profile={props.userProfile}
         onChangeLanguage={props.handleChangeLanguage}
         onChangeUiTheme={props.handleChangeUiTheme}
         onSaveProfile={props.handleSaveUserProfile}
+        onQuickStartGoal={(goal, nextProfile) => {
+          props.handleSaveUserProfile(nextProfile);
+          if (goal === 'import_online') {
+            props.setDownloadHubInitialTab('online');
+            props.setShowDownloadHubModal(true);
+            return;
+          }
+          props.applyWorkspacePreset(goal);
+          if (goal === 'analysis') {
+            props.setIsAnalyzing(true);
+          }
+        }}
         onClose={() => {
           if (!props.userProfile.completedOnboarding) {
             props.handleSaveUserProfile({

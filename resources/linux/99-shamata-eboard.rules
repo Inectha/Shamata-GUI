@@ -1,0 +1,10 @@
+# Shamata Chess App — udev rules for Chessnut WebHID E-Boards (Linux)
+# Install to /etc/udev/rules.d/99-shamata-eboard.rules and run:
+#   sudo udevadm control --reload-rules && sudo udevadm trigger
+
+# Chessnut Air / Air+ / Pro / Go (USB HID vendor ID 0x2D80)
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2d80", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTR{idVendor}=="2d80", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+
+# Optional DGT Direct USB Serial (FTDI/CDC ACM) for dialout access (v2.5+)
+SUBSYSTEM=="tty", ATTRS{idVendor}=="0403", ATTRS{idProduct}=="6001", MODE="0660", GROUP="dialout"

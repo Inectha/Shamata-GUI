@@ -2,6 +2,84 @@
 
 All notable changes to **Shamata** are documented in this file.
 
+## [3.0.0] — 2026-12-28
+
+> **Shamata 3.0 Flagship Overview (upgrading from `v2.3.2`):** This release rolls together five milestones into one free, offline-first chess studio: **Studio `1.0.0`** (normalized Piece Surplus X-Ray, live threat overlay, distinct solid-vs-dashed Best-vs-Human arrows, and enum-driven EN/NL Story), **`Standard ↔ Pro` mode + Arena Personas & silent post-game Mind-Replay**, **Desktop & Physical 4-Square E-Board Chess960** (`#0–959`, `X-FEN`, native `K×R`), **Museum Card PNG & Spoiler-Free Coach Worksheet**, **clean-room `Atelier Minimal` 9th piece set**, **Pro-Workflows** (Anti-Prep Health, 3–4 Live Broadcast Grid, sequential Horizon Batch Queue, 20–50 game error patterns & TLS/LAN-guarded Remote UCI), and **honest `Experimental` WebSerial & Web Bluetooth E-Board adapters**.
+
+### E-Board `v3.0` — 4-Field Chess960 Castling on Wood & Clean-Room Web Bluetooth
+- **4-Field Castling Metadata (`src/core/eboard/stateMachine.ts`, `src/core/eboard/types.ts`, `src/components/StudioDockPanels.tsx`):** Upgraded the E-Board FSM to full 4-field castling metadata (`kingFrom`, `rookFrom`, `kingTo`, `rookTo`, `side`), resolving all Chess960 `#0–959` overlap classes (`kingFrom === kingTo`, `rookFrom === rookTo`, `kingTo === rookFrom` swap, `rookTo === kingFrom`) on both `PR` and `SO` boards with targeted LED guidance. Lifted the `v2.5.0` Chess960 E-Board pause gate into a calm `eboard-chess960-ready-pill`.
+- **Clean-Room Web Bluetooth `Experimental` Adapters (`src/core/eboard/adapters/{chessnutBleAdapter,dgtPegasusBleAdapter}.ts`, `useEBoardController.ts`, `EBoardSetupModal.tsx`):** Added zero-native-addon Web Bluetooth adapters for **Chessnut Air / Pro (BLE)** (MIT `EasyLinkSDK` nibble codec, LED bitmask `<= 2.0 Hz`, auto-reconnect) and **DGT Pegasus (BLE)** (64-byte `SO` parser, target-ring LEDs, auto-reconnect), with honest `Experimental` badges and fail-closed `USER_CANCELLED` picker handling.
+
+## [2.6.0] — 2026-12-28
+
+### Multi-Arch CPU Selection, Remote/LAN UCI & Pure-RL Provenance
+- **Runtime SIMD Selector & Provenance (`electron/uci/uciDiscovery.ts`, `electron/main.ts`, `resources/engines/engine-manifest.json`, `EngineManagerModal.tsx`):** Added `detectHostSimdTier()` + `resolveBestBundledEngineBinary()` (`avx512` → `avx2` → `x86-64-v2` / `arm64-neon`), additive provenance & variants in `engine-manifest.json`, `repository_dispatch` + manifest anti-downgrade gate + `cross-os-contract` matrix in `.github/workflows/engine-push-build.yml`, and `58.3M Pure-RL · 100% Original` badge in `EngineManagerModal`.
+- **Opt-In Remote/LAN UCI WebSocket Client (`electron/uci/remoteUciClient.ts`, `electron/main.ts`):** Added zero-dependency RFC 6455 `wss://`/`ws://` + `https://`/`http://` proxy enforcing TLS for public hosts and restricting unencrypted `http:`/`ws:` strictly to loopback/RFC1918 LAN (`127.0.0.1`, `localhost`, `::1`, `10.x`, `192.168.x`, `172.16–31.x`).
+
+### Pro-Workflows, Extra Clean-Room Piece Set & GitHub Pages Hub
+- **Repertoire Health & Anti-Prep (`src/core/repertoireAntiPrep.ts`, `RepertoireStudioModal.tsx`):** Added chapter Health score pill, `Anti-Prep Risk` filter toggle in the Novelty Scanner, and zero-hex cleanup.
+- **Multi-Board Live Strip (`LiveBroadcastStrip.tsx`):** Added `3–4 Grid` toggle (`1280×720` zero-overflow) and throttled `aria-live="polite"` eval-swing announcer.
+- **Horizon ↔ Repertoire Batch Queue (`src/core/horizonBatchQueue.ts`, `HorizonMinimaxModal.tsx`):** Added collapsible sequential worker-isolated batch queue with depth/time cap and Pause/Resume/Cancel controls.
+- **Multi-Game Error Patterns (`src/core/multiGameErrorPatterns.ts`, `StyleErrorReportPanel.tsx`):** Added `20–50` game `phase × clock-bucket` recurring-leak summary strip.
+- **`Atelier Minimal` Piece Set & GitHub Pages Hub (`src/core/minimalPiecesSvg.ts`, `ChessPieces.tsx`, `docs/site/`):** Added clean-room CC0/MIT geometric 12-piece SVG set and CSP-safe EN-first static hub (*10-Second Preview → 60-Second Install*).
+
+## [2.5.0] — 2026-12-28
+
+### Desktop `UCI_Chess960` End-to-End (E-Board Gated Until `v3.0`)
+- **Pure Scharnagl `#0–959` & Native `K×R` Rules (`src/core/chess960.ts`, `src/core/chessRules.ts`, `src/core/gameTree.ts`):** Added `#0–959` generator (`#518 === INITIAL_FEN`), canonical **`X-FEN`** / Chess960 FEN castling letters (`A–H`/`a–h`), native `K×R` UCI castling without `g1/c1` rewrites, 100% PGN round-trip (`[Variant "Chess960"]`, `[SetUp "1"]`, `[FEN "..."]`), and automatic suppression of `ply <= 6` opening-book classification & Polyglot lookup.
+- **UCI Workers, Setup Modal & Board UX (`electron/uciManager.ts`, `electron/uci/uciHorizonWorker.ts`, `electron/lichessBot.ts`, `BoardSetupModal.tsx`, `ChessBoardPanel.tsx`, `StudioDockPanels.tsx`):** Sends `setoption name UCI_Chess960 value true/false` across workers, replays `K×R` safely in Lichess Bot streams, adds `Standard | Chess960` + `#0–959` / *Random* controls inside `BoardSetupModal`, shows monochrome `960 · #SP` badge + dashed castling ring on own rook, and displays a non-blocking E-Board pause banner when a Chess960 game is loaded.
+
+### `SIGILL` Fallback, WebSerial Adapters & Fair-Play Guard
+- **`SIGILL` / `0xC000001D` Guard & `e.code` Shortcuts (`electron/uci/uciParsers.ts`, `electron/uciManager.ts`, `useStudioKeyboardShortcuts.ts`):** Surfaces actionable AVX2/SIMD incompatibility guidance pointing to portable `x86-64-v2` builds, and matches `Digit1..Digit6` `e.code` for macOS/AZERTY safety.
+- **Clean-Room MIT WebSerial Adapters (`src/core/eboard/adapters/{chesslinkSerialAdapter,dgtSerialAdapter}.ts`, `src/core/eboard/fairPlayGuard.ts`, `electron/main.ts`, `EBoardSetupModal.tsx`):** Added zero-native-addon odd-parity Millennium ChessLink and DGT Direct Serial (`0x86`/`0x8E`) stream parsers with chunk-split recovery, explicit fail-closed `select-serial-port` handler, `Experimental` cards in `EBoardSetupModal`, and strict `board:play` vs `bot:play` + fail-closed live fair-play killswitch.
+
+### Museumdruk Game-Card PNG, Pawn-Structure Clustering & Spoiler-Free Coach Worksheet
+- **Pawn-Structure Clustering (`src/core/pawnStructureCluster.ts`, `UnifiedInsightPanel.tsx`):** Automatic EN/NL classification (*IQP*, *Hanging Pawns*, *Carlsbad*, *Maróczy Bind*, *Slav/Caro Wall*, *French Chain*, *King's Indian Chain*, *Symmetric*) with strategic plan hints.
+- **Museumdruk PNG & Spoiler-Free Coach Worksheet (`src/core/museumCardExport.ts`, `src/core/coachWorksheetExport.ts`, `StudioTopBar.tsx`, `useStudioCommands.ts`, `StudioDockPanels.tsx`):** Offline 1080×1350 Canvas PNG card exporter (*"What would you play?"* with contact shadows, `Cormorant Garamond` header, toggleable *"Shamata · free"* signature) and printable A4 Spoiler-Free Coach Worksheet with separate page-break Answer Key.
+- **DPI Toolbar Polish (`src/components/MoveTreePanel.tsx`):** Switched secondary toolbar row to `flex-wrap`, eliminating horizontal scrollbars and right-edge `Collapse` clipping under `125%`/`150%` Windows DPI scaling.
+
+## [2.4.5] — 2026-12-28
+
+### Platform Readiness, `engine-manifest.json` & Windows DPI Gate (Local Items)
+- **`resources/engines/engine-manifest.json`:** Added SHA-256 + capability manifest for bundled `Shamata NNUE 1.0.0` (`gen13-v2-58m`, `schema_version: 2`, `simd: "avx2"`, `chess960: true`), enforced by `pm_status.ps1` and auto-refreshed in `.github/workflows/sync-engine.yml`.
+- **Cross-Platform Linux & macOS Readiness (`package.json`, `resources/linux/99-shamata-eboard.rules`, `electron/uci/uciDiscovery.ts`, `electron/main.ts`):** Added Linux `AppImage`/`deb` build targets, Chessnut WebHID (`0x2D80`) udev rules, OS-aware engine binary discovery with read-only mount-safe `chmod`, OS-aware window chrome (`hiddenInset` traffic-light readiness on macOS), and dark `#161514` window background (eliminating white startup flash).
+- **Windows DPI-Scaling Playwright Gate (`tests/e2e/specs/20-v245-dpi-and-manifest.spec.ts`):** Verifies Dockview tab clipping and layout integrity across `1.25×` and `1.5×` zoom at `1280×720` and `1400×900` in Dark, Light, and Custom Accent themes.
+- **Note:** Online major dependency upgrades (`electron` `36 → 45+` and `dockview-core` `4 → 8+`) remain deferred for an online Dependabot release branch.
+
+## [2.4.0] — 2026-12-28
+
+### Shared Primitives, Monolith Splits & Tokens (Spoor 1)
+- **Shared UI Primitives (`src/components/ui/`):** Added `<ModalShell>`, `<Input>`, `<Select>`, `<DisclosureAdvanced>`, `<BipolarSlider>`, and `<InfoPopover>` / `<FeatureIntroCard>`, canonical eval/WDL formatters (`src/core/evalFormat.ts`, Largest Remainder Method guaranteeing exact `100.0%` sums), and `--sh-wdl-*` / Okabe-Ito `--sh-xray-*` tokens in `src/index.css`.
+- **Top-3 Monolith Splits:** Reduced `ChessBoardPanel.tsx` (`3,074 → ~950` lines via `src/components/board/*` with ref-driven `BoardDragGhost` eliminating `pointermove` 64-square React re-renders), `electron/uciManager.ts` (`2,738 → 1,662` lines via `electron/uci/*`), and `src/hooks/useSparringAndMatch.ts` (`2,145 → ~1,602` lines via `src/hooks/sparring/*`). Tightened `pm_status.ps1` ceilings accordingly.
+- **Zero-Hex Migrations:** Migrated `ShamataStudioPanel.tsx` and `EvalGraphPanel.tsx` off raw hex utility classes (tightening `totalRemainingHex` ratchet `590 → 560`).
+
+### `Standard ↔ Pro`, Piece Impact X-Ray, Live Threat & Enum-Story (Spoor 2)
+- **`Standard ↔ Pro` Experience Mode (`src/core/experienceMode.ts`, `StudioTopBar.tsx`, `useStudioCommands.ts`, `useEngineOrchestrator.ts`):** Added lossless `Standard ↔ Pro` toggle in the `Workspace` menu and `Ctrl+K` (0 new topbar buttons), collapsible *Pro Tools* in `Standard` mode, clean stop of active Horizon searches on `Pro → Standard`, and deduplicated `File` → *Player Profile...*.
+- **Normalized `piece_eval` Surplus X-Ray & Iconic Arrows (`src/core/pieceImpact.ts`, `BoardOverlaysSvg.tsx`, `BoardArrowsLayer.tsx`):** Displays up to 2 MVP (`▲`) and 2 Liability (`▼`) positional surplus badges behind `X-Ray (X)` (`z-[6]`, `#141312` halo, suppressed in mates/checks/KP endgames/advanced passed pawns) and distinct solid Best vs. dashed/ringed `H` Practical Human arrows.
+- **Instant `threat_move`, Spoiler Lock & Enum-Driven EN/NL Story:** Uses live `threat_move` on `T` when not in check (fallback to null-move probe), forces `DynamicContempt=0` during analysis (`200ms` debounce), adds `hidePieceEval` & `suppressLiveRegion` to `computeSpoilerLockState()`, localizes `shamataStory.ts` strictly from canonical enums (`sharpness_tier`, `theme`, `trades_queen`), adds `Practical Trap` badge & Layer-3 v2 telemetry readout in `UnifiedInsightPanel.tsx`, and clamps edge tooltips + adds volatility diamonds in `EvalGraphPanel.tsx`.
+
+### Arena Personas, `DynamicContempt`, Mind-Replay, Keyboard Board & E-Board Wizard (Spoor 3 & 4)
+- **Arena Single-Owner `HumanPacing` & `DynamicContempt` (`PlaySparPanel.tsx`, `SparringMindReplayCard.tsx`, `useSparringAndMatch.ts`):** Added 4 1-click opponent persona pills (*Balanced*, *Attacker*, *Defender*, *Practical*), `<DisclosureAdvanced>` `<BipolarSlider>` `DynamicContempt` (`-100..+100`) with automatic Unrated purity guard when `|dynamicContempt| > 25` or `sparringFocus !== 'Normal'`, native `HumanPacing` (`extraDelayMs: 0`), `150ms` incoming piece slide (`prefers-reduced-motion`-safe), and post-game **Mind-Replay** card (`0` live spoilers).
+- **Main Chessboard Keyboard Move Input (`WCAG 2.1.1 A`) & E-Board 30-Sec Wizard:** Added focusable `chessboard-keyboard-root` (`Arrow` cursor + `Enter`/`Space` move + `Escape` cancel), throttled spoiler-gated `board-sr-announcer`, and 3-step E-Board setup wizard strip with 1-click *Re-sync Board* CTA and *Post-Mortem on Wood* indicator.
+- **New Automated Test Gates:** Added `hardwareTraceReplay.test.ts` (L3 E-Board replay), `gmGoldenAndDatavizGate.test.ts` (12 GM golden positions + 500-triple `100.0%` WDL gate), and Playwright spec `19-v240-studio-arena-a11y.spec.ts`.
+
+## [2.3.2] — 2026-12-28
+
+### Engine `Shamata NNUE 1.0.0` Contract & Live Bugfixes (Spoor 1)
+- **Capabilities & `SHAMATA_JSON` v2 Parser (`src/types/chess.ts`, `electron/uciManager.ts`, `src/hooks/useEngineOrchestrator.ts`):** Added `parseShamataCapabilities` (`schema_version`, `eval_net`, `simd`, `chess960`), backward-compatible v1+v2 `parseShamataStudioJson` fields (`seldepth`, `nodes`, `nps`, `time_ms`, `sharpness_tier`, `limit_strength`, `elo`, `sparring_focus`, `threat_move`, `piece_eval`, candidate `depth`/`risk_tier`/`tension_cp`/`theme`), and silent `studioReport` capture in `PersistentUciPlayWorker` (zero live spoilers).
+- **Embedded-First `EvalFile`, `MoveOverhead` & Profile Defaults (`electron/uciManager.ts`, `src/core/shamataProfiles.ts`):** Added `evalFileDefaultIsEmbedded` guard across all UCI workers, fixed `MoveOverhead` matching for both `'moveoverhead'` and `'move overhead'`, and added `DynamicContempt: 0` + `HumanPacing` to `shamataProfiles.ts`.
+- **Dynamic Engine Manager (`src/components/EngineManagerModal.tsx`):** Removed hardcoded `gen11_c768.nnue`, wired dynamic `capabilities.evalNet` + `SIMD` / `Chess960` badges, added collapsible *Diagnostics & Background* (`TelemetryLog` warning + `Ponder`), and migrated raw hex utility classes to `--sh-*`.
+- **Correctness Fixes (`src/core/tablebase.ts`, `src/components/ChessBoardPanel.tsx`, `src/core/soundEffects.ts`):** Fixed Syzygy 50-move DTZ check (`halfmoveClock + |dtz| > 100`) and softened `400..599cp` offline fallback (`isHeuristicFallback`); decoupled `pointercancel` from `handlePointerUp` and fixed `rightDragFrom` effect deps; cleared failed `decodingPromises` entries in `soundEffects.ts`.
+
+### Calm First Impressions, Overhauled Help & 360° Drill (Spoor 2)
+- **Calm `WelcomeModal` (`src/components/WelcomeModal.tsx`, `src/components/StudioModals.tsx`):** Replaced 4 jargon cards with logo, dynamic engine badge, bracketless theme pills (*Espresso*, *Midnight*, *Parchment*, *Porcelain*), 3 direct task-goal buttons (*Analyse a game*, *Practice openings*, *Play & spar* + *Import Lichess / Chess.com*), collapsed optional player profile, offline-privacy reassurance line, and reliable `completedOnboarding` save on close.
+- **Help Manual Overhaul (`src/components/HelpManualModal.tsx`, `HelpDiagrams.tsx`, `src/core/help/*.ts`, `useStudioCommands.ts`):** Defaults to **Basics** with calm 2-column reading, exact audience+query block filtering, `<mark>` search highlighting with auto-scroll, 1-click *Show N results in All Levels* recovery, search clear button, `ArrowLeft`/`ArrowRight` tablist navigation, plain-language beginner prose (removed `gen11_c768.nnue`, `UnifiedInsightPanel`, `AFK_CAP_MS`, `!isTrivialOnePlyHangingDrop`), and `Ctrl+K` direct chapter jumps.
+- **360° Decision Drill (`src/components/TrainingCards.tsx`, `src/hooks/useTrainingSession.ts`):** Added inline 3:1 orientation strip, `A`/`B` keyboard shortcuts, focus move to Next on reveal, colorblind-safe `✓`/`×` icons, visible `Stop` label, completion summary report (`drill-360-report`), and recovery card when `!item`.
+
+### Accessibility, Tactile Tokens & CI/Doc Hardening (Spoor 3 & 4)
+- **WCAG 2.1.1 & 1.4.11 Fixes (`useStudioKeyboardShortcuts.ts`, `src/index.css`, `PlayerRatingModal.tsx`, `StudioTopBar.tsx`, `ThemeStudioModal.tsx`):** Stopped `Space` shortcut from intercepting interactive focused controls; lifted `--sh-border-strong` to `>= 3.0:1` across all 8 studio themes; switched inactive Light Dockview tabs to `var(--sh-text-muted)`; refactored `:root` primary tokens to `color-mix()` (preserving zero `--shamata-accent` in the 8 theme blocks); added `::-moz-range-thumb`, Dockview-safe inset `:focus-visible`, `@media (forced-colors: active)`, Dark (5) / Light (3) Theme Studio grouping, and `role="dialog"` on `PlayerRatingModal`; migrated 6 UI files to 0 raw hex utility classes.
+- **CI, Release & PM Guards (`.github/workflows/*.yml`, `pm_status.ps1`, `AGENTS.md`, `package.json`):** Hard-failed `0xC000001D` in `ci.yml`, added `permissions: contents: read` and Playwright smoke+contrast step, added `Swatinem/rust-cache@v2` + `LICENSE-NNUE.md` copy + engine badge sync in `sync-engine.yml`, added optional SignPath OSS hook in `release.yml`, extended `pm_status.ps1` Doc Hygiene and top-9 monolith growth ceilings, and synced `README.md`, `USER_GUIDE.md`, and `package.json` (`repository`, `2.3.2`).
+
 ## [2.3.1] — 2026-12-24
 
 ### Online Games Import (Lichess & Chess.com)

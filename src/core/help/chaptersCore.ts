@@ -13,7 +13,7 @@ export const CORE_CHAPTERS_EN: HelpChapter[] = [
         audience: 'beginner',
         paragraphs: [
           'Shamata is a local-first desktop chess workbench built for club players, tournament competitors, coaches, commentators, and engine researchers. Every position evaluation, database query, neural-network calculation, and repertoire review runs natively on your PC with zero cloud queues and zero telemetry.',
-          'Out of the box, Shamata bundles the Shamata-NNUE engine (resources/engines/shamata.exe, x86-64-v2 portable build), the gen11_c768.nnue neural network, and the gm2001.bin Polyglot opening book (30,416 entries).',
+          'Out of the box, Shamata bundles Shamata NNUE 1.0.0 (with the embedded gen13-v2-58m neural network, trained purely by reinforcement learning self-play) and the gm2001.bin Polyglot opening book (30,416 entries).',
         ],
         table: {
           headers: ['Edition', 'Recommended For', 'Key Capabilities'],
@@ -39,7 +39,7 @@ export const CORE_CHAPTERS_EN: HelpChapter[] = [
           },
           {
             name: 'Quick Studio Environment Pills',
-            defaultRange: 'Dark / Midnight / Light / Porcelain',
+            defaultRange: 'Espresso / Midnight / Parchment / Porcelain',
             description: 'Previews and applies one of the 4 flagship environments immediately. All 8 environments are available inside Theme & Style Studio.',
           },
           {
@@ -146,6 +146,31 @@ export const CORE_CHAPTERS_EN: HelpChapter[] = [
         ],
         technicalNote: 'Custom layouts persist under CUSTOM_LAYOUT_SCHEMA_VERSION = 4. Legacy v3 layouts are migrated automatically via pure migrateLayoutV3ToV4() and normalizeLegacyPresetId(), normalizing old presets (studio, focus, preparation, play, lichess-bot) cleanly into the 4-pillar model without losing saved positions.',
       },
+      {
+        heading: 'Standard vs. Pro Mode, Keyboard Board, Piece Impact & Mind-Replay (v2.4)',
+        audience: 'beginner',
+        paragraphs: [
+          'Switch between Standard and Pro inside the Workspace menu or Ctrl+K to hide specialist tools (Horizon Minimax, Engine Match, Lichess Bot, E-Board) behind Pro Tools while keeping your workspace calm.',
+          'Toggle X-Ray (X) to reveal piece impact badges (▲ strongest active piece, ▼ weakest piece) alongside square control. Best engine moves draw solid arrows; practical human alternatives draw dashed arrows marked H when they differ.',
+          'Focus the main chessboard to move with Arrow keys and Enter/Space (Escape cancels selection). In Play & Spar, pick Balanced, Attacker, Defender, or Practical personas, adjust tuning inside Advanced Opponent Tuning (Unrated guard keeps your Elo pure), and open Post-Game Mind-Replay once the game ends. E-Board Setup now includes a 3-step guide with 1-click Re-sync.',
+        ],
+      },
+      {
+        heading: 'Chess960, Pawn Structures, Museum Cards & Coach Worksheets (v2.5)',
+        audience: 'beginner',
+        paragraphs: [
+          'Open Board -> Setup Position to choose Chess960 (#0–959 or Random). Shamata supports X-FEN castling letters, native king-to-rook castling rings, a calm 960 badge on the board bar, and full PGN round-trip.',
+          'Inside Shamata Studio, recognized pawn structures (such as IQP, Carlsbad, Maróczy Bind, or French Chain) appear with a concise plan hint. Export a 1080×1350 Museum Card PNG or a printable Spoiler-Free Coach Worksheet (with a separate Answer Key page) from the File menu or Ctrl+K.',
+        ],
+      },
+      {
+        heading: 'Pro-Workflows, Atelier Minimal & E-Board v3.0 (v2.6–v3.0)',
+        audience: 'advanced',
+        paragraphs: [
+          'Repertoire Studio includes a Health score pill and an Anti-Prep Risk filter in the Novelty Scanner. Live Broadcasts supports a 3–4 board compact grid with throttled swing announcements. Horizon Minimax includes a collapsible Repertoire Batch Queue (sequential worker isolation with Pause/Resume/Cancel), and Style & Error Report adds a 20–50 game recurring error-pattern summary.',
+          'Shamata v3.0 adds the clean-room geometric Atelier Minimal piece set, secure Remote/LAN UCI WebSocket support (wss:// or loopback/LAN ws://), 4-square physical Chess960 castling on E-Boards, and Experimental Web Bluetooth adapters for Chessnut BLE and DGT Pegasus.',
+        ],
+      },
     ],
   },
   {
@@ -163,8 +188,8 @@ export const CORE_CHAPTERS_EN: HelpChapter[] = [
         },
         controls: [
           {
-            name: 'Evaluation Bar ([data-eval-bar])',
-            description: 'Displays White/Black advantage using an exponential logistic scale. Shows forced mates as +M1 / -M1. During First Your Plan, locks to data-spoiler-locked="true" with aria-hidden="true" and zero numerical cp text in the DOM.',
+            name: 'Evaluation Bar',
+            description: 'Displays White/Black advantage on a smooth visual scale. Shows forced mates as +M1 / -M1. During First Your Plan, the bar stays locked and hides all numerical scores until you play a candidate move or click Reveal.',
           },
           {
             name: 'Board Bars Mode (Board menu)',
@@ -299,12 +324,12 @@ export const CORE_CHAPTERS_EN: HelpChapter[] = [
   {
     id: 'engines',
     group: 'analysis',
-    title: '5. Multi-Engine Studio, UnifiedInsightPanel & EvalGraph',
+    title: '5. Multi-Engine Studio, Insight Panel & EvalGraph',
     subtitle: 'All UCI options, SHAMATA_JSON 2.0 telemetry, ObjWDL vs HumanWDL, Time-Trouble Risk, and Last Book Move',
     badge: 'Technical',
     blocks: [
       {
-        heading: 'UnifiedInsightPanel & SHAMATA_JSON 2.0 Pipeline',
+        heading: 'Insight Panel & SHAMATA_JSON 2.0 Pipeline',
         audience: 'advanced',
         diagram: {
           id: 'shamata-json-pipeline',
@@ -325,7 +350,7 @@ export const CORE_CHAPTERS_EN: HelpChapter[] = [
             description: 'Discreet 3-state badge (Low / High / Crit) strictly gated on BOTH [%clk] and [TimeControl] being present. Accounts for increment, opponent clock gap (opp_gap), and move singularity (prevents false alarms on forced recaptures).',
           },
           {
-            name: '+ Add to Repertoire CTA',
+            name: '+ Toevoegen aan Repertoire',
             description: '1-click cross-pillar transfer into Prep / Repertoire preserving full move tree, comments, and current position.',
           },
           {
@@ -365,7 +390,7 @@ export const CORE_CHAPTERS_NL: HelpChapter[] = [
         audience: 'beginner',
         paragraphs: [
           'Shamata is een local-first desktop-schaakwerkbank voor clubspelers, toernooispelers, trainers, commentatoren en engine-onderzoekers. Elke evaluatie, database-zoekopdracht, NNUE-berekening en repertoire-review draait lokaal op jouw pc zonder cloud-wachtrijen of telemetrie.',
-          'Standaard bundelt Shamata de Shamata-NNUE engine (resources/engines/shamata.exe, x86-64-v2 portable build), het gen11_c768.nnue netwerk en het gm2001.bin Polyglot-openingsboek (30.416 stellingen).',
+          'Standaard bundelt Shamata Shamata NNUE 1.0.0 (met het ingebedde gen13-v2-58m neurale netwerk, getraind via zelfspel) en het gm2001.bin Polyglot-openingsboek (30.416 stellingen).',
         ],
         table: {
           headers: ['Editie', 'Aanbevolen voor', 'Belangrijkste functies'],
@@ -391,7 +416,7 @@ export const CORE_CHAPTERS_NL: HelpChapter[] = [
           },
           {
             name: 'Snelle Studio-themaknoppen',
-            defaultRange: 'Dark / Midnight / Light / Porcelain',
+            defaultRange: 'Espresso / Nachtblauw / Perkament / Porselein',
             description: 'Past direct een van de 4 hoofdthema’s toe. Alle 8 thema’s vind je in de Thema & Kleuren Studio.',
           },
           {
@@ -498,6 +523,31 @@ export const CORE_CHAPTERS_NL: HelpChapter[] = [
         ],
         technicalNote: 'Layouts worden opgeslagen onder CUSTOM_LAYOUT_SCHEMA_VERSION = 4. Oudere v3-layouts worden automatisch gemigreerd via migrateLayoutV3ToV4() zonder verlies van opgeslagen posities.',
       },
+      {
+        heading: 'Standaard vs. Pro, Toetsenbordbord, Stuk-impact & Mind-Replay (v2.4)',
+        audience: 'beginner',
+        paragraphs: [
+          'Schakel tussen Standaard en Pro via het menu Werkruimte of Ctrl+K om specialistische tools (Horizon Minimax, Engine Match, Lichess Bot, E-Board) netjes onder Pro-hulpmiddelen te bundelen.',
+          'Zet Röntgen (X) aan voor stuk-impact badges (▲ sterkste actieve stuk, ▼ passiefste stuk) naast veldcontrole. Beste engine-zetten tonen een massieve pijl; praktische mensenkeuzes tonen een gestippelde pijl met H wanneer ze afwijken.',
+          'Focus het hoofdbord om met pijltjestoetsen en Enter/Spatie te zetten (Escape wist je selectie). Kies bij Speel & Spar uit Balans, Aanvaller, Verdediger of Praktisch, stel fijnafstemming in onder Geavanceerde afstemming (automatisch Unrated om je Elo zuiver te houden) en open Mind-Replay na afloop van de partij. E-Board Instellingen toont nu een 3-staps gids met 1-klik Her-sync.',
+        ],
+      },
+      {
+        heading: 'Chess960, Pionstructuren, Museumdruk-kaarten & Werkbladen (v2.5)',
+        audience: 'beginner',
+        paragraphs: [
+          'Open Bord -> Stelling opzetten om Chess960 (#0–959 of Willekeurig) te kiezen. Shamata ondersteunt X-FEN rokadeletters, een gestippelde rokadering op de eigen toren, een rustige 960-badge onder het bord en volledige PGN-opslag.',
+          'In Shamata Studio worden bekende pionstructuren (zoals IQP, Carlsbad, Maróczy-binding of Franse Keten) automatisch herkend met een kort planadvies. Exporteer via Bestand of Ctrl+K een Museumdruk-kaart (.PNG) of een Spoilervrij Coach-werkblad (.HTML) met los antwoordenblad.',
+        ],
+      },
+      {
+        heading: 'Pro-Workflows, Atelier Minimaal & E-Board v3.0 (v2.6–v3.0)',
+        audience: 'advanced',
+        paragraphs: [
+          'Repertoire Studio toont een Gezondheidsscore en een Anti-Prep Risico filter in de Nieuwtjes-scanner. Live Broadcasts biedt een compact 3–4 borden raster met gedoseerde swing-meldingen. Horizon Minimax bevat een inklapbare Repertoire Batch-wachtrij (sequentieel met Pauze/Hervat/Annuleer), en het Stijl- & Foutenrapport voegt een terugkerende foutenanalyse over 20–50 partijen toe.',
+          'Shamata v3.0 voegt de clean-room geometrische stukkenset Atelier Minimaal, beveiligde Remote/LAN UCI WebSocket-ondersteuning (wss:// of loopback/LAN ws://), fysieke 4-velds Chess960-rokade op E-Boards en Experimentele Web Bluetooth-adapters (Chessnut BLE en DGT Pegasus) toe.',
+        ],
+      },
     ],
   },
   {
@@ -515,8 +565,8 @@ export const CORE_CHAPTERS_NL: HelpChapter[] = [
         },
         controls: [
           {
-            name: 'Evaluatiebalk ([data-eval-bar])',
-            description: 'Logistische schaal voor Wit/Zwart-voordeel; geforceerd mat toont +M1 / -M1. Tijdens Eerst jouw plan vergrendelt hij met data-spoiler-locked="true", aria-hidden="true" en nul numerieke cp-tekst in de DOM.',
+            name: 'Evaluatiebalk',
+            description: 'Toont het voordeel voor Wit of Zwart op een rustige visuele schaal; geforceerd mat toont +M1 / -M1. Tijdens Eerst jouw plan blijft de balk vergrendeld zonder getallen totdat je een zet speelt of op Toon klikt.',
           },
           {
             name: 'Bordbalk-modus (Menu Bord)',
@@ -651,12 +701,12 @@ export const CORE_CHAPTERS_NL: HelpChapter[] = [
   {
     id: 'engines',
     group: 'analysis',
-    title: '5. Multi-Engine Studio, UnifiedInsightPanel & EvalGraph',
+    title: '5. Multi-Engine Studio, Inzichtpaneel & EvalGraph',
     subtitle: 'Alle UCI-opties, SHAMATA_JSON 2.0 telemetrie, ObjWDL vs HumanWDL, Time-Trouble Risk en Last Book Move',
     badge: 'Technisch',
     blocks: [
       {
-        heading: 'UnifiedInsightPanel & SHAMATA_JSON 2.0 Pijplijn',
+        heading: 'Inzichtpaneel & SHAMATA_JSON 2.0 Pijplijn',
         audience: 'advanced',
         diagram: {
           id: 'shamata-json-pipeline',
@@ -677,7 +727,7 @@ export const CORE_CHAPTERS_NL: HelpChapter[] = [
             description: 'Subtiele 3-standen badge (Laag / Hoog / Kritiek), strikt alleen zichtbaar als zowel [%clk] als [TimeControl] aanwezig is. Houdt rekening met increment, opp_gap en gedwongen zetten.',
           },
           {
-            name: '+ Add to Repertoire CTA',
+            name: '+ Toevoegen aan Repertoire',
             description: 'Stuurt de huidige stelling en boom met één klik door naar Prep / Repertoire.',
           },
           {

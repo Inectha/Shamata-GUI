@@ -1,10 +1,10 @@
 {
   "version": 2,
-  "lastUpdated": "2026-12-21T23:00:00+01:00",
-  "lastVerifiedRelease": "v2.3.0-rc.1 (E-Board RC Ready — Local Gates Pending Final Verification)",
-  "nextReleaseTarget": "v2.3.0-rc.1 local verification across all 11 gates (pm_status CLEAN, tsc x3, build, vitest, playwright E2E, dist:win NSIS+ZIP+latest.yml, test:e2e:unpacked, PNG Design QA across 8 themes, 0 GPL/trademark hits); ZERO git push / git tag without explicit user approval",
-  "bundledEngine": "Shamata NNUE 0.2.1 (x86-64-v2)",
-  "bundledNet": "gen11_c768.nnue",
+  "lastUpdated": "2026-12-28T13:20:00+01:00",
+  "lastVerifiedRelease": "v3.0.0",
+  "nextReleaseTarget": "Extern: SignPath OSS, remote Inectha/Shamata-NNUE v1.0.0 tag-check & git tag/push (only with explicit approval), physical E-Board Community-Verified traces, online Dependabot majors & macOS notarization",
+  "bundledEngine": "Shamata NNUE 1.0.0 (gen13-v2-58m embedded, schema_version=2, avx2, chess960=true)",
+  "bundledNet": "<embedded> (gen13-v2-58m)",
   "unifiedTeam": {
     "totalSpecialists": 26,
     "guiSpecialists": 15,
@@ -124,12 +124,69 @@
       "area": "src/core/eboard/*, electron/eboardBridge.ts, src/hooks/useEBoardController.ts, src/components/eboard/*, .github/workflows/release.yml, electron/updater.ts, SUPPORTED_EBOARDS.md, THIRD_PARTY_LICENSES.md, .github/ISSUE_TEMPLATE/eboard_trace.yml",
       "summary": "Implemented full E-Board support RC (Option A) with honest 3-tier labeling (Simulator / Experimental / Community-Verified) and 10 WP0 pre-release fixes: 13-state pure FSM (PR+SO, 0-800ms silent transient, 1500ms e1h1->e1g1, 6000ms castling/EP, 1200-1500ms promotion + inverted rook null, SO 1. Nf3 flip, 2-ply OTB lookahead, PAUSED_EXTERNAL_CONTROL), VirtualEBoardAdapter, DgtLiveChessAdapter (Desk Input & dgt-ws Broadcast Source with Shadow-Sync G & zero-reparse liveClocksByGameId), ChessnutHidAdapter (clean-room MIT EasyLinkSDK 0x2D80), loopback SSRF-guarded electron/eboardBridge.ts + non-silent select-hid-device + before-quit/window-all-closed dispose(), OTB FIDE mode (claimable 3x/50 vs auto 5x/75 + DGT king-in-center gestures), EN/NL Move Speech (40ms/120ms/4000ms watchdog, NL->EN fallback, spoiler lock), 2000-entry sanitized Debug Trace + Replay, Design Lead Charter (Okabe-Ito overlay z-[18], P1>P2>P3 slot, zero modal-on-modal, <=2.0 Hz Calm LEDs, 0px disconnected chrome, E-Board Sim roving grid, permanent sr-only announcer), and strict R5 compliance (0 native addons, 0 new runtime deps, unchanged index.html CSP, App.tsx < 2000, CUSTOM_LAYOUT_SCHEMA_VERSION=4, 0 new lightTheme.css rules, prerelease SemVer 2.0.0 updater + release.yml flags).",
       "guard": "pm_status.ps1 + tsc (app/electron/e2e) + build + vitest (src/core/eboard/__tests__/*, licenseHygiene, i18nParity, themeContrastAndTokens, updaterRelaunch) + 16-eboard-simulator-and-livechess.spec.ts + 09-visual-themes-and-contrast.spec.ts + dist:win + test:e2e:unpacked"
+    },
+    {
+      "id": "shamata-nnue-100-design-grill-2026-12-28",
+      "release": "v2.3.2-planning",
+      "area": "electron/uciManager.ts, src/types/chess.ts, src/components/EngineManagerModal.tsx, src/components/ShamataStudioPanel.tsx, src/components/ChessBoardPanel.tsx, src/core/shamataStory.ts, ROADMAP.md, SHAMATA_CONCEPT.md",
+      "summary": "Live probe of bundled Shamata NNUE 1.0.0 (eval_net=gen13-v2-58m embedded, simd=avx2, schema_version=2, chess960=true) + 11-specialist Design Team & PM grill identified: unparsed Capabilities handshake, embedded-first risk in resolveBundledNnueEvalFile, MoveOverhead space bug ('move overhead' vs 'MoveOverhead'), dropped SHAMATA_JSON v2 fields (piece_eval, threat_move, sharpness_tier, risk_tier, theme, tension_cp, seldepth/nodes/nps/time_ms), silent play-worker capture missing, hardcoded gen11_c768.nnue in EngineManagerModal, raw hexes in ShamataStudioPanel & EngineManagerModal, --sh-primary-* warm-bronze leak, and App.tsx at 1,983/2,000 lines. Revised ROADMAP.md (v2.3.2 P0 -> v2.4.0 P1 -> v2.5.0 P2 Desktop Chess960 -> v2.6+/v3.0 P3) with positional surplus normalization for piece_eval, enum-driven EN/NL Story, single-owner HumanPacing, Analysis DynamicContempt=0, and E-Board Chess960 gated until v3.0.",
+      "guard": "Pending v2.3.2/v2.4.0: shamataJsonV2Contract.test.ts + pieceImpact.test.ts + chess960RulesAndPgn.test.ts + zero-hex-leak + Sparring Spoiler-Leak E2E + pm_status.ps1 (0 warnings)"
+    },
+    {
+      "id": "project-wide-vergadering-2026-12-28",
+      "release": "v2.3.2-course-correction",
+      "area": "docs/TEAM_GRILL_2026-12-28_project-evaluatie.md, ROADMAP.md, SHAMATA_CONCEPT.md, .github/workflows/ci.yml, src/core/tablebase.ts, src/components/ChessBoardPanel.tsx, src/core/soundEffects.ts",
+      "summary": "Full 15-GUI-specialist /vergadering evaluated the entire project: capped releases at max 4 workstreams with feature-freeze in v2.3.2 ('Engine 1.0.0, Minuut-1 Rust & Trust'), caught 3 live bugs (tablebase.ts halfmoveClock+|dtz|>100, ChessBoardPanel pointercancel L719 & rightDrag flipped L732, soundEffects permanent decode failure cache), enforced hard-fail 0xC000001D + E2E smoke + least-privilege permissions in ci.yml, gated top-9 monoliths (ChessBoardPanel 3,070 -> <1,200 in v2.4.0 after <ModalShell>/<Input>/<Select> primitives), isolated Linux + Electron/Dockview majors into v2.4.5, moved Museumdruk PNG to v2.5.0, and adopted 2-stage launch (r/ComputerChess after v2.3.2 + SignPath; mainstream after v2.4.0).",
+      "guard": "pm_status.ps1 top-9 monolith growth guard + ci.yml 0xC000001D hard-fail + repo-wide zero-hex Vitest gate + GM Golden Position Suite (12) + Dataviz Edge-Case Gate + @axe-core/playwright"
+    },
+    {
+      "id": "v232-wave1-completed-local",
+      "release": "v2.3.2",
+      "area": "electron/uciManager.ts, src/types/chess.ts, src/core/tablebase.ts, src/core/soundEffects.ts, src/core/shamataProfiles.ts, src/components/{WelcomeModal,HelpManualModal,TrainingCards,EngineManagerModal,ThemeStudioModal,PlayerRatingModal,StudioModals,StudioTopBar}.tsx, src/index.css, .github/workflows/*.yml, pm_status.ps1",
+      "summary": "Completed Wave 1 (v2.3.2) locally: Shamata NNUE 1.0.0 contract (Capabilities handshake, embedded-first EvalFile, MoveOverhead spelling fix, full SHAMATA_JSON v1/v2 parser, silent play-worker capture), 3 live bugfixes, calm 3-goal WelcomeModal, Basics-default 2-column HelpManualModal + <mark> highlight + All Levels recovery + Ctrl+K jumps, 3-phase Drill360Card + completion report, Space WCAG 2.1.1 fix, WCAG 1.4.11 --sh-border-strong >= 3:1 across all 8 themes, 0 raw hexes across migrated modals (ratchet <= 590), ci.yml 0xC000001D hard-fail + Playwright smoke/contrast, README 1.0.0 sync (6 core showcase shots), App.tsx untouched at 1,983 lines.",
+      "guard": "tsc x3 (0) + build (0) + 52/52 Vitest (368/368) + 14/14 Playwright E2E (01/09/13/14/17/18) + PNG read_file QA + pm_status.ps1 (0 warnings)"
+    },
+    {
+      "id": "v240-wave2-primitives-monoliths-studio100",
+      "release": "v2.4.0",
+      "area": "src/components/ui/*, src/components/board/*, electron/uci/*, src/hooks/sparring/*, src/core/{experienceMode,pieceImpact,evalFormat,shamataStory}.ts, src/components/{ShamataStudioPanel,UnifiedInsightPanel,EvalGraphPanel,PlaySparPanel,EBoardSetupModal}.tsx",
+      "summary": "Completed Wave 2 (v2.4.0): shared UI primitives + --sh-wdl-*/--sh-xray-* tokens (hex ratchet 590->560), top-3 monolith splits (ChessBoardPanel 3,074->1,237, uciManager 2,738->~1,676, useSparringAndMatch 2,145->~1,602; App.tsx 1,983), Standard<->Pro mode, piece_eval Surplus X-Ray + live threat_move + Best-vs-Human arrows, enum-driven EN/NL Story, Arena personas + DynamicContempt BipolarSlider (Analysis=0) + single-owner HumanPacing + silent Mind-Replay, keyboard main chessboard + throttled spoiler-gated SR announcer, and E-Board 30-sec wizard.",
+      "guard": "54/54 Vitest (375/375) + 19/19 Playwright (incl. 19-v240-studio-arena-a11y) + 4 PNG read_file inspections + pm_status.ps1 (0 warnings)"
+    },
+    {
+      "id": "v245-wave3-manifest-linux-dpi",
+      "release": "v2.4.5",
+      "area": "resources/engines/engine-manifest.json, resources/linux/99-shamata-eboard.rules, package.json, electron/uci/uciDiscovery.ts, electron/main.ts, .github/workflows/sync-engine.yml, src/components/MoveTreePanel.tsx",
+      "summary": "Completed Wave 3 (v2.4.5 local items): SHA-256 engine-manifest.json enforced by pm_status.ps1 & refreshed by sync-engine.yml, Linux AppImage/deb targets + WebHID udev rules, OS-aware window chrome (#161514, macOS hiddenInset), Windows 125%/150% DPI gate (caught & fixed MoveTreePanel Collapse clipping via flex-wrap). Online Electron/Dockview major bumps kept external.",
+      "guard": "engineManifestAndPlatform.test.ts + 20-v245-dpi-and-manifest.spec.ts + 3 DPI PNG inspections + pm_status.ps1 (0 warnings)"
+    },
+    {
+      "id": "v250-wave4-chess960-webserial-museum",
+      "release": "v2.5.0",
+      "area": "src/core/{chess960,chessRules,gameTree,pawnStructureCluster,museumCardExport,coachWorksheetExport}.ts, src/core/eboard/{fairPlayGuard,adapters/chesslinkSerialAdapter,adapters/dgtSerialAdapter}.ts, electron/{uciManager,lichessBot,main}.ts, electron/uci/{uciParsers,uciHorizonWorker}.ts, src/components/{BoardSetupModal,ChessBoardPanel,StudioDockPanels,StudioTopBar,UnifiedInsightPanel,eboard/EBoardSetupModal}.tsx",
+      "summary": "Completed Wave 4 (v2.5.0 local items): Desktop UCI_Chess960 end-to-end (#0-959 X-FEN, native KxR, PGN round-trip, disable ply<=6 book, monochrome 960·#SP badge, dashed rook castling ring, non-blocking E-Board pause banner), BoardSetupModal zero-hex migration, SIGILL/0xC000001D actionable error, e.code Digit1..6 shortcuts, WebSerial Experimental adapters (ChessLink 7-bit odd-parity & DGT Direct Serial, fail-closed select-serial-port), Fair-Play guard, pawn structure clustering, 1080x1350 Museumdruk PNG, and Spoiler-Free Coach Worksheet.",
+      "guard": "58/58 Vitest (387/387) + Playwright (01, 09, 19, 20, 21) + 4 v2.5.0 PNG inspections + dist:win + unpacked smoke + pm_status.ps1 (0 warnings)"
+    },
+    {
+      "id": "v260-wave5-multiarch-remoteuci-proworkflows",
+      "release": "v2.6.0",
+      "area": "resources/engines/engine-manifest.json, electron/uci/{uciDiscovery,remoteUciClient}.ts, .github/workflows/engine-push-build.yml, src/core/{repertoireAntiPrep,horizonBatchQueue,multiGameErrorPatterns,minimalPiecesSvg}.ts, docs/site/*",
+      "summary": "Completed Wave 5 (v2.6.0): runtime SIMD tier selector (AVX-512/AVX2/x86-64-v2/ARM64 NEON), Pure-RL provenance badge, repository_dispatch + anti-downgrade + cross-os-contract matrix, RFC 6455 Remote/LAN-UCI WebSocket client (TLS/LAN/loopback enforced), Repertoire Health & Anti-Prep filter, 3-4 Multi-Board Live Strip + swing announcer, sequential Horizon Batch Queue, 20-50 game error-pattern summary, clean-room Atelier Minimal piece set (9 sets total), and CSP-safe GitHub Pages hub (docs/site/).",
+      "guard": "v260ProWorkflowsAndArch.test.ts (5/5) + shamata.test.ts (PIECE_SETS=9) + licenseHygiene.test.ts + themeParityAndReliefs.test.ts"
+    },
+    {
+      "id": "v300-wave6-eboard-chess960-and-ble",
+      "release": "v3.0.0",
+      "area": "src/core/eboard/{types,stateMachine,adapters/chessnutBleAdapter,adapters/dgtPegasusBleAdapter}.ts, src/hooks/useEBoardController.ts, src/components/{StudioDockPanels,eboard/EBoardSetupModal}.tsx",
+      "summary": "Completed Wave 6 (v3.0.0): 4-field castleMeta in stateMachine.ts (#0-959 + overlap classes + !kFromOcc AMBIGUOUS_ROOK_OR_CASTLE guard), lifted Chess960 E-Board gate to eboard-chess960-ready-pill, and added clean-room Web Bluetooth Experimental adapters (Chessnut BLE & DGT Pegasus BLE, <=2.0 Hz LEDs, bounded reconnect, fail-closed picker).",
+      "guard": "60/60 Vitest (394/394) + Playwright 22-v300 + PNG read_file QA + dist:win v3.0.0 + unpacked smoke + pm_status.ps1 (0 warnings)"
     }
   ],
   "openLeads": [
-    "ISOLATED / DEFERRED (SANDBOX-GATED): Rebuild/sync Shamata-NNUE 0.2.1 in ../Shamata-NNUE and update Shamata-NNUE/release/SHA256SUMS.txt + remote push/tags (bundled resources/engines/shamata.exe 0.2.1 + gen11_c768.nnue already verified locally via pm_status.ps1)",
-    "ISOLATED / DEFERRED (SANDBOX-GATED): Dependabot npm #4-#8 major upgrades (electron 36.9.5 -> 45.8.0 & dockview-core 4.13.1 -> 8.11.1) deferred to an online/unsandboxed maintenance pass so v2.3.0-rc.1 remains deterministic",
-    "COMMUNITY VERIFICATION (rc.2): Collect physical-hardware E-Board Trace reports via .github/ISSUE_TEMPLATE/eboard_trace.yml before promoting DGT LiveChess or Chessnut models from Experimental to Community-Verified",
-    "OUT OF SCOPE (rc.2 Roadmap): Millennium ChessLink & DGT Direct Serial adapters (Square Off / ChessUp / Evo / Move / Pegasus / Centaur / Lichess Board API / Rust BLE-sidecar remain permanently out of scope)"
+    "P0 v2.3.2: Wire Shamata NNUE 1.0.0 engine contract (Capabilities handshake, embedded-first guard, MoveOverhead spelling fix, full SHAMATA_JSON v2 parser + silent play-worker capture, EngineManagerModal dynamic badge & hex cleanup, pm_status.ps1 Doc Hygiene + sync-engine.yml embedded-first smoke test, runtime AVX2 vs x86-64-v2 portability check)",
+    "P1 v2.4.0: piece_eval positional surplus X-Ray (z-[6], existing X-Ray button), live threat_move (existing Threat button, !isCheck() guard), Best-vs-Human shape coding, enum-driven EN/NL Story, single-owner HumanPacing, <BipolarSlider> DynamicContempt (Analysis=0), silent Mind-Replay (0 live spoilers), Standaard/Pro & Linux AppImage/deb",
+    "P2 v2.5.0: Desktop UCI_Chess960 (native KxR, X-FEN, PGN round-trip, disable ply<=6 book/Polyglot; E-Board stays gated until v3.0), macOS ARM64 + POSIX updater + SIGILL fallback, WebSerial adapters & fair-play Online op hout, and isolated Dependabot npm #4-#8 major pass (electron 36->45+, dockview-core 4->8+)",
+    "COMMUNITY VERIFICATION: Collect physical-hardware E-Board Trace reports via .github/ISSUE_TEMPLATE/eboard_trace.yml before promoting DGT LiveChess or Chessnut models from Experimental to Community-Verified",
+    "ANTI-DOWNGRADE GATE: Confirm tagged Inectha/Shamata-NNUE v1.0.0 before running sync-engine.yml or publishing any GUI release (no git push / git tag without explicit user approval)"
   ]
 }

@@ -53,11 +53,15 @@ if (Test-Path $pkgPath) {
 }
 
 $embeddedNetName = $null
+$bundledEngineVersion = $null
 if (Test-Path $engineExe) {
     $fi = Get-Item $engineExe
     $uciLines = @("uci`nquit" | & $engineExe 2>$null)
     $engineExit = $LASTEXITCODE
     $idLine = ($uciLines | Where-Object { $_ -like 'id name *' } | Select-Object -First 1)
+    if ($idLine -and $idLine -match 'Shamata NNUE\s+([0-9]+\.[0-9]+\.[0-9]+)') {
+        $bundledEngineVersion = $Matches[1]
+    }
     $capLine = ($uciLines | Where-Object { $_ -like 'info string Shamata Capabilities *' } | Select-Object -First 1)
     if ($capLine -and $capLine -match '\beval_net=(\S+)') {
         $embeddedNetName = $Matches[1]
@@ -132,10 +136,17 @@ if (Test-Path $readmeFile) {
     $readmeText = Get-Content $readmeFile -Raw -Encoding UTF8
     $badgeVersion = $version -replace '-', '--'
     $badgeMatch = $readmeText -match ("badge/version-{0}-" -f [regex]::Escape($badgeVersion))
+    $setupMatch = $readmeText -match [regex]::Escape("Shamata-Setup-$version-win-x64.exe")
+    $engineBadgeMatch = $true
+    if ($bundledEngineVersion) {
+        $engineBadgeMatch = $readmeText -match ("badge/engine-Shamata%20NNUE%20{0}-" -f [regex]::Escape($bundledEngineVersion))
+    }
     $oldRepoRef = $readmeText -match 'Inectha/Shamata-Chess-Engine'
-    $docsStatus = if ($badgeMatch -and -not $oldRepoRef) { 'OK' } else { "WARN (badgeMatch=$badgeMatch, oldRepoRef=$oldRepoRef)" }
+    $docsStatus = if ($badgeMatch -and $setupMatch -and $engineBadgeMatch -and -not $oldRepoRef) { 'OK' } else { "WARN (badgeMatch=$badgeMatch, setupMatch=$setupMatch, engineBadgeMatch=$engineBadgeMatch, oldRepoRef=$oldRepoRef)" }
     Write-Host ("README Sync   : {0}" -f $docsStatus)
+    if (-not $setupMatch) { $warnings += "README.md mist actuele downloadnaam Shamata-Setup-$version-win-x64.exe" }
     if (-not $badgeMatch) { $warnings += "README.md versie-badge matcht niet met $version (badge=$badgeVersion)" }
+    if (-not $engineBadgeMatch) { $warnings += "README.md engine-badge matcht niet met Shamata NNUE $bundledEngineVersion" }
     if ($oldRepoRef) { $warnings += "README.md verwijst nog naar Inectha/Shamata-Chess-Engine" }
 }
 
@@ -231,7 +242,7 @@ if ($tmHits.Count -gt 0) {
 }
 
 # Automated Doc-Sync Hygiene Check (no stale NNUE net / engine version references)
-$docFiles = @('README.md', 'USER_GUIDE.md', 'src\core\helpContent.ts')
+$docFiles = @('README.md', 'USER_GUIDE.md', 'src\core\helpContent.ts', 'src\components\EngineManagerModal.tsx', 'src\components\WelcomeModal.tsx')
 $helpDir = Join-Path $appRoot 'src\core\help'
 if (Test-Path $helpDir) {
     $helpFiles = Get-ChildItem -Path $helpDir -Filter '*.ts' -Recurse -File | ForEach-Object {
@@ -244,13 +255,39 @@ foreach ($rel in $docFiles) {
     $fp = Join-Path $appRoot $rel
     if (Test-Path $fp) {
         $docText = Get-Content $fp -Raw -Encoding UTF8
-        if ($docText -match 'gen9_p26\.nnue|Shamata NNUE 0\.1\.0') {
+        if ($docText -match 'gen9_p26\.nnue|gen11_c768\.nnue|Shamata NNUE 0\.[12]\.[01]') {
             $staleDocHits += $rel
         }
     }
 }
 Write-Host ("Doc Hygiene   : {0}" -f $(if ($staleDocHits.Count -eq 0) { 'OK (no stale net/engine refs)' } else { "WARN ($($staleDocHits -join ', '))" }))
 if ($staleDocHits.Count -gt 0) { $warnings += "Verouderde engine/netwerk-verwijzingen gevonden in: $($staleDocHits -join ', ')" }
+
+# Top-9 Monolith Freeze Ceilings (tightened after v2.4.0 splits of ChessBoardPanel, uciManager, useSparringAndMatch)
+$monolithCeilings = @{
+    'src\components\ChessBoardPanel.tsx' = 1250
+    'electron\uciManager.ts' = 1750
+    'src\components\DownloadHubModal.tsx' = 2420
+    'electron\lichessBot.ts' = 2380
+    'src\components\LichessBotPanel.tsx' = 2290
+    'src\hooks\useSparringAndMatch.ts' = 1650
+    'electron\liveBroadcasts.ts' = 2200
+    'electron\main.ts' = 2190
+    'src\components\PlaySparPanel.tsx' = 1960
+}
+$monolithBreaches = @()
+foreach ($mRel in ($monolithCeilings.Keys | Sort-Object)) {
+    $mPath = Join-Path $appRoot $mRel
+    if (Test-Path $mPath) {
+        $mLines = (Get-Content $mPath -Encoding UTF8).Count
+        $cap = $monolithCeilings[$mRel]
+        if ($mLines -gt $cap) {
+            $monolithBreaches += "${mRel} (${mLines} > ${cap})"
+        }
+    }
+}
+Write-Host ("Monolith Caps : {0}" -f $(if ($monolithBreaches.Count -eq 0) { 'OK (all 9 within ceiling)' } else { "WARN ($($monolithBreaches -join ', '))" }))
+if ($monolithBreaches.Count -gt 0) { $warnings += "Monoliet-groei boven v2.3.2-plafond: $($monolithBreaches -join ', ')" }
 
 # R5 Guard: src/App.tsx line count < 2000
 $appTsxFile = Join-Path $appRoot 'src\App.tsx'
@@ -320,6 +357,20 @@ if (Test-Path $releaseWf) {
     $hasPrerelease = ($relText -match 'prerelease:\s*\$\{\{\s*contains\(env\.RELEASE_TAG') -and ($relText -match 'make_latest:')
     Write-Host ("Release Prerel: {0}" -f $(if ($hasPrerelease) { 'OK' } else { 'WARN' }))
     if (-not $hasPrerelease) { $warnings += ".github/workflows/release.yml mist prerelease/make_latest flags" }
+}
+
+# R5 Guard: engine-manifest.json SHA-256 matches bundled shamata.exe
+$manifestFile = Join-Path $appRoot 'resources\engines\engine-manifest.json'
+if (Test-Path $manifestFile) {
+    $mJson = Get-Content $manifestFile -Raw -Encoding UTF8 | ConvertFrom-Json
+    $binPath = Join-Path $appRoot ("resources\engines\{0}" -f $mJson.binary)
+    $actualHash = if (Test-Path $binPath) { (Get-FileHash $binPath -Algorithm SHA256).Hash.ToLower() } else { '' }
+    $hashOk = ($actualHash -ne '') -and ($actualHash -eq $mJson.sha256)
+    Write-Host ("EngineManif.  : {0} (net={1}, simd={2})" -f $(if ($hashOk) { 'OK (SHA-256 match)' } else { 'WARN (SHA-256 mismatch)' }), $mJson.eval_net, $mJson.simd)
+    if (-not $hashOk) { $warnings += "resources/engines/engine-manifest.json SHA-256 matcht niet met $($mJson.binary)" }
+} else {
+    Write-Host "EngineManif.  : WARN (missing engine-manifest.json)"
+    $warnings += "resources/engines/engine-manifest.json ontbreekt"
 }
 
 if ($warnings.Count -gt 0) {

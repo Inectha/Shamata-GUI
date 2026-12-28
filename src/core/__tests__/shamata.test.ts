@@ -1391,7 +1391,7 @@ describe('Shamata Chess Core & Grandmaster Suite', () => {
   it('pakt ZIP-archieven uit voor de Open-Source Download Hub en biedt alle 10 bordthema’s & 5 stukkensets', () => {
     expect(Object.keys(BOARD_THEMES).length).toBe(10);
     expect(BOARD_THEMES.custom).toBeDefined();
-    expect(PIECE_SETS.length).toBe(8);
+    expect(PIECE_SETS.length).toBe(9);
     expect(CURATED_FREE_BOOKS.length).toBeGreaterThanOrEqual(2);
     expect(CURATED_FREE_ENGINES.length).toBeGreaterThanOrEqual(9);
     expect(CURATED_FREE_BOOKS.length).toBeGreaterThanOrEqual(9);

@@ -650,7 +650,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
     >
       {/* PGN, View Mode & Tree Toolbar */}
       <div
-        className={`flex items-center justify-between gap-0.5 overflow-x-auto whitespace-nowrap border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] py-1 ${
+        className={`flex flex-wrap items-center justify-between gap-0.5 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] py-1 ${
           isCompactToolbar ? 'px-1.5' : 'px-2'
         }`}
       >
@@ -820,7 +820,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
 
       {/* On-Demand Display Controls Sub-Toolbar */}
       <div
-        className={`flex items-center justify-between gap-0.5 overflow-x-auto whitespace-nowrap border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] py-1 ${
+        className={`flex flex-wrap items-center justify-between gap-0.5 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] py-1 ${
           isCompactToolbar ? 'px-1.5' : 'px-2'
         }`}
       >

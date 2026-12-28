@@ -119,6 +119,9 @@ export const LiveBroadcastStrip: React.FC<LiveBroadcastStripProps> = ({
   const isNl = lang === 'nl';
   const [alertsOnly, setAlertsOnly] = useState(false);
   const [dramaTriageSort, setDramaTriageSort] = useState(false);
+  const [multiBoardGrid, setMultiBoardGrid] = useState(false);
+  const [swingAnnounceText, setSwingAnnounceText] = useState('');
+  const lastSwingAnnounceRef = useRef(0);
   const [localEdge, setLocalEdge] = useState<BroadcastStripEdge>('top');
   const [dragPreviewEdge, setDragPreviewEdge] = useState<BroadcastStripEdge | null>(null);
   const dragActiveRef = useRef(false);
@@ -254,6 +257,19 @@ export const LiveBroadcastStrip: React.FC<LiveBroadcastStripProps> = ({
     }
     return map;
   }, [alerts]);
+
+  useEffect(() => {
+    const topSwing = alerts.find((a) => a.kind === 'eval-swing');
+    if (!topSwing) return;
+    const now = Date.now();
+    if (now - lastSwingAnnounceRef.current < 2000) return;
+    lastSwingAnnounceRef.current = now;
+    setSwingAnnounceText(
+      isNl
+        ? `Live swing: ${topSwing.white} tegen ${topSwing.black} — ${topSwing.headline}`
+        : `Live swing: ${topSwing.white} vs ${topSwing.black} — ${topSwing.headline}`
+    );
+  }, [alerts, isNl]);
 
   const maxDramaByGameId = useMemo(() => {
     const map = new Map<string, number>();
@@ -647,6 +663,27 @@ export const LiveBroadcastStrip: React.FC<LiveBroadcastStripProps> = ({
         <span>{isNl ? 'Drama-Triage' : 'Drama Triage'}</span>
       </button>
 
+      {!isVertical && (
+        <button
+          type="button"
+          data-testid="broadcast-multiboard-toggle"
+          onClick={() => setMultiBoardGrid((v) => !v)}
+          aria-pressed={multiBoardGrid}
+          title={
+            isNl
+              ? 'Toon 3–4 live borden tegelijk als compact raster op 1280×720'
+              : 'Display 3–4 live boards side-by-side in a compact 1280×720 grid'
+          }
+          className={`inline-flex shrink-0 items-center gap-1 rounded-[3px] border px-1.5 py-0.5 font-mono text-[9px] font-semibold transition ${
+            multiBoardGrid
+              ? 'border-[var(--sh-primary-border)] bg-[var(--sh-primary-bg)] text-[var(--sh-text-primary)]'
+              : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-secondary)] hover:border-[var(--sh-accent-text)] hover:text-[var(--sh-text-primary)]'
+          }`}
+        >
+          <span>{isNl ? '3–4 Grid' : '3–4 Grid'}</span>
+        </button>
+      )}
+
       {alerts.slice(0, 4).map((alert) => {
         const targetGame = gameById.get(alert.gameId);
         const isCritical = alert.severity === 'critical';
@@ -987,22 +1024,38 @@ export const LiveBroadcastStrip: React.FC<LiveBroadcastStripProps> = ({
           {renderAlertsRow()}
         </div>
 
-        {/* Right: Horizontally scrollable mini-board cards */}
-        <div className="flex h-full min-w-0 flex-1 items-center gap-1.5 overflow-x-auto overflow-y-hidden">
-          {displayedGames.length === 0 ? (
-            <div className="px-2 text-[11px] text-[var(--sh-text-muted)]">
-              {alertsOnly
-                ? isNl
-                  ? 'Geen actieve partijen met meldingen.'
-                  : 'No games currently match active alerts.'
-                : isNl
-                  ? 'Wachten op partijen van deze bron...'
-                  : 'Waiting for games from this broadcast source...'}
-            </div>
-          ) : (
-            displayedGames.map(renderGameCard)
-          )}
+        {/* Right: Horizontally scrollable mini-board cards or 3-4 Multi-Board Grid */}
+        <div
+          data-testid="broadcast-swing-announcer"
+          aria-live="polite"
+          className="sr-only"
+        >
+          {swingAnnounceText}
         </div>
+        {multiBoardGrid ? (
+          <div
+            data-testid="broadcast-multiboard-grid"
+            className="grid h-full min-w-0 flex-1 grid-cols-3 gap-1.5 overflow-hidden xl:grid-cols-4"
+          >
+            {displayedGames.slice(0, 4).map(renderGameCard)}
+          </div>
+        ) : (
+          <div className="flex h-full min-w-0 flex-1 items-center gap-1.5 overflow-x-auto overflow-y-hidden">
+            {displayedGames.length === 0 ? (
+              <div className="px-2 text-[11px] text-[var(--sh-text-muted)]">
+                {alertsOnly
+                  ? isNl
+                    ? 'Geen actieve partijen met meldingen.'
+                    : 'No games currently match active alerts.'
+                  : isNl
+                    ? 'Wachten op partijen van deze bron...'
+                    : 'Waiting for games from this broadcast source...'}
+              </div>
+            ) : (
+              displayedGames.map(renderGameCard)
+            )}
+          </div>
+        )}
       </section>
     </>
   );

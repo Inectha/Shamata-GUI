@@ -133,6 +133,46 @@ export const EBoardSetupModal: React.FC<EBoardSetupModalProps> = ({
       tier: 'experimental',
       icon: <Usb className="h-3.5 w-3.5" />,
     },
+    {
+      id: 'millennium-chesslink',
+      name: 'Millennium ChessLink (Serial)',
+      desc:
+        lang === 'nl'
+          ? 'WebSerial 7-bit odd-parity protocol (geen native addons).'
+          : 'WebSerial 7-bit odd-parity codec (zero native addons).',
+      tier: 'experimental',
+      icon: <Usb className="h-3.5 w-3.5" />,
+    },
+    {
+      id: 'dgt-serial',
+      name: 'DGT Direct Serial',
+      desc:
+        lang === 'nl'
+          ? 'Directe DGT USB/Serial dump & delta parser via WebSerial.'
+          : 'Direct DGT USB/Serial dump & delta parser via WebSerial.',
+      tier: 'experimental',
+      icon: <Radio className="h-3.5 w-3.5" />,
+    },
+    {
+      id: 'chessnut-ble',
+      name: 'Chessnut Air / Pro (BLE)',
+      desc:
+        lang === 'nl'
+          ? 'Clean-room Web Bluetooth adapter met LED-bitmask & auto-reconnect.'
+          : 'Clean-room Web Bluetooth adapter with LED bitmask & auto-reconnect.',
+      tier: 'experimental',
+      icon: <Radio className="h-3.5 w-3.5" />,
+    },
+    {
+      id: 'dgt-pegasus-ble',
+      name: 'DGT Pegasus (BLE)',
+      desc:
+        lang === 'nl'
+          ? 'Clean-room Web Bluetooth SO-adapter met doelring-LEDs.'
+          : 'Clean-room Web Bluetooth SO adapter with target-ring LEDs.',
+      tier: 'experimental',
+      icon: <Radio className="h-3.5 w-3.5" />,
+    },
   ];
 
   const handleSelectAdapter = (id: EBoardAdapterId) => {
@@ -174,7 +214,7 @@ export const EBoardSetupModal: React.FC<EBoardSetupModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--sh-bg-app)]/75 p-4 backdrop-blur-[1px]"
       onClick={onClose}
     >
       <div
@@ -206,6 +246,63 @@ export const EBoardSetupModal: React.FC<EBoardSetupModalProps> = ({
 
         {/* Scrollable Body */}
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 text-xs">
+          {/* 3-Step 30-Sec Wizard Strip */}
+          {(() => {
+            const step = !eboard.isActive ? 2 : eboard.isDesynced ? 3 : 3;
+            const steps =
+              lang === 'nl'
+                ? ['1. Kies bord', '2. Verbinden', '3. Controleer sync']
+                : ['1. Select Board', '2. Connect', '3. Verify Sync'];
+            return (
+              <div
+                data-testid="eboard-wizard-steps"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--sh-radius-card,4px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-3 py-2"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  {steps.map((label, idx) => {
+                    const num = idx + 1;
+                    const done = eboard.isActive && !eboard.isDesynced && num <= 3;
+                    const active = num === step && !done;
+                    return (
+                      <span
+                        key={label}
+                        className={`rounded px-2 py-0.5 text-[10.5px] font-medium ${
+                          done
+                            ? 'bg-[var(--sh-status-success-bg)] text-[var(--sh-status-success)]'
+                            : active
+                              ? 'bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text)] ring-1 ring-[var(--sh-border-strong)]'
+                              : 'text-[var(--sh-text-muted)]'
+                        }`}
+                      >
+                        {done ? '✓ ' : ''}
+                        {label}
+                      </span>
+                    );
+                  })}
+                </div>
+                {eboard.isActive && (
+                  <div className="flex items-center gap-1.5">
+                    {eboard.isDesynced ? (
+                      <Button
+                        variant="secondary"
+                        size="xs"
+                        data-testid="eboard-wizard-resync-btn"
+                        onClick={() => eboard.forceSyncBoardToGui()}
+                      >
+                        <RefreshCw className="h-3 w-3" />
+                        <span>{lang === 'nl' ? 'Her-sync bord' : 'Re-sync Board'}</span>
+                      </Button>
+                    ) : (
+                      <Badge variant="subtle" size="xs" statusDot="success">
+                        <span>{lang === 'nl' ? 'Post-Mortem op hout klaar' : 'Post-Mortem on Wood ready'}</span>
+                      </Badge>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
           {/* Adapter Cards (Honest 3-Tier Labels) */}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             {adapters.map((item) => {

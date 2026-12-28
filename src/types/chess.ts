@@ -94,6 +94,7 @@ export type PieceSetId =
   | 'obsidian_gold'
   | 'nordic_frost'
   | 'ink_print'
+  | 'minimal'
   | 'custom_tint';
 export type BoardTextureId = 'none' | 'wood' | 'marble' | 'newspaper' | 'linen' | 'slate';
 export type BoardFrameStyleId = 'none' | 'slim' | 'classic' | 'beveled' | 'gold';
@@ -161,12 +162,30 @@ export interface UciOptionDescriptor {
   vars?: string[];
 }
 
+export interface ShamataCapabilities {
+  schemaVersion: number;
+  evalNet?: string;
+  simd?: string;
+  chess960?: boolean;
+}
+
+export type ShamataSharpnessTier = 'calm' | 'balanced' | 'sharp' | 'critical';
+export type ShamataRiskTier = 'solid' | 'moderate' | 'risky' | 'tightrope';
+
+export interface ShamataPieceEval {
+  sq: string;
+  color: PieceColor;
+  piece: string;
+  delta_cp: number;
+}
+
 export interface ProbedUciEngine {
   ok: boolean;
   path: string;
   detectedName?: string;
   detectedAuthor?: string;
   options: UciOptionDescriptor[];
+  capabilities?: ShamataCapabilities;
   error?: string;
 }
 
@@ -196,6 +215,8 @@ export interface EngineConfig {
   customOptions?: Record<string, string | number | boolean>;
   /** Cached UCI option descriptors discovered by probing this engine */
   probedOptions?: UciOptionDescriptor[];
+  /** Cached Shamata Capabilities handshake metadata */
+  capabilities?: ShamataCapabilities;
   detectedAuthor?: string;
 }
 
@@ -221,26 +242,36 @@ export type ShamataProfileId = 'tournament' | 'sparring' | 'studio';
 
 export interface ShamataStudioCandidate {
   move: string;
+  depth?: number;
   obj_cp: number;
   practical_cp: number;
   risk: number;
+  risk_tier?: ShamataRiskTier;
   fragility?: number;
   volatility_cp?: number;
   depth_jump: number;
   own_gap?: number;
   opp_gap: number;
+  tension_cp?: number;
   root_nodes?: number;
   computer_move: boolean;
   trades_queen?: boolean;
+  theme?: string;
   pv?: string[];
   reason?: string;
 }
 
 export interface ShamataStudioReport {
+  schema_version?: number;
   live?: boolean;
   depth?: number;
+  seldepth?: number;
+  nodes?: number;
+  nps?: number;
+  time_ms?: number;
   sharpness: number;
   sharpness_label: string;
+  sharpness_tier?: ShamataSharpnessTier;
   obj_wdl: [number, number, number];
   human_wdl: [number, number, number];
   engine_move: string;
@@ -248,10 +279,17 @@ export interface ShamataStudioReport {
   human_mode?: boolean;
   style?: string;
   time_pressure?: number;
+  limit_strength?: boolean;
+  elo?: number;
+  sparring_focus?: string;
   eval_net?: string;
   tb_hit?: boolean;
   move_budget_ms?: number;
   ponder_hit?: boolean;
+  threat_move?: string | null;
+  piece_eval?: ShamataPieceEval[];
+  tension_cp?: number;
+  theme?: string;
   headline?: string;
   candidates: ShamataStudioCandidate[];
 }
@@ -271,6 +309,7 @@ export interface EngineLiveState {
   lines: PvLine[];
   detectedName?: string;
   detectedAuthor?: string;
+  capabilities?: ShamataCapabilities;
   studioReport?: ShamataStudioReport | null;
   infoStrings?: string[];
 }
@@ -412,6 +451,9 @@ export interface PlayConfig {
   coachSensitivity?: BlunderCoachSensitivity;
   enginePace: EnginePaceId;
   humanThinkTime?: boolean;
+  stylePreset?: string;
+  sparringFocus?: string;
+  dynamicContempt?: number;
 }
 
 export interface PlaySession {
@@ -443,6 +485,10 @@ export interface PlaySession {
   pendingCoachAlert?: PendingCoachAlert | null;
   enginePace: EnginePaceId;
   humanThinkTime?: boolean;
+  stylePreset?: string;
+  sparringFocus?: string;
+  dynamicContempt?: number;
+  mindReplayByNodeId?: Record<string, ShamataStudioReport>;
   status: 'playing' | 'checkmate' | 'stalemate' | 'draw' | 'timeout' | 'resigned';
   winner?: PieceColor | 'draw';
   reason?: string;
@@ -955,6 +1001,7 @@ export interface ShamataElectronAPI {
     pvUci?: string[];
     elapsedMs?: number;
     appliedElo?: number | null;
+    studioReport?: ShamataStudioReport | null;
     canceled?: boolean;
     error?: string;
   }>;

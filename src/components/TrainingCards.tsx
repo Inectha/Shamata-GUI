@@ -1,5 +1,5 @@
 import { BookmarkPlus, Check, ChevronRight, Lock, ShieldAlert, Target, X } from 'lucide-react';
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { getTurnFromFen, playUciOnFen } from '../core/chessRules';
 import type { Drill360Item, FirstYourPlanItem, ThinkingSkipTag } from '../core/drill360';
 import { t } from '../core/i18n';
@@ -365,8 +365,131 @@ export const Drill360Card: React.FC<Drill360CardProps> = ({
   onStop,
 }) => {
   const isNl = lang === 'nl';
+  const nextBtnRef = useRef<HTMLButtonElement | null>(null);
   const item: Drill360Item | undefined = session.items[session.index];
-  if (!item) return null;
+
+  // Move focus to Next button after answer reveal for smooth keyboard flow
+  useEffect(() => {
+    if (session.revealed && !session.completed) {
+      nextBtnRef.current?.focus();
+    }
+  }, [session.revealed, session.completed, session.index]);
+
+  // Support A / B keyboard shortcuts while choice card is unrevealed
+  useEffect(() => {
+    if (session.completed || session.revealed || !item?.choices) return;
+    const choices = item.choices;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const tgt = e.target as HTMLElement | null;
+      if (
+        tgt &&
+        (tgt.tagName === 'INPUT' ||
+          tgt.tagName === 'TEXTAREA' ||
+          tgt.tagName === 'SELECT' ||
+          tgt.isContentEditable)
+      ) {
+        return;
+      }
+      const key = e.key.toLowerCase();
+      if (key === 'a' && choices[0]) {
+        e.preventDefault();
+        onSubmitChoice(choices[0]);
+      } else if (key === 'b' && choices[1]) {
+        e.preventDefault();
+        onSubmitChoice(choices[1]);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [session.completed, session.revealed, item, onSubmitChoice]);
+
+  // Phase 3: Completion Summary Report
+  if (session.completed) {
+    const total = session.items.length;
+    const pct = total > 0 ? Math.round((session.solvedCount / total) * 100) : 0;
+    const traps = session.trapCount ?? 0;
+    return (
+      <div
+        data-testid="drill-360-report"
+        className="space-y-3 rounded-[var(--sh-radius-card,4px)] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] p-3.5 text-xs text-[var(--sh-text-primary)]"
+      >
+        <div className="flex items-center justify-between gap-2 border-b border-[var(--sh-border-subtle)] pb-2">
+          <div className="flex items-center gap-1.5 font-semibold text-[var(--sh-text-primary)]">
+            <Check className="h-4 w-4 text-[var(--sh-status-success)]" />
+            <span>{isNl ? '360-Sessie voltooid' : '360 Session Complete'}</span>
+          </div>
+          <span className="font-mono text-[11px] font-bold tabular-nums text-[var(--sh-accent-text)]">
+            {pct}%
+          </span>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2 text-center">
+          <div className="rounded-[3px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-2 py-2">
+            <div className="text-[9.5px] uppercase text-[var(--sh-text-muted)]">
+              {isNl ? 'Goed' : 'Sound'}
+            </div>
+            <div className="mt-0.5 font-mono text-sm font-bold tabular-nums text-[var(--sh-status-success)]">
+              {session.solvedCount}/{total}
+            </div>
+          </div>
+          <div className="rounded-[3px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-2 py-2">
+            <div className="text-[9.5px] uppercase text-[var(--sh-text-muted)]">
+              {isNl ? 'Valkuilen' : 'Traps'}
+            </div>
+            <div className="mt-0.5 font-mono text-sm font-bold tabular-nums text-[var(--sh-status-danger)]">
+              {traps}
+            </div>
+          </div>
+          <div className="rounded-[3px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-2 py-2">
+            <div className="text-[9.5px] uppercase text-[var(--sh-text-muted)]">
+              {isNl ? 'Mix' : 'Mix'}
+            </div>
+            <div className="mt-0.5 font-mono text-sm font-bold tabular-nums text-[var(--sh-text-primary)]">
+              3:1
+            </div>
+          </div>
+        </div>
+
+        <p className="text-[11px] leading-relaxed text-[var(--sh-text-secondary)]">
+          {pct >= 80
+            ? isNl
+              ? 'Sterke disciplinering over zowel scherpe keuzes als rustige stellingen.'
+              : 'Strong discipline across both sharp choices and calm positions.'
+            : isNl
+              ? 'Goede oefenronde. Let bij rustige stellingen op of er echt een directe dreiging is.'
+              : 'Good workout. On calm positions, double-check whether any forcing threat actually exists.'}
+        </p>
+
+        <div className="flex justify-end">
+          <Button variant="primary" size="xs" data-testid="drill-360-done-btn" onClick={onStop}>
+            <span>{isNl ? 'Klaar' : 'Done'}</span>
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // Recovery card (never silent return null)
+  if (!item) {
+    return (
+      <div
+        data-testid="drill-360-card"
+        className="space-y-2 rounded-[var(--sh-radius-card,4px)] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] p-3 text-xs text-[var(--sh-text-secondary)]"
+      >
+        <p>
+          {isNl
+            ? 'Geen oefenstelling meer beschikbaar in deze sessie.'
+            : 'No practice position is available in this session.'}
+        </p>
+        <div className="flex justify-end">
+          <Button variant="secondary" size="xs" onClick={onStop}>
+            <span>{isNl ? 'Stop' : 'Stop'}</span>
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   const posMoveNum = Number(item.fen.trim().split(/\s+/)[5] ?? 1) || 1;
   const side = getTurnFromFen(item.fen);
@@ -382,16 +505,16 @@ export const Drill360Card: React.FC<Drill360CardProps> = ({
       data-testid="drill-360-card"
       className="space-y-2.5 rounded-[var(--sh-radius-card,4px)] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] p-3 text-xs text-[var(--sh-text-primary)]"
     >
-      {/* Uniform neutral header — never leaks "Tactics" or "Quiet position"! */}
+      {/* Uniform neutral header — never leaks position category */}
       <div className="flex items-center justify-between gap-2 border-b border-[var(--sh-border-subtle)] pb-2">
-        <div className="flex items-center gap-1.5 font-semibold text-[var(--sh-text-primary)]">
-          <Target className="h-3.5 w-3.5 text-[var(--sh-accent-text)]" />
-          <span data-testid="drill-360-header">
+        <div className="flex min-w-0 items-center gap-1.5 font-semibold text-[var(--sh-text-primary)]">
+          <Target className="h-3.5 w-3.5 shrink-0 text-[var(--sh-accent-text)]" />
+          <span data-testid="drill-360-header" className="truncate">
             {t(lang, 'drill360HeaderTitle')} · {t(lang, 'drill360PositionWord')}{' '}
             {session.index + 1}/{session.items.length}
           </span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <span className="font-mono text-[10.5px] tabular-nums text-[var(--sh-text-muted)]">
             {session.solvedCount}/{session.items.length}
           </span>
@@ -400,14 +523,27 @@ export const Drill360Card: React.FC<Drill360CardProps> = ({
             data-testid="drill-360-stop-btn"
             aria-label={t(lang, 'drill360StopBtn')}
             onClick={onStop}
-            className="rounded-[2px] p-0.5 text-[var(--sh-text-muted)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]"
+            className="inline-flex items-center gap-1 rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--sh-text-secondary)] hover:border-[var(--sh-border-strong)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]"
           >
-            <X className="h-3.5 w-3.5" />
+            <X className="h-3 w-3" />
+            <span>Stop</span>
           </button>
         </div>
       </div>
 
-      {/* Choice cards (Blunder Preventer) vs Free 360 mode */}
+      {/* Inline Phase 1 orientation strip (3:1 mix, spoiler-free, keeps A/B immediately clickable) */}
+      <div className="flex items-center justify-between gap-2 rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-2 py-1 text-[10px] text-[var(--sh-text-muted)]">
+        <span>
+          {isNl ? 'Gemengde training (3:1): scherp & rustig' : 'Mixed training (3:1): sharp & calm'}
+        </span>
+        {item.choices && !session.revealed && (
+          <span className="font-mono text-[9.5px] text-[var(--sh-text-secondary)]">
+            {isNl ? 'Toetsen: A / B' : 'Keys: A / B'}
+          </span>
+        )}
+      </div>
+
+      {/* Choice cards vs Free 360 mode */}
       {item.choices ? (
         <div className="space-y-2">
           <p className="text-[11px] text-[var(--sh-text-secondary)]">
@@ -426,17 +562,29 @@ export const Drill360Card: React.FC<Drill360CardProps> = ({
                   disabled={session.revealed}
                   data-testid={`drill-360-choice-${letter.toLowerCase()}`}
                   onClick={() => onSubmitChoice(choiceUci)}
-                  className={`flex items-center justify-between rounded-[var(--sh-radius-btn,3px)] border px-2.5 py-2 text-left font-mono text-xs font-semibold tabular-nums transition ${
+                  className={`flex items-center justify-between gap-1.5 rounded-[var(--sh-radius-btn,3px)] border px-2.5 py-2 text-left font-mono text-xs font-semibold tabular-nums transition ${
                     session.revealed
                       ? isSafe
                         ? 'border-[var(--sh-status-success-border)] bg-[var(--sh-status-success-bg)] text-[var(--sh-text-primary)]'
-                        : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] text-[var(--sh-text-muted)]'
+                        : 'border-[var(--sh-status-danger-border)] bg-[var(--sh-status-danger-bg)] text-[var(--sh-text-secondary)]'
                       : 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)] hover:border-[var(--sh-accent-text)]'
                   }`}
                 >
                   <span>
                     {letter}: {formatChoiceLabel(choiceUci)}
                   </span>
+                  {session.revealed &&
+                    (isSafe ? (
+                      <Check
+                        aria-hidden="true"
+                        className="h-3.5 w-3.5 shrink-0 text-[var(--sh-status-success)]"
+                      />
+                    ) : (
+                      <X
+                        aria-hidden="true"
+                        className="h-3.5 w-3.5 shrink-0 text-[var(--sh-status-danger)]"
+                      />
+                    ))}
                 </button>
               );
             })}
@@ -470,15 +618,17 @@ export const Drill360Card: React.FC<Drill360CardProps> = ({
         >
           <div className="flex items-center justify-between gap-2 font-semibold">
             <span className="inline-flex items-center gap-1.5 text-[var(--sh-text-primary)]">
-              <span
-                aria-hidden="true"
-                className="h-1.5 w-1.5 shrink-0 rounded-full"
-                style={{
-                  backgroundColor: session.lastAttempt.correct
-                    ? 'var(--sh-status-success)'
-                    : 'var(--sh-status-danger)',
-                }}
-              />
+              {session.lastAttempt.correct ? (
+                <Check
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 shrink-0 text-[var(--sh-status-success)]"
+                />
+              ) : (
+                <X
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 shrink-0 text-[var(--sh-status-danger)]"
+                />
+              )}
               <span>
                 {session.lastAttempt.correct
                   ? t(lang, 'drill360SolvedCorrect')
@@ -497,18 +647,19 @@ export const Drill360Card: React.FC<Drill360CardProps> = ({
             </p>
           )}
           <div className="flex justify-end">
-            <Button
-              variant="primary"
-              size="xs"
+            <button
+              ref={nextBtnRef}
+              type="button"
               data-testid="drill-360-next-btn"
               onClick={onNext}
+              className="sh-btn inline-flex items-center gap-1 rounded-[var(--sh-radius-btn,3px)] border border-[var(--sh-primary-border)] bg-[var(--sh-primary-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--sh-text-primary)] transition hover:bg-[var(--sh-primary-bg-hover)]"
             >
               <span>
                 {session.index + 1 < session.items.length
                   ? t(lang, 'drill360NextBtn')
                   : t(lang, 'firstPlanFinishBtn')}
               </span>
-            </Button>
+            </button>
           </div>
         </div>
       )}
@@ -662,30 +813,32 @@ export const ShamataArchetypeStrip: React.FC<ShamataArchetypeStripProps> = ({
       className="space-y-1.5 rounded-[var(--sh-radius-card,4px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2.5 py-2"
     >
       {/* Row 1 (24px): 1 neutral archetype badge + max 1 primary motif tag */}
-      <div className="flex min-h-[24px] flex-wrap items-center gap-1.5">
-        {meta && (
-          <span
-            data-testid="shamata-archetype-badge"
-            className="inline-flex h-[24px] items-center gap-1.5 rounded-[var(--sh-radius-btn,3px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-2 text-[10.5px] font-semibold text-[var(--sh-text-primary)]"
-          >
+      {(meta || derived.motif) && (
+        <div className="flex min-h-[24px] flex-wrap items-center gap-1.5">
+          {meta && (
             <span
-              aria-hidden="true"
-              className="h-1.5 w-1.5 shrink-0 rounded-full"
-              style={{ backgroundColor: DOT_COLOR_BY_KIND[meta.dotKind] }}
-            />
-            <span>{meta.badgeLabel}</span>
-          </span>
-        )}
-        {derived.motif && (
-          <span
-            data-testid="shamata-motif-badge"
-            className="inline-flex h-[24px] items-center gap-1 rounded-[var(--sh-radius-btn,3px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-2 text-[10.5px] font-medium text-[var(--sh-text-secondary)]"
-          >
-            <ShieldAlert className="h-3 w-3 text-[var(--sh-accent-text)]" />
-            <span>{getMotifBadgeLabel(derived.motif, lang)}</span>
-          </span>
-        )}
-      </div>
+              data-testid="shamata-archetype-badge"
+              className="inline-flex h-[24px] items-center gap-1.5 rounded-[var(--sh-radius-btn,3px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-2 text-[10.5px] font-semibold text-[var(--sh-text-primary)]"
+            >
+              <span
+                aria-hidden="true"
+                className="h-1.5 w-1.5 shrink-0 rounded-full"
+                style={{ backgroundColor: DOT_COLOR_BY_KIND[meta.dotKind] }}
+              />
+              <span>{meta.badgeLabel}</span>
+            </span>
+          )}
+          {derived.motif && (
+            <span
+              data-testid="shamata-motif-badge"
+              className="inline-flex h-[24px] items-center gap-1 rounded-[var(--sh-radius-btn,3px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-2 text-[10.5px] font-medium text-[var(--sh-text-secondary)]"
+            >
+              <ShieldAlert className="h-3 w-3 text-[var(--sh-accent-text)]" />
+              <span>{getMotifBadgeLabel(derived.motif, lang)}</span>
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Row 2–3: max 2 sentences prose without inline (X/100) numbers */}
       {meta && (
@@ -698,7 +851,9 @@ export const ShamataArchetypeStrip: React.FC<ShamataArchetypeStripProps> = ({
       {derived.sharpness !== null && (
         <div
           data-testid="shamata-archetype-telemetry"
-          className="flex h-[20px] items-center truncate border-t border-[var(--sh-border-subtle)] pt-1 font-mono text-[10px] tabular-nums text-[var(--sh-text-muted)]"
+          className={`flex h-[20px] items-center truncate font-mono text-[10px] tabular-nums text-[var(--sh-text-muted)] ${
+            meta || derived.motif ? 'border-t border-[var(--sh-border-subtle)] pt-1' : ''
+          }`}
         >
           <span>
             {t(lang, 'archetypeTelemetrySharpness')} {Math.round(derived.sharpness)}

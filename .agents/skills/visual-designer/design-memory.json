@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "lastUpdated": "2026-12-24T17:35:00+01:00",
+  "lastUpdated": "2026-12-28T13:20:00+01:00",
   "depthScale": {
     "L0": "Nog niet visueel geaudit met echte screenshots",
     "L1": "Basis-screenshot in hoofdthema (dark/light) op 1280x720",
@@ -10,10 +10,14 @@
   "domains": {
     "01-board-materials-and-pieces": {
       "depth": "L3",
-      "lastAuditedAt": "2026-12-20T12:45:00+01:00",
+      "lastAuditedAt": "2026-12-28T13:05:00+01:00",
       "files": [
         "src/components/ChessPieces.tsx",
         "src/components/ChessBoardPanel.tsx",
+        "src/components/board/BoardGrid.tsx",
+        "src/components/board/BoardOverlaysSvg.tsx",
+        "src/components/board/BoardArrowsLayer.tsx",
+        "src/components/board/BoardActionBarSlot.tsx",
         "src/components/MiniPreviewBoard.tsx",
         "src/core/themePresets.ts",
         "src/core/refutationArrows.ts"
@@ -25,14 +29,16 @@
         "[data-testid=\"refutation-arrows-layer\"]",
         "[data-testid=\"broadcast-player-strip-w\"]",
         "[data-testid=\"broadcast-player-strip-b\"]",
+        "[data-testid=\"board-chess960-badge\"]",
+        "[data-testid=\"chessboard-keyboard-root\"]",
         "[role=\"dialog\"][aria-label*=\"promotion\" i]"
       ],
       "nextLeads": [],
-      "lastSummary": "v2.0.0 L3-audit: exclusieve <svg data-testid=\"refutation-arrows-layer\"> (max 4-ply gestippeld + genummerd, PV-pijlen gedimd <= 15%, [%cal] ongewijzigd), Broadcast Presentation Mode spelerstrips + klokken en pl-1 py-0.5 turn-ring fix visueel en via E2E (12-v2-signature-features.spec.ts) geverifieerd."
+      "lastSummary": "v3.0.0 L3-audit: Clean-room Atelier Minimal piece set (minimalPiecesSvg.ts, 12 silhouettes), piece_eval Surplus X-Ray, live threat_move, Best-vs-Human arrows, keyboard move input, and Chess960 960·#SP badge + dashed castling ring."
     },
     "02-movetree-and-notation": {
       "depth": "L3",
-      "lastAuditedAt": "2026-12-20T00:18:00+01:00",
+      "lastAuditedAt": "2026-12-28T13:05:00+01:00",
       "files": [
         "src/components/MoveTreePanel.tsx",
         "src/core/gameTree.ts",
@@ -49,13 +55,19 @@
         ".move-note"
       ],
       "nextLeads": [],
-      "lastSummary": "v1.5.1 L3-audit over alle 8 thema's (EN/NL): MoveTreePanel NAG-glyphs (.nag-glyph[data-nag-code]) gefixt naar >= 4.5:1 in Light Studio (light/light_cool/light_sage) zonder regressies; 0px horizontale overflow."
+      "lastSummary": "v2.4.5/v2.5.0 L3-audit: MoveTreePanel secondary toolbar migrated from overflow-x-auto to flex-wrap so Collapse never clips at 125%/150% DPI on 1280x720; verified unclipped in 20-v245 and 21-v250 PNG QA."
     },
     "03-theme-studio-and-8-environments": {
       "depth": "L3",
-      "lastAuditedAt": "2026-12-21T21:35:00+01:00",
+      "lastAuditedAt": "2026-12-28T13:05:00+01:00",
       "files": [
         "src/components/ThemeStudioModal.tsx",
+        "src/components/ui/ModalShell.tsx",
+        "src/components/ui/Input.tsx",
+        "src/components/ui/Select.tsx",
+        "src/components/ui/DisclosureAdvanced.tsx",
+        "src/components/ui/BipolarSlider.tsx",
+        "src/components/ui/InfoPopover.tsx",
         "src/index.css",
         "src/lightTheme.css",
         "src/core/themePresets.ts"
@@ -66,7 +78,7 @@
         "html[data-custom-accent=\"true\"]"
       ],
       "nextLeads": [],
-      "lastSummary": "v2.2.0 L3-audit: offline-first .woff2 fonts (v2.0.3), APCA-W3 0.0.98G-4g dual contrast gate (dark_cool --sh-accent-text #8CC0F0), shared <Button>/<Badge>/<Toast> primitives, App.tsx pendingModeTransition migrated to <Button>, and zero hardcoded hexes in OpponentPrepModal."
+      "lastSummary": "v2.4.0/v2.5.0 L3-audit: --sh-wdl-* and Okabe-Ito --sh-xray-* tokens added, shared UI primitives extracted (ModalShell, Input, Select, DisclosureAdvanced, BipolarSlider, InfoPopover), BoardSetupModal/ShamataStudioPanel zero-hex migrated, and totalRemainingHex ratchet tightened 590 -> 560."
     },
     "04-dockview-and-chrome": {
       "depth": "L3",
@@ -99,20 +111,22 @@
     },
     "05-studio-analysis-panels": {
       "depth": "L3",
-      "lastAuditedAt": "2026-12-21T21:35:00+01:00",
+      "lastAuditedAt": "2026-12-28T13:05:00+01:00",
       "files": [
         "src/components/UnifiedInsightPanel.tsx",
         "src/components/ShamataStudioPanel.tsx",
         "src/components/ShamataStoryPanel.tsx",
         "src/components/MultiEnginePanel.tsx",
         "src/components/EvalGraphPanel.tsx",
-        "src/core/broadcastAnalysis.ts"
+        "src/core/broadcastAnalysis.ts",
+        "src/core/pawnStructureCluster.ts"
       ],
       "selectors": [
         "[data-testid=\"unified-insight-panel\"]",
         "[data-testid=\"unified-tab-insight\"]",
         "[data-testid=\"unified-tab-engines\"]",
         "[data-testid=\"unified-layer3-toggle\"]",
+        "[data-testid=\"pawn-structure-badge\"]",
         "[data-testid=\"time-trouble-risk-pill\"]",
         "[data-testid=\"eval-last-book-line\"]",
         "[data-testid=\"eval-last-book-marker\"]",
@@ -120,11 +134,11 @@
         ".eval-axis-tick"
       ],
       "nextLeads": [],
-      "lastSummary": "v2.2.0 L3-audit: EvalGraphPanel now supports component-level evalSpoilerLocked / data-spoiler-locked=\"true\" mask during First Your Plan and unrevealed 360 Decision Drill; motifTagger en-passant SEE and 1-ply trappedPiece guards verified."
+      "lastSummary": "v2.4.0/v2.5.0 L3-audit: ShamataStudioPanel zero-hex migrated, enum-driven EN/NL Story (0 raw English engine prose in NL), Practical Trap badge + Layer-3 v2 telemetry, edge-clamped EvalGraph tooltips + volatility diamonds, and pawnStructureCluster badge verified."
     },
     "06-modals-and-dialogs": {
       "depth": "L3",
-      "lastAuditedAt": "2026-12-21T21:35:00+01:00",
+      "lastAuditedAt": "2026-12-28T13:05:00+01:00",
       "files": [
         "src/components/LiveBroadcastsModal.tsx",
         "src/components/DownloadHubModal.tsx",
@@ -137,16 +151,20 @@
       ],
       "selectors": [
         "div.fixed.inset-0.z-50",
-        "[role=\"dialog\"]"
+        "[role=\"dialog\"]",
+        "[data-testid=\"board-setup-chess960-toggle\"]",
+        "[data-testid=\"board-setup-sp-input\"]"
       ],
       "nextLeads": [],
-      "lastSummary": "v2.2.0 L3-audit: OpponentPrepModal compact 1280x720 embedded toolbar, collapsed DB chips drawer, eliminated duplicate PDF CTA, token-clean surfaces, and wired weakestAxis to 360 Drill."
+      "lastSummary": "v2.5.0 L3-audit: BoardSetupModal zero-hex migrated with Standard | Chess960 toggle, #0-959 input, and Random 960 button (board-setup-960-1280x720.png verified); WelcomeModal, HelpManualModal, EngineManagerModal, ThemeStudioModal, and PlayerRatingModal all clean."
     },
     "07-sparring-match-and-bot-panels": {
       "depth": "L3",
-      "lastAuditedAt": "2026-12-21T21:35:00+01:00",
+      "lastAuditedAt": "2026-12-28T13:05:00+01:00",
       "files": [
         "src/components/PlaySparPanel.tsx",
+        "src/components/sparring/SparringMindReplayCard.tsx",
+        "src/components/sparring/SparringPersonaSection.tsx",
         "src/components/EngineMatchPanel.tsx",
         "src/components/LichessBotPanel.tsx",
         "src/components/PreparationPanel.tsx",
@@ -164,7 +182,7 @@
         "[data-testid=\"engine-match-sprt\"]"
       ],
       "nextLeads": [],
-      "lastSummary": "v2.2.0 L3-audit: StyleErrorReportPanel (HTML/CSS bullet tracks, non-stretched 11x11 Okabe-Ito diamond, aria-expanded, high-contrast insufficient rows, recovery strip), TrainingCards (aria-live, unclipped focus rings), and LiveBroadcastStrip (pointercancel/blur cleanup, keyboard cycle, collapsed dock-cycle)."
+      "lastSummary": "v2.4.0/v2.5.0 L3-audit: Arena 4 persona pills, DisclosureAdvanced BipolarSlider DynamicContempt with auto-Unrated guard, single-owner HumanPacing (extraDelayMs=0), silent Mind-Replay card, and throttled spoiler-gated SR announcer verified in 19-v240 and arena-cool-accent-1400x900.png."
     },
     "08-pdf-export-and-print": {
       "depth": "L3",
@@ -185,7 +203,7 @@
     },
     "09-eboard-hardware-and-simulator": {
       "depth": "L3",
-      "lastAuditedAt": "2026-12-21T23:00:00+01:00",
+      "lastAuditedAt": "2026-12-28T13:05:00+01:00",
       "files": [
         "src/components/eboard/EBoardDockPanel.tsx",
         "src/components/eboard/EBoardActionBar.tsx",
@@ -210,8 +228,10 @@
         "[data-testid=\"eboard-status-popover\"]",
         "[data-testid=\"eboard-live-announcer\"]"
       ],
-      "nextLeads": [],
-      "lastSummary": "v2.3.0-rc.1 Design Lead Charter implemented: Okabe-Ito + #141312 haloed <svg data-testid=\"eboard-overlay-layer\"> at z-[18] (isDragHoverTarget lowered to z-[5]; suppressed in Broadcast Presentation Mode), P1>P2>P3 priority-multiplexed single action slot (EBoardActionBar 34px > FirstYourPlanBar 44px > FsrsOverrideBar 36px), single <EBoardDeviceChooser /> preventing modal-on-modal, zero-blink 220ms settle + <= 2.0 Hz LEDs + Calm LEDs auto-ON on prefers-reduced-motion, FsrsOverrideBar 2.5s/5.5s (pauses on hover/focus/desync, closes on firstPieceLiftMs), 0px disconnected topbar footprint + progressive active pill & portaled EBoardStatusPopover, E-Board Sim 64-cell data-board-square role=\"grid\" with role=\"row\" roving tabindex (1x tabIndex=0, zero MiniPreviewBoard reuse), Promotion Overlay --sh-* tokens + focus-trap + SO-safe Escape, permanent sr-only <EBoardLiveAnnouncer /> deduplicated with TTS, and APCA |Lc|>=62 + WCAG >=4.55:1 custom accent clamping."
+      "nextLeads": [
+        "Extern: fysieke hardware traces via eboard_trace.yml voor promotie naar Community-Verified"
+      ],
+      "lastSummary": "v3.0.0 L3-audit: 3-step E-Board wizard, WebSerial adapters, Experimental Web Bluetooth adapters (Chessnut BLE & DGT Pegasus BLE), and eboard-chess960-ready-pill (4-square castling unlocked)."
     }
   }
 }

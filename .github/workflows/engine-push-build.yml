@@ -6,11 +6,16 @@ on:
       - main
     paths:
       - 'resources/engines/**'
+  repository_dispatch:
+    types: [shamata-engine-released]
   workflow_dispatch:
 
 concurrency:
   group: engine-push-build-${{ github.ref }}
   cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   build-gui:
@@ -55,6 +60,30 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npx electron-builder --win --publish never
 
+      - name: Engine Manifest & Anti-Downgrade Gate
+        shell: pwsh
+        run: |
+          $manifestPath = 'resources/engines/engine-manifest.json'
+          if (-not (Test-Path $manifestPath)) {
+            Write-Error "Missing $manifestPath"
+            exit 1
+          }
+          $m = Get-Content $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+          $ver = [version]($m.version -replace '-.*$','')
+          if ($ver -lt [version]'1.0.0') {
+            Write-Error "Anti-downgrade guard blocked bundled engine version $($m.version) (< 1.0.0)"
+            exit 1
+          }
+          $bin = Join-Path 'resources/engines' $m.binary
+          if (Test-Path $bin) {
+            $actual = (Get-FileHash $bin -Algorithm SHA256).Hash.ToLower()
+            if ($actual -ne $m.sha256) {
+              Write-Error "SHA-256 mismatch for $($m.binary): expected $($m.sha256), got $actual"
+              exit 1
+            }
+          }
+          Write-Output "OK: Engine manifest $($m.version) verified (simd=$($m.simd))."
+
       - name: PM Status & Bundled Engine Audit
         shell: pwsh
         run: powershell -ExecutionPolicy Bypass -File .\.agents\skills\project-manager\scripts\pm_status.ps1
@@ -66,3 +95,21 @@ jobs:
           path: |
             release/Shamata-*-win-x64.zip
             release/Shamata-Setup-*-win-x64.exe
+
+  cross-os-contract:
+    if: github.actor != 'github-actions[bot]'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx tsc -p tsconfig.electron.json --noEmit
+      - run: npx vitest run src/core/__tests__/engineManifestAndPlatform.test.ts

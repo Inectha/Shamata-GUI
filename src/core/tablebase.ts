@@ -25,6 +25,7 @@ export interface TablebaseQueryResult {
   fen: string;
   pieceCount: number;
   source?: 'lichess' | 'local-engine';
+  isHeuristicFallback?: boolean;
   category: TablebaseCategory;
   dtz: number | null;
   dtm: number | null;
@@ -114,13 +115,21 @@ export function normalizeTablebaseCategory(cat?: string): TablebaseCategory {
   }
 }
 
+function getHalfmoveClockFromFen(fen: string): number {
+  const raw = Number(fen.trim().split(/\s+/)[4] ?? 0);
+  return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
+}
+
 function applyFiftyMoveRuleCategory(
   category: TablebaseCategory,
-  dtz: number | null
+  dtz: number | null,
+  halfmoveClock = 0,
+  isZeroingMove = false
 ): TablebaseCategory {
-  if (dtz !== null && Math.abs(dtz) > 100) {
-    if (category === 'win') return 'cursed-win';
-    if (category === 'loss') return 'blessed-loss';
+  const effectivePlies = dtz === null ? 0 : isZeroingMove ? Math.abs(dtz) : halfmoveClock + Math.abs(dtz);
+  if (dtz !== null && effectivePlies > 100) {
+    if (category === 'win' || category === 'maybe-win') return 'cursed-win';
+    if (category === 'loss' || category === 'maybe-loss') return 'blessed-loss';
   }
   return category;
 }
@@ -130,18 +139,26 @@ export function parseLichessTablebaseResponse(
   json: RawLichessTbResponse
 ): TablebaseQueryResult {
   const pieceCount = countPiecesInFen(fen);
+  const halfmoveClock = getHalfmoveClockFromFen(fen);
   const rawMoves = Array.isArray(json.moves) ? json.moves : [];
   const moves: TablebaseMoveEntry[] = rawMoves
     .filter((m) => Boolean(m.uci && m.san))
     .map((m) => {
       const moveDtz = typeof m.dtz === 'number' ? Math.abs(m.dtz) : null;
+      const isZeroing = Boolean(m.zeroing);
+      const childHalfmove = isZeroing ? 0 : halfmoveClock + 1;
       return {
         uci: m.uci!,
         san: m.san!,
-        category: applyFiftyMoveRuleCategory(invertTablebaseCategory(m.category), moveDtz),
+        category: applyFiftyMoveRuleCategory(
+          invertTablebaseCategory(m.category),
+          moveDtz,
+          childHalfmove,
+          isZeroing
+        ),
         dtz: moveDtz,
         dtm: typeof m.dtm === 'number' ? Math.abs(m.dtm) : null,
-        zeroing: Boolean(m.zeroing),
+        zeroing: isZeroing,
         insufficientMaterial: Boolean(m.insufficient_material),
       };
     });
@@ -151,7 +168,11 @@ export function parseLichessTablebaseResponse(
     fen,
     pieceCount,
     source: 'lichess',
-    category: applyFiftyMoveRuleCategory(normalizeTablebaseCategory(json.category), dtz),
+    category: applyFiftyMoveRuleCategory(
+      normalizeTablebaseCategory(json.category),
+      dtz,
+      halfmoveClock
+    ),
     dtz,
     dtm: typeof json.dtm === 'number' ? Math.abs(json.dtm) : null,
     checkmate: Boolean(json.checkmate),
@@ -179,8 +200,10 @@ export function buildOfflineTablebaseFallback(
     }
     if (typeof scoreCp === 'number') {
       const moverCp = scoreCp * sign;
-      if (moverCp >= 400) return 'win';
-      if (moverCp <= -400) return 'loss';
+      if (moverCp >= 600) return 'win';
+      if (moverCp >= 400) return 'maybe-win';
+      if (moverCp <= -600) return 'loss';
+      if (moverCp <= -400) return 'maybe-loss';
       if (Math.abs(moverCp) <= 25) return 'draw';
       return 'unknown';
     }
@@ -205,10 +228,12 @@ export function buildOfflineTablebaseFallback(
   }
 
   if (moves.length === 0) return null;
+  const hasAnyMate = lines.some((l) => typeof l.scoreMate === 'number' && l.scoreMate !== 0);
   return {
     fen,
     pieceCount: countPiecesInFen(fen),
     source: 'local-engine',
+    isHeuristicFallback: !hasAnyMate,
     category: moves[0].category,
     dtz: null,
     dtm: moves[0].dtm,

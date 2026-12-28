@@ -1,6 +1,6 @@
-# Shamata — Comprehensive Technical User Guide (v2.3.0)
+# Shamata — Comprehensive Technical User Guide (v3.0.0)
 
-Welcome to **Shamata — Grandmaster Studio**, a local-first desktop chess analysis, opening preparation, broadcast commentary, database, and sparring workstation featuring a modular docking workbench and the bundled **Shamata-NNUE** engine (`shamata.exe` + `gen11_c768.nnue`).
+Welcome to **Shamata — Grandmaster Studio**, a local-first desktop chess analysis, opening preparation, broadcast commentary, database, and sparring workstation featuring a modular docking workbench and the bundled **Shamata-NNUE** engine (`shamata.exe` with embedded `gen13-v2-58m` net).
 
 *(The complete **14-chapter visual technical manual**—including theme-aware SVG architecture diagrams, button/field reference tables, audience-level filters (`Basics` / `Advanced` / `Technical`), and copyable PGN/JSON examples—is built right inside Shamata in both **English** and **Dutch**: press **`F1`** or open **`Help → Comprehensive User Guide`** at any time.)*
 
@@ -16,10 +16,10 @@ flowchart LR
 
 ## 1. Installation, First Run & Welcome Screen (Player Profile)
 - **Windows NSIS Installer (Recommended):** Download **`Shamata-Setup-<version>-win-x64.exe`** from GitHub Releases (`Inectha/Shamata-GUI`). The installer defaults to **English (`en`)** regardless of Windows OS locale and enables native **`.pgn` file association** (double-click `.pgn` files to open directly in Shamata), Start Menu/Desktop shortcuts, and silent in-app updates.
-- **Windows Portable ZIP:** Download **`Shamata-<version>-win-x64.zip`**, extract anywhere, and launch **`Shamata.exe`**. Includes the bundled **Shamata-NNUE** engine, neural network (`gen11_c768.nnue`), and opening book (`gm2001.bin`).
+- **Windows Portable ZIP:** Download **`Shamata-<version>-win-x64.zip`**, extract anywhere, and launch **`Shamata.exe`**. Includes the bundled **Shamata NNUE 1.0.0** engine (embedded `gen13-v2-58m` net) and opening book (`gm2001.bin`).
 - **From Source:** Double-click **`Start Shamata.bat`** or run `npm install && npm start`.
 - **Welcome Screen & Player Profile (`shamata.userProfile.v1`):**
-  - On first launch, Shamata opens the **Welcome & Player Profile** screen showing the universal espresso-and-gold crown seal, **What’s New in v2.3.0**, language switcher (**EN / NL**), quick studio environment pills (**Dark / Midnight / Light / Porcelain**, with all **8 Studio Environments** available in the Theme Studio), and your **Player Profile**:
+  - On first launch, Shamata opens the **Welcome & Player Profile** screen showing the universal espresso-and-gold crown seal, language switcher (**EN / NL**), quick studio environment pills (**Espresso / Midnight / Parchment / Porcelain**, with all **8 Studio Environments** available in the Theme Studio), and your **Player Profile**:
     - **Player Name** (`Last, First`), **Elo Rating**, **FIDE Title** (`GM`–`WCM`), **Default Site / City**, and **Club / Federation**.
     - When **Automatically apply defaults** is enabled, your details are automatically filled in on **New Games**, **Play & Spar sessions**, **PGN Saves (`Ctrl+S`)**, and **PGN Copies**.
   - Edit anytime later via **`File → Player Profile & Welcome...`** or **`Help → Welcome & What's New...`**.
@@ -27,7 +27,7 @@ flowchart LR
 ---
 
 ## 2. The 4-Pillar Modular Workbench, Orthogonal Focus & Custom Presets
-Every tool lives in an independent dockable panel that can be dragged, split horizontally/vertically, stacked as tabs, or resized freely. In `v2.3.0`, the topbar is organized around **4 calm EN-first pillars** (`Alt+1`–`Alt+4`), compact 2-column **Board** and **Workspace** menus, **closable (`×`) manually added tabs**, an on-demand **`E-Board Sim`** Dockview panel + active status pill (`0 px` when disconnected), and an orthogonal **Focus** toggle (`F11` / `Esc`) that preserves your active pillar:
+Every tool lives in an independent dockable panel that can be dragged, split horizontally/vertically, stacked as tabs, or resized freely. In `v3.0.0`, the topbar is organized around **4 calm EN-first pillars** (`Alt+1`–`Alt+4`), compact 2-column **Board** and **Workspace** menus, **closable (`×`) manually added tabs**, an on-demand **`E-Board Sim`** Dockview panel + active status pill (`0 px` when disconnected), and an orthogonal **Focus** toggle (`F11` / `Esc`) that preserves your active pillar:
 - **Analysis (`Alt+1`):** Full-height Chessboard (left), **`UnifiedInsightPanel`** in the center above the clickable **Evaluation Graph** (with **`Last Book Move`** marker and optional Sharpness/WDL band), and full-height **Move Tree & Notation** on the right. *Horizon Minimax* and *Database Browser* open cleanly inside the center workbench when summoned.
 - **Prep (`Alt+2`):** Full-height Chessboard (left), **Preparation & Database** (featuring the always-visible **Compact Opening Explorer** strip with `N`, `W/D/L%`, `Perf`, `Avg Elo`, `Last Year`, `N < 10` dimming, and active `Source | Elo >= X` filter chip) tabbed with **Repertoire Studio** in the center, and full-height **Move Tree & Notation** + **Multi-Engine PV** on the right. *Opponent Scout* and *Database Browser* open directly as scoped Dockview tabs.
 - **Arena (`Alt+3`):** Full-height Chessboard (left), **Play & Spar** (Adaptive Player Elo `shamata.ratingLedger.v1`, Blunder Coach, live increment clocks) tabbed with **Engine Match Arena** (SPRT, Gauntlet & Round-Robin) in the center, and full-height **Move Tree & Notation** on the right.
@@ -53,13 +53,13 @@ Every tool lives in an independent dockable panel that can be dragged, split hor
   - **`!!` (diamond):** Brilliant
   - Toggle anytime via **`Board → Board badge`**, the board appearance palette button, or **`Ctrl+K`**, and toggle **`?! Badges`** independently inside the Move Tree toolbar. Automatically hidden during *"Why not X?"* refutation arrows, Blind Calc (`B`), and Broadcast Presentation Mode.
 - **8 Studio Environments, Status Tokens, Reduced Motion & Contrast-Safe Accents:** **Dark Studio (Warm Slate)**, **Dark Studio (Cool Midnight)**, **Dark Studio (Forest Study)**, **Dark Studio (Burgundy Salon)**, **Dark Studio (Obsidian Pure)**, **Light Studio (Warm Parchment)**, **Light Studio (Cool Porcelain)**, and **Light Studio (Botanical Linen)** — all equipped with WCAG AA (`>= 4.5:1`) semantic `--sh-status-*` tokens, `@media (prefers-reduced-motion: reduce)` support, and automatic custom-accent contrast clamping (`validateAndClampAccent`) with a non-blocking low-contrast warning in **Theme & Style Studio**.
-- **10 Board Themes (incl. Custom Studio), 8 Piece Sets & Textures:** Open **`Board → Custom Theme & Color Studio...`** for *Warm Walnut*, *Warm Slate*, *Classic Olive*, *Obsidian Night*, *Tournament Green*, *Royal Mahogany*, *Nordic Ice*, *Golden Amber*, *Newspaper Print*, and *Custom Studio* — with **Woodgrain**, **Marble**, **Slate**, **Linen**, and **Newspaper** textures plus live color pickers.
+- **10 Board Themes (incl. Custom Studio), 9 Piece Sets & Textures:** Open **`Board → Custom Theme & Color Studio...`** for *Warm Walnut*, *Warm Slate*, *Classic Olive*, *Obsidian Night*, *Tournament Green*, *Royal Mahogany*, *Nordic Ice*, *Golden Amber*, *Newspaper Print*, and *Custom Studio* — with **Woodgrain**, **Marble**, **Slate**, **Linen**, and **Newspaper** textures, the geometric **`Atelier Minimal`** set, plus live color pickers.
 - **Studio Sound:** Toggle move, capture, check, castle, promotion, and game-end audio via **`Board → Studio Sound`**.
 
 ---
 
 ## 4. Shamata-NNUE, `UnifiedInsightPanel`, *"Why not X?"* & Time-Trouble Risk
-Shamata bundles **`Shamata NNUE 0.2.1`** (`resources/engines/shamata.exe`, highlighted with a native **Shamata-NNUE** badge in **Engine Manager**), automatically loads the newest non-bootstrap `.nnue` network (`resources/engines/nets/gen11_c768.nnue`) via `EvalFile` across **all** modes (Analysis, Sparring, Horizon Minimax, Batch Review & Hints), and includes **`books/gm2001.bin`**.
+Shamata bundles **`Shamata NNUE 1.0.0`** (`resources/engines/shamata.exe`, highlighted with a native **Shamata-NNUE** badge plus live **SIMD** / **Chess960** capability pills in **Engine Manager**), using the embedded **`gen13-v2-58m`** neural network (`EvalFile` = `<embedded>`, or an optional external `.nnue` override) across **all** modes (Analysis, Sparring, Horizon Minimax, Batch Review & Hints), and includes **`books/gm2001.bin`**.
 - **Live Status & Mate Scores:** Active engines display a crisp **`• LIVE`** badge alongside depth and NPS (`tabular-nums`). Forced mate scores from `SHAMATA_JSON` (`|cp| >= 28000`) format cleanly as **`+M1` / `-M1`**.
 - **`Shamata Studio` & `Engines` Tabs (`UnifiedInsightPanel`):** Dedicated **`Shamata Studio`** tab (human commentary comparing **Sharpness (0–100)**, **ObjWDL vs. HumanWDL**, **Engine vs. Human Move**, **Top-3 Candidates**, discreet **Time-Trouble Risk**, 1-click **`+ Add` to Repertoire** CTA, and collapsed-by-default **Layer 3 Raw Telemetry**) alongside a separate **`Engines`** tab (**Multi-Engine PV** with live **Engine Disagreement** reasoning) that can be docked or split side-by-side.
 - ***"Why not X?"* Refutation Arrows (`W`):** Press **`W`** (or click the refutation chip in `UnifiedInsightPanel` / `BroadcastAnalysisModal`) to inspect up to 3–4 dashed, numbered (`1..4`) refutation plies on an exclusive non-destructive SVG overlay (`refutation-arrows-layer`). Standard PV arrows dim to `<= 15%` while your `[%cal]`/`[%csl]` user shapes stay untouched; press `W`, `Esc`, or step to another move to clear.
@@ -74,9 +74,12 @@ Shamata bundles **`Shamata NNUE 0.2.1`** (`resources/engines/shamata.exe`, highl
 
 ## 5. Horizon Minimax, X-Ray (`X`), Blindfold (`B`) & Threat (`T`)
 - **Horizon Minimax (`Analysis → Horizon Minimax`):** Rebuilt recursive N-ply minimax explorer (`2/3/4 ply`) with warm persistent NNUE workers, instant cancellation, terminal mate/stalemate/draw detection, per-candidate multi-engine consensus, `forbidden` move exclusion on *Deepen Further*, clickable ply-by-ply preview stepping, `.shamata-horizon.json` save/resume, and **1-click PDF Dossier export**.
-- **Position X-Ray (`X`):** Zero-latency bitboard telemetry (passed pawns, isolated pawns, open files, center & space control, hanging pieces).
-- **Blind Calculation Mode (`B`):** Hides evaluation bar, arrows, and engine scores while engines keep computing silently.
-- **Threat Analysis (`T`):** Null-move search revealing the opponent's immediate threat with a dashed arrow.
+- **Position X-Ray (`X`):** Zero-latency bitboard telemetry (passed pawns, isolated pawns, open files, center & space control, hanging pieces) plus normalized **`piece_eval` Surplus X-Ray** badges (`▲` MVP / `▼` Liability in the bottom-left corner with `#141312` contrast halo, suppressed during mates, checks, and pure KP endgames).
+- **`Standard ↔ Pro` Mode & Keyboard Board Move Input:** Switch losslessly between **`Standard`** and **`Pro`** inside the **Workspace** menu or **`Ctrl+K`** (collapsing *Horizon*, *Engine Match*, *Lichess Bot*, and *E-Board* into *Pro Tools* when in `Standard` mode and cleanly stopping active Horizon searches). Focus the main chessboard to move with **Arrow keys + Enter/Space** (`Escape` clears selection), backed by a polite spoiler-gated screen-reader announcer.
+- **Arena Personas, `DynamicContempt` & Post-Game Mind-Replay:** Pick **Balanced**, **Attacker**, **Defender**, or **Practical** opponent personas in *Play & Spar*, tune `DynamicContempt` (`-100..+100`) inside *Advanced Opponent Tuning* (custom focus or `|contempt| > 25` automatically runs Unrated to keep your Elo ledger pure), and inspect silent **Mind-Replay** snapshots strictly after the game ends.
+- **E-Board 30-Sec Wizard:** Follow the guided 3-step setup strip (*Select Board → Connect → Verify Sync*) with 1-click *Re-sync Board* recovery and *Post-Mortem on Wood* indicator.
+- **Blind Calculation Mode (`B`):** Hides evaluation bar, arrows, piece-impact badges, and engine scores while engines keep computing silently.
+- **Threat Analysis (`T`):** Displays Shamata's live `threat_move` instantly when not in check (falling back to null-move UCI search otherwise) with a dashed arrow and target ring.
 
 ---
 

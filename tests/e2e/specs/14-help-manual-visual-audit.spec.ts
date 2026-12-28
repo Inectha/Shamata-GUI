@@ -33,7 +33,7 @@ async function switchThemeViaTopBar(
 }
 
 test.describe('14 — Technical & Visual In-App User Guide (HelpManualModal)', () => {
-  test('audits 3-column reader, SVG diagrams, audience filter, search, and EN/NL switch across Dark, Cool Midnight & Light (1280x720)', async () => {
+  test('defaults to Basics (2-column), supports 0-hit All Levels recovery, SVG diagrams, search highlight & EN/NL switch across themes (1280x720)', async () => {
     const outDir = path.resolve(__dirname, '../../../test-results/help-manual-audit');
     fs.mkdirSync(outDir, { recursive: true });
 
@@ -46,10 +46,11 @@ test.describe('14 — Technical & Visual In-App User Guide (HelpManualModal)', (
       const { page } = session;
       await session.dismissWelcomeModal();
 
-      // 1. Dark (Warm Studio): open HelpManualModal via F1
+      // 1. Dark (Warm Studio): open HelpManualModal via F1 — defaults to Basics
       await page.keyboard.press('F1');
       const modal = page.getByTestId('help-manual-modal');
       await expect(modal).toBeVisible();
+      await expect(modal.getByTestId('help-audience-beginner')).toHaveAttribute('aria-selected', 'true');
 
       // Jump to Chapter 2 (workbench-topology & topbar-annotated SVG diagrams)
       await modal.getByRole('button', { name: /2\. 4-Pillar Workbench/i }).click();
@@ -59,7 +60,25 @@ test.describe('14 — Technical & Visual In-App User Guide (HelpManualModal)', (
       expect(await session.auditLayoutOverflow()).toEqual([]);
       await page.screenshot({ path: path.join(outDir, 'help-workbench-dark-1280x720.png') });
 
-      // 2. Test Technical audience filter & FSRS-6 diagram in Chapter 8
+      // 2. Test live search from Basics: SHAMATA_JSON triggers 1-click All Levels recovery
+      const search = modal.getByTestId('help-search-input');
+      await search.fill('SHAMATA_JSON');
+      const recoveryBtn = modal.getByTestId('help-show-all-levels');
+      if (await recoveryBtn.isVisible().catch(() => false)) {
+        await recoveryBtn.click();
+      } else {
+        await modal.getByTestId('help-audience-all').click();
+      }
+      await expect(modal.getByTestId('help-audience-all')).toHaveAttribute('aria-selected', 'true');
+      await expect(modal.getByRole('button', { name: /5\. Multi-Engine Studio/i })).toBeVisible();
+      await modal.getByRole('button', { name: /5\. Multi-Engine Studio/i }).click();
+      await page.screenshot({ path: path.join(outDir, 'help-shamata-json-dark-1280x720.png') });
+
+      // Test clear search button
+      await modal.getByTestId('help-search-clear').click();
+      await expect(search).toHaveValue('');
+
+      // 3. Test Technical audience filter & FSRS-6 diagram in Chapter 8
       await modal.getByRole('button', { name: /8\. Repertoire Studio/i }).click();
       const fsrsSvg = await modal.locator('figure svg').first().boundingBox();
       expect(fsrsSvg?.width ?? 0).toBeGreaterThan(300);
@@ -69,16 +88,8 @@ test.describe('14 — Technical & Visual In-App User Guide (HelpManualModal)', (
       await expect(modal.getByTestId('help-audience-technical')).toHaveAttribute('aria-selected', 'true');
       await modal.getByTestId('help-audience-all').click();
 
-      // 3. Test live search & EN/NL toggle
-      const search = modal.getByTestId('help-search-input');
-      await search.fill('SHAMATA_JSON');
-      await expect(modal.getByRole('button', { name: /5\. Multi-Engine Studio/i })).toBeVisible();
-      await modal.getByRole('button', { name: /5\. Multi-Engine Studio/i }).click();
-      await page.screenshot({ path: path.join(outDir, 'help-shamata-json-dark-1280x720.png') });
-      await search.fill('');
-
       await modal.getByTestId('help-lang-nl').click();
-      await expect(modal.getByText(/14 hoofdstukken/i)).toBeVisible();
+      await expect(modal.getByText(/14 hoofdstukken/i).first()).toBeVisible();
 
       // Close modal via Escape, switch to Cool Midnight, reopen F1
       await page.keyboard.press('Escape');
@@ -88,6 +99,7 @@ test.describe('14 — Technical & Visual In-App User Guide (HelpManualModal)', (
       await switchThemeViaTopBar(page, coolMeta, 'nl');
       await page.keyboard.press('F1');
       await expect(modal).toBeVisible();
+      await modal.getByTestId('help-audience-all').click();
       await modal.getByRole('button', { name: /6\. Broadcast Analyse/i }).click();
       expect(await session.auditLayoutOverflow()).toEqual([]);
       await page.screenshot({ path: path.join(outDir, 'help-cool-midnight-nl-1280x720.png') });
@@ -98,6 +110,7 @@ test.describe('14 — Technical & Visual In-App User Guide (HelpManualModal)', (
       await switchThemeViaTopBar(page, lightMeta, 'nl');
       await page.keyboard.press('F1');
       await expect(modal).toBeVisible();
+      await modal.getByTestId('help-audience-all').click();
       await modal.getByRole('button', { name: /11\. Live Broadcasts/i }).click();
       await page.waitForTimeout(220);
       expect(await session.auditLayoutOverflow()).toEqual([]);

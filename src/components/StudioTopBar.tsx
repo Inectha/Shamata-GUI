@@ -16,6 +16,13 @@ import {
   X,
 } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
+import {
+  loadExperienceMode,
+  PRO_ONLY_PANEL_IDS,
+  saveExperienceMode,
+  subscribeExperienceMode,
+  type ExperienceModeId,
+} from '../core/experienceMode';
 import { t } from '../core/i18n';
 import type { NamedCustomPresetV4 } from '../core/layoutMigration';
 import { getUiThemeMeta, UI_THEMES } from '../core/themePresets';
@@ -249,7 +256,10 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
   eboard,
 }) => {
   const [openMenu, setOpenMenu] = useState<MenuKey>(null);
+  const [experienceMode, setExperienceMode] = useState<ExperienceModeId>(() => loadExperienceMode());
+  const [showProToolsInMenu, setShowProToolsInMenu] = useState(false);
   const [newPresetName, setNewPresetName] = useState('');
+  useEffect(() => subscribeExperienceMode(setExperienceMode), []);
   const [editingPresetId, setEditingPresetId] = useState<string | null>(null);
   const [editingPresetName, setEditingPresetName] = useState('');
   const menuContainerRef = useRef<HTMLDivElement>(null);
@@ -402,8 +412,8 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                           <MenuItem
                             label={
                               lang === 'nl'
-                                ? 'Spelersprofiel & Welkomstscherm...'
-                                : 'Player Profile & Welcome...'
+                                ? 'Spelersprofiel...'
+                                : 'Player Profile...'
                             }
                             onSelect={() => runAction(onOpenWelcomeModal)}
                           />
@@ -462,6 +472,30 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                             onSelect={() => runAction(onExportPdf)}
                           />
                         )}
+                        <MenuItem
+                          label={
+                            lang === 'nl'
+                              ? 'Exporteer Museumdruk-kaart (.PNG)...'
+                              : 'Export Museum Card (.PNG)...'
+                          }
+                          onSelect={() =>
+                            runAction(() =>
+                              window.dispatchEvent(new CustomEvent('shamata:export-museum-png'))
+                            )
+                          }
+                        />
+                        <MenuItem
+                          label={
+                            lang === 'nl'
+                              ? 'Exporteer Spoilervrij Werkblad (.HTML)...'
+                              : 'Export Coach Worksheet (.HTML)...'
+                          }
+                          onSelect={() =>
+                            runAction(() =>
+                              window.dispatchEvent(new CustomEvent('shamata:export-coach-worksheet'))
+                            )
+                          }
+                        />
                         <MenuItem
                           label={t(lang, 'saveToMyGames')}
                           onSelect={() => runAction(onSaveToLibrary)}
@@ -683,15 +717,44 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                           onSelect={() => runAction(onToggleBlindCalc)}
                         />
                         <MenuDivider />
-                        <MenuItem
-                          label={t(lang, 'horizonMenu')}
-                          accent
-                          onSelect={() => runAction(onRunHorizonExplore)}
-                        />
-                        <MenuItem
-                          label="Engine Match Arena..."
-                          onSelect={() => runAction(() => onOpenPanel('engineMatch'))}
-                        />
+                        {experienceMode === 'pro' ? (
+                          <>
+                            <MenuItem
+                              label={t(lang, 'horizonMenu')}
+                              accent
+                              onSelect={() => runAction(onRunHorizonExplore)}
+                            />
+                            <MenuItem
+                              label="Engine Match Arena..."
+                              onSelect={() => runAction(() => onOpenPanel('engineMatch'))}
+                            />
+                          </>
+                        ) : (
+                          <div className="px-1 py-0.5">
+                            <button
+                              type="button"
+                              aria-expanded={showProToolsInMenu}
+                              onClick={() => setShowProToolsInMenu((v) => !v)}
+                              className="w-full rounded px-1.5 py-1 text-left text-[11px] font-medium text-[var(--sh-text-muted)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]"
+                            >
+                              {lang === 'nl' ? 'Pro-hulpmiddelen' : 'Pro Tools'} {showProToolsInMenu ? '▴' : '▾'}
+                            </button>
+                            {showProToolsInMenu && (
+                              <div className="mt-0.5 space-y-0.5 border-l border-[var(--sh-border-subtle)] pl-1">
+                                <MenuItem
+                                  label={t(lang, 'horizonMenu')}
+                                  compact
+                                  onSelect={() => runAction(onRunHorizonExplore)}
+                                />
+                                <MenuItem
+                                  label="Engine Match Arena..."
+                                  compact
+                                  onSelect={() => runAction(() => onOpenPanel('engineMatch'))}
+                                />
+                              </div>
+                            )}
+                          </div>
+                        )}
                         <MenuItem
                           label={
                             lang === 'nl'
@@ -716,6 +779,25 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                     {item.key === 'workspace' && (
                       <>
                         <MenuSectionLabel text={t(lang, 'workspacePresets')} />
+                        <div className="px-1 py-0.5">
+                          <button
+                            type="button"
+                            data-testid="menu-experience-mode-toggle"
+                            aria-pressed={experienceMode === 'pro'}
+                            onClick={() => {
+                              const next: ExperienceModeId =
+                                experienceMode === 'pro' ? 'standard' : 'pro';
+                              saveExperienceMode(next);
+                              setExperienceMode(next);
+                            }}
+                            className="flex w-full items-center justify-between rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2 py-1 text-[11.5px] font-medium text-[var(--sh-text-primary)] transition hover:border-[var(--sh-accent-text)]"
+                          >
+                            <span>{lang === 'nl' ? 'Ervaringsmodus' : 'Experience Mode'}</span>
+                            <span className="rounded bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--sh-accent-text)] uppercase">
+                              {experienceMode === 'pro' ? 'Pro' : lang === 'nl' ? 'Standaard' : 'Standard'}
+                            </span>
+                          </button>
+                        </div>
                         <div className="grid grid-cols-2 gap-x-1 gap-y-0.5">
                           {(['analysis', 'prep', 'arena', 'live'] as WorkspacePresetId[]).map(
                             (pid, idx) => (
@@ -745,15 +827,53 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                         <MenuDivider />
                         <MenuSectionLabel text={t(lang, 'workspacePanelsSection')} />
                         <div className="grid grid-cols-2 gap-x-1 gap-y-0.5">
-                          {allPanelsCatalog.map((p) => (
-                            <MenuItem
-                              key={p.id}
-                              label={p.label}
-                              checked={openPanelIds.has(p.id)}
-                              onSelect={() => runAction(() => onTogglePanel(p.id))}
-                            />
-                          ))}
+                          {experienceMode === 'pro'
+                            ? allPanelsCatalog.map((p) => (
+                                <MenuItem
+                                  key={p.id}
+                                  label={p.label}
+                                  checked={openPanelIds.has(p.id)}
+                                  onSelect={() => runAction(() => onTogglePanel(p.id))}
+                                />
+                              ))
+                            : allPanelsCatalog
+                                .filter((p) => !PRO_ONLY_PANEL_IDS.has(p.id))
+                                .map((p) => (
+                                  <MenuItem
+                                    key={p.id}
+                                    label={p.label}
+                                    checked={openPanelIds.has(p.id)}
+                                    onSelect={() => runAction(() => onTogglePanel(p.id))}
+                                  />
+                                ))}
                         </div>
+                        {experienceMode === 'standard' && (
+                          <div className="mt-1 border-t border-[var(--sh-border-subtle)] pt-1">
+                            <button
+                              type="button"
+                              aria-expanded={showProToolsInMenu}
+                              onClick={() => setShowProToolsInMenu((v) => !v)}
+                              className="w-full rounded px-2 py-0.5 text-left text-[10.5px] font-medium text-[var(--sh-text-muted)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]"
+                            >
+                              {lang === 'nl' ? 'Pro-panelen' : 'Pro Panels'} {showProToolsInMenu ? '▴' : '▾'}
+                            </button>
+                            {showProToolsInMenu && (
+                              <div className="mt-0.5 grid grid-cols-2 gap-x-1 gap-y-0.5">
+                                {allPanelsCatalog
+                                  .filter((p) => PRO_ONLY_PANEL_IDS.has(p.id))
+                                  .map((p) => (
+                                    <MenuItem
+                                      key={p.id}
+                                      label={p.label}
+                                      checked={openPanelIds.has(p.id)}
+                                      compact
+                                      onSelect={() => runAction(() => onTogglePanel(p.id))}
+                                    />
+                                  ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
                         <MenuDivider />
                         <MenuSectionLabel text={t(lang, 'namedPresetsSection')} />
                         <div className="px-1.5 py-1">
@@ -1148,7 +1268,7 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
               onClick={() => window.shamata?.windowClose?.()}
               aria-label={lang === 'nl' ? 'Sluiten' : 'Close'}
               title={lang === 'nl' ? 'Sluiten' : 'Close'}
-              className="flex h-6 w-7 items-center justify-center rounded-[2px] border border-transparent text-[var(--sh-text-muted)] transition hover:border-[#8B4B46]/50 hover:bg-[#8B4B46]/15 hover:text-[#9E4640]"
+              className="flex h-6 w-7 items-center justify-center rounded-[2px] border border-transparent text-[var(--sh-text-muted)] transition hover:border-[var(--sh-status-danger-border)] hover:bg-[var(--sh-status-danger-bg)] hover:text-[var(--sh-status-danger)]"
             >
               <X className="h-3.5 w-3.5" />
             </button>

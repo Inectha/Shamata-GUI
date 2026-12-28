@@ -39,6 +39,8 @@ import {
   type EngineMatchTimeMode,
 } from '../core/engineMatch';
 import { t } from '../core/i18n';
+import { SparringMindReplayCard } from './sparring/SparringMindReplayCard';
+import { SparringPersonaSection } from './sparring/SparringPersonaSection';
 import type {
   AdaptiveEloOffset,
   BlunderCoachSensitivity,
@@ -177,6 +179,9 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
   const [eloMode, setEloMode] = useState<SparringEloMode>('adaptive');
   const [adaptiveOffset, setAdaptiveOffset] = useState<AdaptiveEloOffset>(0);
   const [eloValue, setEloValue] = useState(1900);
+  const [stylePreset, setStylePreset] = useState<string>('Normal');
+  const [sparringFocus, setSparringFocus] = useState<string>('Normal');
+  const [dynamicContempt, setDynamicContempt] = useState<number>(0);
   const [wantRated, setWantRated] = useState(true);
   const [coachSensitivity, setCoachSensitivity] = useState<BlunderCoachSensitivity>('blunders');
   const [thinkingElapsedSec, setThinkingElapsedSec] = useState(0);
@@ -304,8 +309,13 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
         ? 'Kies Adaptief of Handmatig Elo voor een eerlijke Rated berekening'
         : 'Select Adaptive or Manual Elo for Rated game calculation';
     }
+    if (Math.abs(dynamicContempt) > 25 || sparringFocus !== 'Normal') {
+      return isNl
+        ? 'Aangepaste focus of sterke contempt loopt automatisch Unrated om je Elo-dossier zuiver te houden.'
+        : 'Custom sparring focus or strong contempt runs Unrated automatically to keep your Elo ledger pure.';
+    }
     return undefined;
-  }, [effectiveKind, eloMode, fromCurrentPos, isNl, isProgressedPosition]);
+  }, [effectiveKind, eloMode, fromCurrentPos, isNl, isProgressedPosition, dynamicContempt, sparringFocus]);
 
   const effectiveRated = wantRated && !ratedDisallowedReason;
 
@@ -345,6 +355,9 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
       coachSensitivity: effectiveRated ? 'off' : coachSensitivity,
       enginePace,
       humanThinkTime,
+      stylePreset,
+      sparringFocus,
+      dynamicContempt,
     });
   };
 
@@ -839,7 +852,11 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                 </div>
 
                 {isGameOver && (
-                  <p className="px-1 text-[11px] text-[var(--sh-text-muted)]">{t(lang, 'gameOverReviewTip')}</p>
+                  <SparringMindReplayCard
+                    lang={lang}
+                    playSession={playSession}
+                    onOpenStudio={onAnalyzeInStudio ?? onSwitchToPostMortem}
+                  />
                 )}
               </div>
             ) : (
@@ -1002,6 +1019,20 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                   )}
                 </div>
 
+                <SparringPersonaSection
+                  isNl={isNl}
+                  stylePreset={stylePreset}
+                  sparringFocus={sparringFocus}
+                  dynamicContempt={dynamicContempt}
+                  onSelectPersona={(style, focus, contempt) => {
+                    setStylePreset(style);
+                    setSparringFocus(focus);
+                    setDynamicContempt(contempt);
+                  }}
+                  onChangeContempt={setDynamicContempt}
+                  onChangeFocus={setSparringFocus}
+                />
+
                 {/* Rated Toggle + Blunder Coach */}
                 <div className="space-y-1.5 rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-2">
                   <div className="space-y-1.5">
@@ -1037,7 +1068,10 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                         </span>
                       </button>
                     </div>
-                    <div className="text-[10px] text-[var(--sh-text-muted)]">
+                    <div
+                      data-testid={ratedDisallowedReason ? 'sparring-unrated-tuning-note' : undefined}
+                      className="text-[10px] text-[var(--sh-text-muted)]"
+                    >
                       {ratedDisallowedReason
                         ? ratedDisallowedReason
                         : effectiveRated

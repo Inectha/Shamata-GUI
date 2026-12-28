@@ -21,6 +21,10 @@ import {
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { importPgnToTree } from '../core/gameTree';
 import {
+  analyzeRepertoireAntiPrep,
+  isHighAntiPrepRiskDeviation,
+} from '../core/repertoireAntiPrep';
+import {
   computeChapterSrsSummary,
   extractChapterLineSummariesWithMeta,
   filterNoveltyDeviations,
@@ -111,6 +115,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
   const [scanMinGames, setScanMinGames] = useState<1 | 3 | 10>(1);
   const [scanMinElo, setScanMinElo] = useState<0 | 2000 | 2200 | 2400>(0);
   const [scanMinYear, setScanMinYear] = useState<0 | 2015 | 2020 | 2024>(0);
+  const [antiPrepOnly, setAntiPrepOnly] = useState(false);
   const [addedDeviationKeys, setAddedDeviationKeys] = useState<Record<string, boolean>>({});
   const [scanningId, setScanningId] = useState<string | null>(null);
   const [scanResult, setScanResult] = useState<RepertoireNoveltyScanResponse | null>(null);
@@ -564,15 +569,38 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                   </div>
 
                   {/* Primary Repertoire Actions */}
-                  <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#262320] pt-3">
+                  <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--sh-border-subtle)] pt-3">
+                    {(() => {
+                      const ap = analyzeRepertoireAntiPrep(
+                        selectedChapter,
+                        chapterDataMap.get(selectedChapter.id)?.parsed ?? null,
+                        scanResult,
+                        lang
+                      );
+                      return (
+                        <span
+                          data-testid="repertoire-health-badge"
+                          title={ap.coachingNote}
+                          className={`inline-flex items-center gap-1 rounded-[var(--sh-radius-btn,3px)] border px-2 py-1 font-mono text-[10.5px] font-semibold tabular-nums ${
+                            ap.status === 'strong'
+                              ? 'border-[var(--sh-status-success-border)] bg-[var(--sh-status-success-bg)] text-[var(--sh-status-success)]'
+                              : ap.status === 'mixed'
+                                ? 'border-[var(--sh-status-warning-border)] bg-[var(--sh-status-warning-bg)] text-[var(--sh-status-warning)]'
+                                : 'border-[var(--sh-status-danger-border)] bg-[var(--sh-status-danger-bg)] text-[var(--sh-status-danger)]'
+                          }`}
+                        >
+                          {isNl ? 'Gezondheid' : 'Health'} {ap.healthScore}%
+                        </span>
+                      );
+                    })()}
                     <button
                       onClick={() => {
                         onOpenChapterTreeAtNode(selectedChapter);
                         onClose();
                       }}
-                      className="flex items-center gap-1.5 rounded border border-sh-border-strong bg-[#23211E] px-2.5 py-1.5 text-xs font-medium text-sh-primary hover:border-sh-accent"
+                      className="flex items-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-xs font-medium text-[var(--sh-text-primary)] hover:border-[var(--sh-accent-text)]"
                     >
-                      <ArrowRight className="h-3.5 w-3.5 text-sh-accent-text" />
+                      <ArrowRight className="h-3.5 w-3.5 text-[var(--sh-accent-text)]" />
                       <span>{isNl ? 'Open in Analyseboom' : 'Open in Move Tree'}</span>
                     </button>
 
@@ -583,13 +611,13 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                             onUpdateChapterFromCurrentTree(selectedChapter.id);
                             setConfirmAction(null);
                           }}
-                          className="rounded border border-sh-accent bg-[#3A2C1B] px-2.5 py-1.5 text-xs font-semibold text-[#F4D3A1]"
+                          className="rounded border border-[var(--sh-accent-text)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-xs font-semibold text-[var(--sh-accent-text)]"
                         >
                           {isNl ? 'Ja, overschrijf' : 'Yes, overwrite'}
                         </button>
                         <button
                           onClick={() => setConfirmAction(null)}
-                          className="rounded border border-sh-border-strong bg-[#23211E] px-2 py-1.5 text-xs text-sh-secondary"
+                          className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-1.5 text-xs text-[var(--sh-text-secondary)]"
                         >
                           {isNl ? 'Annuleer' : 'Cancel'}
                         </button>
@@ -597,9 +625,9 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                     ) : (
                       <button
                         onClick={() => setConfirmAction('overwrite')}
-                        className="flex items-center gap-1.5 rounded border border-sh-border-strong bg-[#23211E] px-2.5 py-1.5 text-xs font-medium text-sh-accent-text hover:border-sh-accent"
+                        className="flex items-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-xs font-medium text-[var(--sh-accent-text)] hover:border-[var(--sh-accent-text)]"
                       >
-                        <RefreshCw className="h-3.5 w-3.5 text-sh-accent-text" />
+                        <RefreshCw className="h-3.5 w-3.5 text-[var(--sh-accent-text)]" />
                         <span>
                           {isNl ? 'Overschrijf met Analyseboom' : 'Update from Current Tree'}
                         </span>
@@ -611,7 +639,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                         onStartDrill(selectedChapter, 'srs');
                         onClose();
                       }}
-                      className="flex items-center gap-1.5 rounded bg-[#C99A5B] px-3 py-1.5 text-xs font-semibold text-[#161514] hover:bg-[#D7AA6B]"
+                      className="flex items-center gap-1.5 rounded bg-[var(--sh-primary-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--sh-primary-fg)] hover:bg-[var(--sh-primary-bg-hover)]"
                     >
                       <GraduationCap className="h-3.5 w-3.5" />
                       <span>SRS Drill</span>
@@ -796,19 +824,19 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                           ? 'Plak hier een PGN-partij of zijvariant (bijv. 1. e4 c5 2. Nf3 d6 3. d4)...'
                           : 'Paste a PGN game or variation here (e.g. 1. e4 c5 2. Nf3 d6 3. d4)...'
                       }
-                      className="w-full rounded border border-sh-border-subtle bg-sh-app p-2 font-mono text-[11px] text-sh-primary placeholder-[#6E6860] focus:border-sh-accent focus:outline-none"
+                      className="w-full rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-app)] p-2 font-mono text-[11px] text-[var(--sh-text-primary)] placeholder:text-[var(--sh-text-muted)] focus:border-[var(--sh-accent-text)] focus:outline-none"
                     />
                     <div className="flex items-center justify-between gap-2">
                       {mergeFeedback ? (
                         <span
                           className={`text-[11px] ${
-                            mergeFeedback.ok ? 'text-[#86C397]' : 'text-[#F4A6A1]'
+                            mergeFeedback.ok ? 'text-[var(--sh-status-success)]' : 'text-[var(--sh-status-danger)]'
                           }`}
                         >
                           {mergeFeedback.text}
                         </span>
                       ) : (
-                        <span className="text-[10.5px] text-sh-muted">
+                        <span className="text-[10.5px] text-[var(--sh-text-muted)]">
                           {isNl
                             ? 'Bestaande zetten en commentaren blijven intact.'
                             : 'Existing moves and comments are preserved.'}
@@ -833,7 +861,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                               : `Merged ${res.addedMoves} new moves.`,
                           });
                         }}
-                        className="rounded bg-[#C99A5B] px-3 py-1 text-xs font-semibold text-[#161514] hover:bg-[#D7AA6B] disabled:opacity-40"
+                        className="rounded bg-[var(--sh-primary-bg)] px-3 py-1 text-xs font-semibold text-[var(--sh-primary-fg)] hover:bg-[var(--sh-primary-bg-hover)] disabled:opacity-40"
                       >
                         {isNl ? 'Samenvoegen' : 'Merge'}
                       </button>
@@ -853,15 +881,19 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                     minGames: scanMinGames,
                     minElo: scanMinElo,
                     minYear: scanMinYear,
-                  });
+                  }).filter((d) =>
+                    antiPrepOnly
+                      ? isHighAntiPrepRiskDeviation({ games: d.games, maxElo: d.maxElo })
+                      : true
+                  );
                   const filteredNovs = scanResult.novelties.filter(
                     (n) => n.parentDbGames >= scanMinGames
                   );
                   return (
-                  <div className="rounded-xl border border-[#3E352B] bg-sh-surface p-3.5 text-xs">
+                  <div className="rounded-xl border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] p-3.5 text-xs">
                     <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5 font-semibold text-sh-accent-text">
-                        <Sparkles className="h-4 w-4 text-sh-accent-text" />
+                      <div className="flex flex-wrap items-center gap-1.5 font-semibold text-[var(--sh-accent-text)]">
+                        <Sparkles className="h-4 w-4 text-[var(--sh-accent-text)]" />
                         <span>
                           {isNl ? 'Nieuwtjes- & Database-scan' : 'Novelty & Database Scan'} (
                           {scanResult.scannedPositions}{' '}
@@ -872,15 +904,15 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                       </div>
                       <button
                         onClick={() => setScanResult(null)}
-                        className="rounded p-1 text-sh-muted hover:bg-[#2A2622] hover:text-sh-primary"
+                        className="rounded p-1 text-[var(--sh-text-muted)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]"
                         aria-label={isNl ? 'Sluiten' : 'Close'}
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
                     </div>
-                    <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-[#2A2622] pb-2">
+                    <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-[var(--sh-border-subtle)] pb-2">
                       <div className="flex items-center gap-1">
-                        <span className="text-[10px] text-sh-muted">
+                        <span className="text-[10px] text-[var(--sh-text-muted)]">
                           {isNl ? 'Min. partijen:' : 'Min games:'}
                         </span>
                         {([1, 3, 10] as const).map((n) => (
@@ -889,8 +921,8 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                             onClick={() => setScanMinGames(n)}
                             className={`rounded px-1.5 py-0.5 font-mono text-[10px] transition ${
                               scanMinGames === n
-                                ? 'bg-[#C99A5B] font-semibold text-[#161514]'
-                                : 'border border-sh-border-subtle bg-sh-panel text-sh-secondary hover:text-sh-primary'
+                                ? 'bg-[var(--sh-primary-bg)] font-semibold text-[var(--sh-primary-fg)]'
+                                : 'border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-secondary)] hover:text-[var(--sh-text-primary)]'
                             }`}
                           >
                             {n}+
@@ -898,15 +930,15 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                         ))}
                       </div>
                       <div className="flex items-center gap-1">
-                        <span className="text-[10px] text-sh-muted">Min Elo:</span>
+                        <span className="text-[10px] text-[var(--sh-text-muted)]">Min Elo:</span>
                         {([0, 2000, 2200, 2400] as const).map((elo) => (
                           <button
                             key={elo}
                             onClick={() => setScanMinElo(elo)}
                             className={`rounded px-1.5 py-0.5 font-mono text-[10px] transition ${
                               scanMinElo === elo
-                                ? 'bg-[#C99A5B] font-semibold text-[#161514]'
-                                : 'border border-sh-border-subtle bg-sh-panel text-sh-secondary hover:text-sh-primary'
+                                ? 'bg-[var(--sh-primary-bg)] font-semibold text-[var(--sh-primary-fg)]'
+                                : 'border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-secondary)] hover:text-[var(--sh-text-primary)]'
                             }`}
                           >
                             {elo === 0 ? (isNl ? 'Alle' : 'All') : `${elo}+`}
@@ -914,7 +946,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                         ))}
                       </div>
                       <div className="flex items-center gap-1">
-                        <span className="text-[10px] text-sh-muted">
+                        <span className="text-[10px] text-[var(--sh-text-muted)]">
                           {isNl ? 'Min. jaar:' : 'Min year:'}
                         </span>
                         {([0, 2015, 2020, 2024] as const).map((yr) => (
@@ -923,17 +955,30 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                             onClick={() => setScanMinYear(yr)}
                             className={`rounded px-1.5 py-0.5 font-mono text-[10px] transition ${
                               scanMinYear === yr
-                                ? 'bg-[#C99A5B] font-semibold text-[#161514]'
-                                : 'border border-sh-border-subtle bg-sh-panel text-sh-secondary hover:text-sh-primary'
+                                ? 'bg-[var(--sh-primary-bg)] font-semibold text-[var(--sh-primary-fg)]'
+                                : 'border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-secondary)] hover:text-[var(--sh-text-primary)]'
                             }`}
                           >
                             {yr === 0 ? (isNl ? 'Alle' : 'All') : `${yr}+`}
                           </button>
                         ))}
                       </div>
+                      <button
+                        type="button"
+                        data-testid="repertoire-antiprep-filter"
+                        aria-pressed={antiPrepOnly}
+                        onClick={() => setAntiPrepOnly((v) => !v)}
+                        className={`rounded border px-2 py-0.5 text-[10px] font-semibold transition ${
+                          antiPrepOnly
+                            ? 'border-[var(--sh-accent-text)] bg-[var(--sh-primary-bg)] text-[var(--sh-primary-fg)]'
+                            : 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-secondary)] hover:text-[var(--sh-text-primary)]'
+                        }`}
+                      >
+                        {isNl ? 'Anti-Prep Risico' : 'Anti-Prep Risk'}
+                      </button>
                     </div>
                     {filteredDevs.length === 0 && filteredNovs.length === 0 ? (
-                      <p className="mt-1 text-[11.5px] text-[#86C397]">
+                      <p className="mt-1 text-[11.5px] text-[var(--sh-status-success)]">
                         {isNl
                           ? 'Geen ongedekte afwijkingen of nieuwtjes gevonden voor dit filter.'
                           : 'No uncovered deviations or novelties match this filter.'}

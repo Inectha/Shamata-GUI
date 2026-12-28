@@ -44,10 +44,12 @@ import {
   type LichessDeclineReason,
 } from './lichessBot';
 import { PolyglotBookManager } from './polyglotBook';
+import { queryRemoteUciEndpoint } from './uci/remoteUciClient';
 import {
   parseUciInfoLine,
   prettifyEngineName,
   probeUciEngine,
+  resolveBestBundledEngineBinary,
   scanDirectoryForUciEngines,
   UciMultiEngineManager,
   type BatchEvalRequestItem,
@@ -192,11 +194,13 @@ const SHAMATA_DEFAULT_BOOK =
 
 const SHAMATA_DEFAULT_ENGINE =
   [
-    path.join(process.resourcesPath || '', 'resources', 'engines', 'shamata.exe'),
-    path.join(process.resourcesPath || '', 'engines', 'shamata.exe'),
-    path.join(app.getAppPath(), 'resources', 'engines', 'shamata.exe'),
-    path.join(process.cwd(), 'resources', 'engines', 'shamata.exe'),
-  ].find((p) => fs.existsSync(p)) ?? '';
+    path.join(process.resourcesPath || '', 'resources', 'engines'),
+    path.join(process.resourcesPath || '', 'engines'),
+    path.join(app.getAppPath(), 'resources', 'engines'),
+    path.join(process.cwd(), 'resources', 'engines'),
+  ]
+    .map((dir) => (dir ? resolveBestBundledEngineBinary(dir) : ''))
+    .find((p) => Boolean(p)) ?? '';
 
 let cachedLogoDataUri: string | null = null;
 function getShamataLogoDataUri(): string {
@@ -234,13 +238,16 @@ const SHAMATA_APP_ICON =
 
 function createMainWindow(): void {
   const isWin = process.platform === 'win32';
+  const isMac = process.platform === 'darwin';
   mainWindow = new BrowserWindow({
     width: 1520,
     height: 940,
     minWidth: 1080,
     minHeight: 700,
-    frame: false,
-    backgroundColor: '#efedeb',
+    frame: !isWin,
+    titleBarStyle: isMac ? 'hiddenInset' : undefined,
+    trafficLightPosition: isMac ? { x: 14, y: 12 } : undefined,
+    backgroundColor: '#161514',
     title: isE2eHarnessActive() ? '[BUG HUNTER] Shamata' : 'Shamata',
     icon: SHAMATA_APP_ICON,
     show: false,
@@ -1375,7 +1382,7 @@ function registerIpcHandlers(): void {
     return getOrCreateBookManager().queryPosition(fen);
   });
 
-  // Custom Remote / Secondant Cloud Engine Proxy (keeps Renderer CSP strict)
+  // Custom Remote / Secondant Cloud & LAN-UCI Proxy (wss://, https://, loopback/LAN ws:// & http://)
   ipcMain.handle(
     'cloud:queryCustom',
     async (
@@ -1387,92 +1394,7 @@ function registerIpcHandlers(): void {
         multiPv: number;
         movetimeMs?: number;
       }
-    ) => {
-      try {
-        const parsedUrl = new URL(req.endpointUrl);
-        if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
-          return { ok: false, error: 'Only http:// or https:// endpoints are allowed.', lines: [] };
-        }
-
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 10000);
-        try {
-          const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-          if (req.apiKey && req.apiKey.trim()) {
-            headers.Authorization = `Bearer ${req.apiKey.trim()}`;
-          }
-
-          const response = await fetch(parsedUrl.toString(), {
-            method: 'POST',
-            headers,
-            body: JSON.stringify({
-              fen: req.fen,
-              multiPv: Math.max(1, Math.min(5, req.multiPv || 3)),
-              movetimeMs: Math.max(150, Math.min(10000, req.movetimeMs || 1200)),
-            }),
-            signal: controller.signal,
-          });
-
-          if (!response.ok) {
-            return { ok: false, error: `HTTP ${response.status}`, lines: [] };
-          }
-
-          const rawText = await response.text();
-          try {
-            const json = JSON.parse(rawText) as {
-              depth?: number;
-              knodes?: number;
-              lines?: Array<{ scoreCp?: number | null; scoreMate?: number | null; pvUci?: string[] }>;
-              pvs?: Array<{ cp?: number; mate?: number; moves?: string }>;
-            };
-            const rawLines = Array.isArray(json.lines)
-              ? json.lines.map((l) => ({
-                  scoreCp: l.scoreCp ?? null,
-                  scoreMate: l.scoreMate ?? null,
-                  pvUci: Array.isArray(l.pvUci) ? l.pvUci : [],
-                }))
-              : Array.isArray(json.pvs)
-                ? json.pvs.map((p) => ({
-                    scoreCp: typeof p.cp === 'number' ? p.cp : null,
-                    scoreMate: typeof p.mate === 'number' ? p.mate : null,
-                    pvUci: (p.moves ?? '').trim().split(/\s+/).filter(Boolean),
-                  }))
-                : [];
-            return { ok: true, depth: json.depth ?? 24, knodes: json.knodes ?? 0, lines: rawLines };
-          } catch {
-            // Fallback: parse raw UCI info text lines returned by simple remote UCI bridges
-            const turn = req.fen.trim().split(/\s+/)[1] === 'b' ? 'b' : 'w';
-            const lineMap = new Map<
-              number,
-              { depth: number; scoreCp: number | null; scoreMate: number | null; pvUci: string[] }
-            >();
-            for (const row of rawText.split(/\r?\n/)) {
-              const info = parseUciInfoLine(row.trim(), turn);
-              if (info && info.uciMoves && info.uciMoves.length > 0 && !info.isBound) {
-                lineMap.set(info.multipv ?? 1, {
-                  depth: info.depth ?? 20,
-                  scoreCp: info.scoreCp ?? null,
-                  scoreMate: info.scoreMate ?? null,
-                  pvUci: info.uciMoves,
-                });
-              }
-            }
-            const sorted = Array.from(lineMap.entries())
-              .sort((a, b) => a[0] - b[0])
-              .map(([, v]) => v);
-            return { ok: true, depth: sorted[0]?.depth ?? 20, knodes: 0, lines: sorted };
-          }
-        } finally {
-          clearTimeout(timer);
-        }
-      } catch (err) {
-        return {
-          ok: false,
-          error: err instanceof Error ? err.message : String(err),
-          lines: [],
-        };
-      }
-    }
+    ) => queryRemoteUciEndpoint(req)
   );
 
   // Open-Source & Free Download Hub IPC

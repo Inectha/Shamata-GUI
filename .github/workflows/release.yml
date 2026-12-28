@@ -7,13 +7,13 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v2.3.0)'
+        description: 'Release tag (e.g. v2.5.0)'
         required: true
-        default: 'v2.3.0'
+        default: 'v3.0.0'
   workflow_call:
     inputs:
       tag:
-        description: 'Release tag (e.g. v2.3.0)'
+        description: 'Release tag (e.g. v2.3.2)'
         required: true
         type: string
 
@@ -68,6 +68,17 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npx electron-builder --win --publish never
 
+      - name: Optional SignPath OSS Code Signing
+        shell: pwsh
+        env:
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+        run: |
+          if ($env:SIGNPATH_API_TOKEN) {
+            Write-Output "SIGNPATH_API_TOKEN configured — invoke SignPath OSS signing action when approved."
+          } else {
+            Write-Output "SIGNPATH_API_TOKEN not set — skipping optional code signing."
+          }
+
       - name: PM Release Audit
         shell: pwsh
         run: powershell -ExecutionPolicy Bypass -File .\.agents\skills\project-manager\scripts\pm_status.ps1
@@ -118,38 +129,6 @@ jobs:
             return ($buf -join "`n").Trim()
           }
 
-          $sectionBody = Extract-ChangelogSection -Lines $changelogLines -HeaderPattern "^\s*##\s+\[$escapedVer\](?:\s|$)"
-          if (-not $sectionBody) {
-            $sectionBody = Extract-ChangelogSection -Lines $changelogLines -HeaderPattern "^\s*##\s+\[Unreleased\s*(?:\u2014|--|-)\s*v?$escapedVer\]"
-          }
-          if (-not $sectionBody) {
-            $sectionBody = Extract-ChangelogSection -Lines $changelogLines -HeaderPattern "^\s*##\s+\[Unreleased\]"
-          }
-          if (-not $sectionBody) {
-            $sectionBody = "**Shamata $tag** — Standalone Windows release (NSIS installer and portable ZIP)."
-          }
-
-          $engineName = "Shamata NNUE 1.0.0"
-          $engineExe = "resources/engines/shamata.exe"
-          if (Test-Path -LiteralPath $engineExe) {
-            try {
-              $uciOut = ("uci`nquit`n" | & $engineExe 2>$null) -join "`n"
-              if ($uciOut -match '(?m)^id name\s+(.+)$') {
-                $engineName = $Matches[1].Trim()
-              }
-            } catch {
-              # Keep default fallback name
-            }
-          }
-
-          $netFile = Get-ChildItem -Path "resources/engines/nets" -Filter "*.nnue" -File -ErrorAction SilentlyContinue |
-            Where-Object { $_.Name -ne "bootstrap.nnue" } |
-            Sort-Object LastWriteTime -Descending |
-            Select-Object -First 1 -ExpandProperty Name
-          if (-not $netFile) {
-            $netFile = "<embedded> (gen13_v2.nnue)"
-          }
-
           $prevTag = $null
           if (Get-Command git -ErrorAction SilentlyContinue) {
             try {
@@ -180,6 +159,62 @@ jobs:
               $firstOther = $headingVers | Where-Object { $_ -ne $ver } | Select-Object -First 1
               if ($firstOther) { $prevTag = "v$firstOther" }
             }
+          }
+
+          $sectionBody = ""
+          if ($prevTag -and $changelogLines.Count -gt 0) {
+            $prevVerEsc = [regex]::Escape(($prevTag -replace '^[vV]', ''))
+            $capturingRange = $false
+            $rangeBuf = New-Object System.Collections.Generic.List[string]
+            foreach ($line in $changelogLines) {
+              if (-not $capturingRange) {
+                if ($line -match "^\s*##\s+\[$escapedVer\](?:\s|$)") {
+                  $capturingRange = $true
+                  $rangeBuf.Add($line)
+                }
+                continue
+              }
+              if ($line -match "^\s*##\s+\[$prevVerEsc\](?:\s|$)") {
+                break
+              }
+              $rangeBuf.Add($line)
+            }
+            if ($rangeBuf.Count -gt 0) {
+              $sectionBody = ($rangeBuf -join "`n").Trim()
+            }
+          }
+          if (-not $sectionBody) {
+            $sectionBody = Extract-ChangelogSection -Lines $changelogLines -HeaderPattern "^\s*##\s+\[$escapedVer\](?:\s|$)"
+          }
+          if (-not $sectionBody) {
+            $sectionBody = Extract-ChangelogSection -Lines $changelogLines -HeaderPattern "^\s*##\s+\[Unreleased\s*(?:\u2014|--|-)\s*v?$escapedVer\]"
+          }
+          if (-not $sectionBody) {
+            $sectionBody = Extract-ChangelogSection -Lines $changelogLines -HeaderPattern "^\s*##\s+\[Unreleased\]"
+          }
+          if (-not $sectionBody) {
+            $sectionBody = "**Shamata $tag** — Standalone Windows release (NSIS installer and portable ZIP)."
+          }
+
+          $engineName = "Shamata NNUE 1.0.0"
+          $engineExe = "resources/engines/shamata.exe"
+          if (Test-Path -LiteralPath $engineExe) {
+            try {
+              $uciOut = ("uci`nquit`n" | & $engineExe 2>$null) -join "`n"
+              if ($uciOut -match '(?m)^id name\s+(.+)$') {
+                $engineName = $Matches[1].Trim()
+              }
+            } catch {
+              # Keep default fallback name
+            }
+          }
+
+          $netFile = Get-ChildItem -Path "resources/engines/nets" -Filter "*.nnue" -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -ne "bootstrap.nnue" } |
+            Sort-Object LastWriteTime -Descending |
+            Select-Object -First 1 -ExpandProperty Name
+          if (-not $netFile) {
+            $netFile = "<embedded> (gen13-v2-58m)"
           }
 
           $compareLine = if ($prevTag) {

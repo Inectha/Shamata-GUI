@@ -54,6 +54,7 @@ export const VALID_PIECE_SETS: ReadonlySet<PieceSetId> = new Set([
   'obsidian_gold',
   'nordic_frost',
   'ink_print',
+  'minimal',
   'custom_tint',
 ]);
 

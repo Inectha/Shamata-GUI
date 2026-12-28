@@ -137,7 +137,7 @@ export const App: React.FC = () => {
   const [showEngineManagerModal, setShowEngineManagerModal] = useState(false);
   const [showHelpManualModal, setShowHelpManualModal] = useState(false);
   const [showUpdateModal, setShowUpdateModal] = useState(false);
-  const [appVersion, setAppVersion] = useState('2.0.0');
+  const [appVersion, setAppVersion] = useState('3.0.0');
   const [userProfile, setUserProfile] = useState<UserPlayerProfile>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.USER_PROFILE);

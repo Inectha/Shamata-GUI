@@ -12,6 +12,7 @@ import {
   type NormalMove,
   type Role,
 } from 'chessops';
+import { normalizeMove } from 'chessops/chess';
 import { INITIAL_FEN, makeFen, parseFen } from 'chessops/fen';
 import { makeSan, makeSanAndPlay, parseSan } from 'chessops/san';
 import type { LanguageId, PieceColor, PieceRole } from '../types/chess';
@@ -29,6 +30,7 @@ export interface BoardSquarePiece {
 export interface LegalMoveTarget {
   to: string;
   isCapture: boolean;
+  isCastle?: boolean;
   needsPromotion: boolean;
 }
 
@@ -122,7 +124,8 @@ export function playMoveOnFen(
   fen: string,
   fromSquare: string,
   toSquare: string,
-  promotion?: PieceRole
+  promotion?: PieceRole,
+  variant: 'standard' | 'chess960' = 'standard'
 ): PlayedMoveInfo | null {
   const pos = getPositionFromFen(fen);
   if (!pos) return null;
@@ -134,36 +137,24 @@ export function playMoveOnFen(
   const piece = pos.board.get(from);
   if (!piece || piece.color !== pos.turn) return null;
 
-  // Handle standard king-captures-own-rook castling vs standard e1g1/e1c1
-  let actualTo = to;
-  if (piece.role === 'king' && Math.abs(squareFile(from) - squareFile(to)) === 2) {
-    // Chessops internally represents castling as king-to-rook square in Chess960/standard!
-    // Wait: let's check parseUci(`${fromSquare}${toSquare}`) or kingCastles!
-  }
-
-  // Using parseUci or checking dests handles standard castling cleanly via parseSan/uci!
-  // Let's check how chessops handles standard castling in parseUci vs NormalMove:
-  // In chessops, pos.dests(e1) includes rook squares OR g1/c1; compatibility helper or checking both ensures 100% reliability!
   let candidateMove: NormalMove = {
     from,
-    to: actualTo,
+    to,
     promotion: promotion as Role | undefined,
   };
 
   if (!pos.isLegal(candidateMove)) {
-    // In chessops, castling move in `pos.play` can be represented as king -> rook square!
-    if (piece.role === 'king' && squareRank(from) === squareRank(to)) {
+    const normalized = normalizeMove(pos, candidateMove);
+    if ('from' in normalized && pos.isLegal(normalized)) {
+      candidateMove = normalized;
+    } else if (piece.role === 'king' && squareRank(from) === squareRank(to)) {
       const rankChar = fromSquare[1];
-      if (toSquare === `g${rankChar}`) {
-        const hSq = parseSquare(`h${rankChar}`);
-        if (hSq !== undefined && pos.isLegal({ from, to: hSq })) {
-          candidateMove = { from, to: hSq };
-        }
-      } else if (toSquare === `c${rankChar}`) {
-        const aSq = parseSquare(`a${rankChar}`);
-        if (aSq !== undefined && pos.isLegal({ from, to: aSq })) {
-          candidateMove = { from, to: aSq };
-        }
+      if (toSquare === `g${rankChar}` && pos.castles.rook[pos.turn].h !== undefined) {
+        const rookSq = pos.castles.rook[pos.turn].h!;
+        if (pos.isLegal({ from, to: rookSq })) candidateMove = { from, to: rookSq };
+      } else if (toSquare === `c${rankChar}` && pos.castles.rook[pos.turn].a !== undefined) {
+        const rookSq = pos.castles.rook[pos.turn].a!;
+        if (pos.isLegal({ from, to: rookSq })) candidateMove = { from, to: rookSq };
       }
     }
   }
@@ -173,21 +164,24 @@ export function playMoveOnFen(
   const turnBefore = toPieceColor(pos.turn);
   const moveNumber = pos.fullmoves;
 
-  // Compute standard UCI string (e1g1 instead of e1h1 for standard chess!)
-  let standardToSquare: string = makeSquare(candidateMove.to);
-  if (piece.role === 'king') {
-    const targetAtDest = pos.board.get(candidateMove.to);
-    if (targetAtDest && targetAtDest.color === piece.color && targetAtDest.role === 'rook') {
-      const rankChar = fromSquare[1];
-      standardToSquare =
-        squareFile(candidateMove.to) > squareFile(from) ? `g${rankChar}` : `c${rankChar}`;
-    }
+  // In Chess960, emit native KxR UCI (no g1/c1 rewrite); in standard chess emit e1g1/e1c1
+  const destPiece = pos.board.get(candidateMove.to);
+  const isOwnRookCastle =
+    piece.role === 'king' &&
+    destPiece !== undefined &&
+    destPiece.color === piece.color &&
+    destPiece.role === 'rook';
+  let outputToSquare: string = makeSquare(candidateMove.to);
+  if (isOwnRookCastle && variant === 'standard') {
+    const rankChar = fromSquare[1];
+    outputToSquare =
+      squareFile(candidateMove.to) > squareFile(from) ? `g${rankChar}` : `c${rankChar}`;
   }
 
   const promoSuffix = candidateMove.promotion
     ? roleToChar(candidateMove.promotion).toLowerCase()
     : '';
-  const uci = `${fromSquare}${standardToSquare}${promoSuffix}`;
+  const uci = `${fromSquare}${outputToSquare}${promoSuffix}`;
   const san = makeSanAndPlay(pos, candidateMove);
   const nextFen = makeFen(pos.toSetup());
 
@@ -196,7 +190,7 @@ export function playMoveOnFen(
     san,
     uci,
     from: fromSquare,
-    to: standardToSquare,
+    to: outputToSquare,
     turnBefore,
     moveNumber,
     isCheck: pos.isCheck(),
@@ -238,28 +232,29 @@ export function resolveUciMove(pos: Chess, uciStr: string): Move | null {
   return null;
 }
 
-export function playUciOnFen(fen: string, uciStr: string): PlayedMoveInfo | null {
+export function playUciOnFen(
+  fen: string,
+  uciStr: string,
+  variant: 'standard' | 'chess960' = 'standard'
+): PlayedMoveInfo | null {
   const pos = getPositionFromFen(fen);
   if (!pos) return null;
   const move = resolveUciMove(pos, uciStr);
   if (!move || !('from' in move)) return null;
 
   const fromSquare = makeSquare(move.from);
-  let toSquare: string = makeSquare(move.to);
-  const piece = pos.board.get(move.from);
-  if (piece && piece.role === 'king') {
-    const target = pos.board.get(move.to);
-    if (target && target.color === piece.color && target.role === 'rook') {
-      const rankChar = fromSquare[1];
-      toSquare = squareFile(move.to) > squareFile(move.from) ? `g${rankChar}` : `c${rankChar}`;
-    }
-  }
+  const toSquare: string = makeSquare(move.to);
+  const effectiveVariant: 'standard' | 'chess960' =
+    variant === 'chess960' || /[A-Ha-h]/.test(fen.trim().split(/\s+/)[2] ?? '')
+      ? 'chess960'
+      : 'standard';
 
   return playMoveOnFen(
     fen,
     fromSquare,
     toSquare,
-    move.promotion as PieceRole | undefined
+    move.promotion as PieceRole | undefined,
+    effectiveVariant
   );
 }
 
@@ -270,21 +265,19 @@ export function playSanOnFen(fen: string, sanStr: string): PlayedMoveInfo | null
   if (!move || !('from' in move)) return null;
 
   const fromSquare = makeSquare(move.from);
-  let toSquare: string = makeSquare(move.to);
-  const piece = pos.board.get(move.from);
-  if (piece && piece.role === 'king') {
-    const target = pos.board.get(move.to);
-    if (target && target.color === piece.color && target.role === 'rook') {
-      const rankChar = fromSquare[1];
-      toSquare = squareFile(move.to) > squareFile(move.from) ? `g${rankChar}` : `c${rankChar}`;
-    }
-  }
+  const toSquare: string = makeSquare(move.to);
+  const effectiveVariant: 'standard' | 'chess960' = /[A-Ha-h]/.test(
+    fen.trim().split(/\s+/)[2] ?? ''
+  )
+    ? 'chess960'
+    : 'standard';
 
   return playMoveOnFen(
     fen,
     fromSquare,
     toSquare,
-    move.promotion as PieceRole | undefined
+    move.promotion as PieceRole | undefined,
+    effectiveVariant
   );
 }
 
@@ -357,7 +350,11 @@ export function getCheckedKingSquare(fen: string): string | null {
 /**
  * Returns all destination squares standardized for UI board rendering (including g1/c1 for castling).
  */
-export function getStandardLegalTargets(fen: string, fromSquare: string): LegalMoveTarget[] {
+export function getStandardLegalTargets(
+  fen: string,
+  fromSquare: string,
+  variant: 'standard' | 'chess960' = 'standard'
+): LegalMoveTarget[] {
   const pos = getPositionFromFen(fen);
   if (!pos) return [];
   const from = parseSquare(fromSquare);
@@ -381,8 +378,10 @@ export function getStandardLegalTargets(fen: string, fromSquare: string): LegalM
       destPiece.role === 'rook'
     ) {
       isCastling = true;
-      const rankChar = fromSquare[1];
-      toName = squareFile(to) > squareFile(from) ? `g${rankChar}` : `c${rankChar}`;
+      if (variant === 'standard') {
+        const rankChar = fromSquare[1];
+        toName = squareFile(to) > squareFile(from) ? `g${rankChar}` : `c${rankChar}`;
+      }
     }
 
     if (seen.has(toName)) continue;
@@ -399,6 +398,7 @@ export function getStandardLegalTargets(fen: string, fromSquare: string): LegalM
     targets.push({
       to: toName,
       isCapture,
+      isCastle: isCastling,
       needsPromotion,
     });
   }

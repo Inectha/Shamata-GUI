@@ -2,6 +2,7 @@ import { makeSquare, parseSquare, squareFile, squareRank, type Role } from 'ches
 import { INITIAL_FEN, parseFen } from 'chessops/fen';
 import { getPositionFromFen, getSoundKindForSan, playMoveOnFen } from '../chessRules';
 import type {
+  EBoardCastleMetadata,
   EBoardFsmState,
   EBoardLedCommand,
   EBoardResolvedMove,
@@ -220,8 +221,18 @@ export function computeBoardDiff(
   return diffs;
 }
 
-export function normalizeRookCastleUci(uci: string, legalUcis: string[]): string {
+export function normalizeRookCastleUci(
+  uci: string,
+  legalUcis: string[],
+  legalMoves?: EBoardResolvedMove[]
+): string {
   const trimmed = uci.trim().toLowerCase();
+  if (legalMoves) {
+    const matched = legalMoves.find(
+      (m) => m.isCastle && m.castleMeta && `${m.castleMeta.kingFrom}${m.castleMeta.rookFrom}` === trimmed
+    );
+    if (matched) return matched.uci;
+  }
   const normalized = CASTLE_ROOK_NORMALIZATION[trimmed];
   if (normalized && legalUcis.includes(normalized)) {
     return normalized;
@@ -259,6 +270,7 @@ function getAllLegalResolvedMoves(fen: string): EBoardResolvedMove[] {
       const destPiece = pos.board.get(toSq);
       let toName: string = makeSquare(toSq);
       let isCastle = false;
+      let castleMeta: EBoardCastleMetadata | undefined;
 
       if (
         piece.role === 'king' &&
@@ -268,7 +280,18 @@ function getAllLegalResolvedMoves(fen: string): EBoardResolvedMove[] {
       ) {
         isCastle = true;
         const rankChar = fromName[1];
-        toName = squareFile(toSq) > squareFile(fromSq) ? `g${rankChar}` : `c${rankChar}`;
+        const kingside = squareFile(toSq) > squareFile(fromSq);
+        const rookFrom = makeSquare(toSq);
+        const kingTo = `${kingside ? 'g' : 'c'}${rankChar}`;
+        const rookTo = `${kingside ? 'f' : 'd'}${rankChar}`;
+        castleMeta = {
+          kingFrom: fromName,
+          rookFrom,
+          kingTo,
+          rookTo,
+          side: kingside ? 'king' : 'queen',
+        };
+        toName = rookFrom;
       }
 
       const rank = squareRank(toSq);
@@ -281,17 +304,31 @@ function getAllLegalResolvedMoves(fen: string): EBoardResolvedMove[] {
         : [undefined];
 
       for (const promo of promos) {
-        const uci = `${fromName}${toName}${promo ?? ''}`;
-        if (seenUci.has(uci)) continue;
-        seenUci.add(uci);
-
+        const is960Variant =
+          /[A-Ha-h]/.test(fen.trim().split(/\s+/)[2] ?? '') ||
+          Boolean(
+            castleMeta &&
+              ((castleMeta.kingFrom !== 'e1' && castleMeta.kingFrom !== 'e8') ||
+                !['a1', 'h1', 'a8', 'h8'].includes(castleMeta.rookFrom))
+          );
         const played = playMoveOnFen(
           fen,
           fromName,
           toName,
-          promo ? promoCharToRole(promo) : undefined
+          promo ? promoCharToRole(promo) : undefined,
+          is960Variant ? 'chess960' : 'standard'
         );
         if (!played) continue;
+
+        const canonicalTo =
+          isCastle && castleMeta
+            ? played.uci.length >= 4
+              ? played.uci.slice(2, 4)
+              : castleMeta.kingTo
+            : toName;
+        const uci = played.uci || `${fromName}${canonicalTo}${promo ?? ''}`;
+        if (seenUci.has(uci)) continue;
+        seenUci.add(uci);
 
         const isEnPassant =
           piece.role === 'pawn' && pos.epSquare === toSq && destPiece === undefined;
@@ -299,13 +336,14 @@ function getAllLegalResolvedMoves(fen: string): EBoardResolvedMove[] {
 
         moves.push({
           from: fromName,
-          to: toName,
-          uci: played.uci,
+          to: canonicalTo,
+          uci,
           san: played.san,
           promotion: promo,
           isCapture,
           isCastle,
           isEnPassant,
+          castleMeta,
           nextFen: played.fen,
         });
       }
@@ -361,19 +399,16 @@ function findMatching2PlyMoves(
   return null;
 }
 
-function getCastlingRookInfo(castleMove: EBoardResolvedMove): {
-  kingFrom: string;
-  kingTo: string;
-  rookFrom: string;
-  rookTo: string;
-} {
+function getCastlingRookInfo(castleMove: EBoardResolvedMove): EBoardCastleMetadata {
+  if (castleMove.castleMeta) return castleMove.castleMeta;
   const rank = castleMove.from[1];
-  const kingside = castleMove.to.startsWith('g');
+  const kingside = castleMove.to.startsWith('g') || castleMove.to.startsWith('h');
   return {
     kingFrom: castleMove.from,
-    kingTo: castleMove.to,
+    kingTo: `${kingside ? 'g' : 'c'}${rank}`,
     rookFrom: `${kingside ? 'h' : 'a'}${rank}`,
     rookTo: `${kingside ? 'f' : 'd'}${rank}`,
+    side: kingside ? 'king' : 'queen',
   };
 }
 
@@ -382,7 +417,7 @@ function isHalfCastlingState(
   expectedFen: string,
   recognitionKind: 'PR' | 'SO',
   castleMove: EBoardResolvedMove
-): 'king-landed' | 'rook-lifted' | 'both-lifted' | 'king-on-rook' | null {
+): 'king-landed' | 'rook-placed-awaiting-king' | 'rook-lifted' | 'both-lifted' | 'king-on-rook' | null {
   const expectedMap = fenToSquareMap(expectedFen, recognitionKind);
   const { kingFrom, kingTo, rookFrom, rookTo } = getCastlingRookInfo(castleMove);
 
@@ -391,7 +426,7 @@ function isHalfCastlingState(
     return occ ? (recognitionKind === 'SO' ? '?' : occ) : undefined;
   };
 
-  // All squares other than kingFrom, kingTo, rookFrom, rookTo must match expectedFen
+  // All squares outside the 4-square castling cluster must match expectedFen
   const specialSet = new Set([kingFrom, kingTo, rookFrom, rookTo]);
   for (const sq of ALL_SQUARES) {
     if (specialSet.has(sq)) continue;
@@ -404,26 +439,42 @@ function isHalfCastlingState(
   const rToOcc = normActual(rookTo);
 
   const expectedKing = expectedMap[kingFrom];
+  const expectedRook = expectedMap[rookFrom];
 
-  // King landed on g1/c1, rook still on h1/a1 or lifted
-  if (!kFromOcc && kToOcc === expectedKing && !rToOcc) {
-    return 'king-landed';
+  // King landed on kingTo while rook is not yet settled on rookTo (covers kingTo === rookFrom swap!)
+  if (kingFrom !== kingTo && kToOcc === expectedKing && rToOcc !== expectedRook) {
+    const kingLeftOrigin = !kFromOcc || (rookTo === kingFrom && kFromOcc === expectedRook);
+    if (kingLeftOrigin && (!rToOcc || rookTo === kingFrom)) {
+      return 'king-landed';
+    }
   }
-  // King moved onto rook square (e1->h1 / e1->a1) - only distinguishable on PR boards where K != R
+  // Chess960 overlap: rook already placed on rookTo while king has LEFT kingFrom and waits to land on kingTo
   if (
     recognitionKind === 'PR' &&
+    rookFrom !== rookTo &&
     !kFromOcc &&
-    !kToOcc &&
-    !rToOcc &&
+    rToOcc === expectedRook &&
+    kToOcc !== expectedKing &&
+    (!rFromOcc || rFromOcc === expectedKing)
+  ) {
+    return 'rook-placed-awaiting-king';
+  }
+  // King moved onto rook square (e.g. e1->h1 or Chess960 KxR) - distinguishable on PR boards where K != R
+  if (
+    recognitionKind === 'PR' &&
+    rookFrom !== kingTo &&
+    (!kFromOcc || rookTo === kingFrom) &&
+    (!kToOcc || kingTo === kingFrom) &&
+    (!rToOcc || rookTo === kingFrom) &&
     rFromOcc === expectedKing
   ) {
     return 'king-on-rook';
   }
-  // King still on e1, rook lifted from h1/a1 (or already placed on f1/d1)
-  if (kFromOcc === expectedKing && !kToOcc && !rFromOcc) {
+  // King still on kingFrom, rook lifted from rookFrom
+  if (kFromOcc === expectedKing && !rFromOcc && (kingTo === kingFrom || !kToOcc)) {
     return 'rook-lifted';
   }
-  // Both king and rook lifted
+  // Both king and rook lifted simultaneously
   if (!kFromOcc && !kToOcc && !rFromOcc && !rToOcc) {
     return 'both-lifted';
   }
@@ -676,7 +727,7 @@ function evaluateTransientOrDesync(
       legalMoves.some((m) => m.from === rookFrom && m.to === rookTo && matchesExpectedMap(physicalMap, m.nextFen, prev.recognitionKind));
     const halfState = isHalfCastlingState(physicalMap, prev.expectedFen, prev.recognitionKind, cm);
 
-    if (halfState === 'king-landed') {
+    if (halfState === 'king-landed' || halfState === 'rook-placed-awaiting-king') {
       const since =
         prev.pendingMoveKind === 'castling' && prev.transientSinceMs !== null
           ? prev.transientSinceMs
@@ -703,6 +754,9 @@ function evaluateTransientOrDesync(
           soundCue: 'illegal',
         };
       }
+      const { kingTo, rookTo } = getCastlingRookInfo(cm);
+      const guideSquares =
+        halfState === 'king-landed' ? [rookTo] : [kingTo];
       return {
         context: {
           ...prev,
@@ -718,7 +772,7 @@ function evaluateTransientOrDesync(
         },
         resolvedMoves: [],
         suppressAudioAndErrorUi: true,
-        ledCommands: [],
+        ledCommands: [{ intent: 'move', squares: guideSquares, pattern: 'solid' }],
       };
     }
 
@@ -737,7 +791,7 @@ function evaluateTransientOrDesync(
         if (halfState === 'king-on-rook') {
           const legalUcis = legalMoves.map((m) => m.uci);
           const { kingFrom, rookFrom } = getCastlingRookInfo(cm);
-          const normalizedUci = normalizeRookCastleUci(`${kingFrom}${rookFrom}`, legalUcis);
+          const normalizedUci = normalizeRookCastleUci(`${kingFrom}${rookFrom}`, legalUcis, legalMoves);
           const targetMove = legalMoves.find((m) => m.uci === normalizedUci) ?? cm;
           const postDiffs = computeBoardDiff(physicalMap, targetMove.nextFen, prev.recognitionKind);
           const nextState: EBoardFsmState =

@@ -151,11 +151,16 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-primary)] shadow-2xl">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={isNl ? 'Spelers-Elo & Ratingdossier' : 'Player Elo & Rating Dossier'}
+        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-primary)] shadow-2xl"
+      >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-5 py-3.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#4A3B28] bg-[#241E17]">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)]">
               <Trophy className="h-4 w-4 text-sh-accent-text" />
             </div>
             <div>
@@ -359,7 +364,7 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
                 type="checkbox"
                 checked={syncProfileElo}
                 onChange={(e) => onToggleSyncProfileElo(e.target.checked)}
-                className="h-4 w-4 shrink-0 accent-[#C99A5B]"
+                className="h-4 w-4 shrink-0"
               />
             </label>
 
@@ -529,7 +534,7 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
           </span>
           <button
             onClick={onClose}
-            className="rounded-md bg-[#C99A5B] px-3.5 py-1.5 text-xs font-semibold text-[#161514] transition hover:bg-[#D8AA6B]"
+            className="rounded-[3px] border border-[var(--sh-primary-border)] bg-[var(--sh-primary-bg)] px-3.5 py-1.5 text-xs font-semibold text-[var(--sh-text-primary)] transition hover:bg-[var(--sh-primary-bg-hover)]"
           >
             {isNl ? 'Sluiten' : 'Close'}
           </button>

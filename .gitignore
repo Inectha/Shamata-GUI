@@ -9,3 +9,4 @@ release/
 .shamata-db/
 .shamata-session.json
 test-results/
+playwright-report/

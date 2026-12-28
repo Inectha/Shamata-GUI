@@ -59,7 +59,7 @@ export const TRAINING_CHAPTERS_EN: HelpChapter[] = [
           },
           {
             name: 'Reveal -> / Next / Close (×)',
-            description: 'Unlocks the 3-column comparison card (Played | Your plan | Best line) in UnifiedInsightPanel with archetype & primary motif badges plus 1-click + Add to 360 Drill.',
+            description: 'Unlocks the 3-column comparison card (Played | Your plan | Best line) in the Insight panel with archetype and motif badges plus 1-click Add to 360 Drill.',
           },
         ],
       },
@@ -192,7 +192,7 @@ export const TRAINING_CHAPTERS_EN: HelpChapter[] = [
           },
           {
             name: 'Quiet Control ("Solid / No Immediate Tactic")',
-            description: '20%–30% of every session is a quiet position accepting either the quiet confirmation button or any move within ΔWin% <= 2.5pp.',
+            description: '20%–30% of every session is a quiet position accepting either the quiet confirmation button or any solid move with nearly equal evaluation.',
           },
         ],
       },
@@ -313,7 +313,7 @@ export const TRAINING_CHAPTERS_NL: HelpChapter[] = [
           },
           {
             name: 'Toon → / Volgende / Sluit (×)',
-            description: 'Ontgrendelt de 3-koloms kaart (Gespeeld | Jouw plan | Beste lijn) in UnifiedInsightPanel met archetype- en motiefbadge + 1-klik + Add to 360 Drill.',
+            description: 'Ontgrendelt de 3-koloms kaart (Gespeeld | Jouw plan | Beste lijn) in het Inzichtpaneel met archetype- en motiefbadge + 1-klik toevoegen aan de 360-drill.',
           },
         ],
       },
@@ -446,7 +446,7 @@ export const TRAINING_CHAPTERS_NL: HelpChapter[] = [
           },
           {
             name: 'Rustige Controle ("Stabiel / Geen directe tactiek")',
-            description: '20%–30% van elke sessie accepteert de rustige knop óf elke zet binnen ΔWin% <= 2.5pp.',
+            description: '20%–30% van elke sessie accepteert de rustige knop óf elke degelijke zet met bijna gelijkwaardige stelling.',
           },
         ],
       },

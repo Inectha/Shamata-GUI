@@ -1,11 +1,11 @@
 <div align="center">
   <img src="resources/icon.png" alt="Shamata Chess Studio Logo" width="108" />
-  <h1>Shamata Chess Studio</h1>
-  <p><strong>Free, offline-first Windows chess workbench for deep multi-engine analysis, FSRS-6 repertoire training, SHDB v3 scouting, FAN PDF dossiers, E-Boards &amp; Lichess Bot play.</strong></p>
+  <h1>Shamata</h1>
+  <p><strong>See the best move — and the human move.</strong><br />Free, offline-first chess studio for game analysis, opening training, realistic sparring, physical E-Boards &amp; print-ready study dossiers.</p>
 
   <p>
     <a href="https://github.com/Inectha/Shamata-GUI/releases/latest">
-      <img src="https://img.shields.io/badge/version-2.3.1-C99A5B?style=flat-square&logo=github" alt="Version 2.3.1" />
+      <img src="https://img.shields.io/badge/version-3.0.0-C99A5B?style=flat-square&logo=github" alt="Version 3.0.0" />
     </a>
     <a href="https://github.com/Inectha/Shamata-GUI/actions/workflows/ci.yml">
       <img src="https://img.shields.io/github/actions/workflow/status/Inectha/Shamata-GUI/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status" />
@@ -13,7 +13,7 @@
     <a href="https://github.com/Inectha/Shamata-GUI/releases">
       <img src="https://img.shields.io/github/downloads/Inectha/Shamata-GUI/total?style=flat-square&color=4E7A5B&label=downloads" alt="Total Downloads" />
     </a>
-    <img src="https://img.shields.io/badge/engine-Shamata%20NNUE%200.2.1-8B6F47?style=flat-square" alt="Shamata NNUE 0.2.1" />
+    <img src="https://img.shields.io/badge/engine-Shamata%20NNUE%201.0.0-8B6F47?style=flat-square" alt="Shamata NNUE 1.0.0" />
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/license-MIT-4E7A5B?style=flat-square" alt="MIT License" />
     </a>
@@ -21,11 +21,11 @@
   </p>
 
   <p>
-    <a href="https://github.com/Inectha/Shamata-GUI/releases/latest"><strong>⬇ Download Windows Release (v2.3.1)</strong></a>
+    <a href="https://github.com/Inectha/Shamata-GUI/releases/latest"><strong>⬇ Download Windows Release (v3.0.0)</strong></a>
     &nbsp;•&nbsp;
     <a href="#showcase">Showcase</a>
     &nbsp;•&nbsp;
-    <a href="#whats-new-in-v231">What's New</a>
+    <a href="#whats-new-in-v300">What's New</a>
     &nbsp;•&nbsp;
     <a href="SUPPORTED_EBOARDS.md">Supported E-Boards</a>
     &nbsp;•&nbsp;
@@ -37,63 +37,81 @@
   </p>
 
   <a href="#showcase">
-    <img src="docs/screenshots/dark-studio-analysis.png" alt="Shamata Chess Studio v2.3.0 — Analysis pillar running Shamata NNUE 0.2.1" width="100%" />
+    <img src="docs/screenshots/dark-studio-analysis.png" alt="Shamata Chess Studio v3.0.0 — Analysis pillar running Shamata NNUE 1.0.0" width="100%" />
   </a>
-  <p><sub><em>Analysis pillar running bundled <strong>Shamata NNUE 0.2.1</strong> (<code>gen11_c768.nnue</code>), Top-3 board arrows, Last Book Move eval graph, and nested <code>[A]</code> variations.</em></sub></p>
+  <p><sub><em>Analysis pillar running bundled <strong>Shamata NNUE 1.0.0</strong> (embedded <code>gen13-v2-58m</code>), Top-3 board arrows, Last Book Move eval graph, and nested <code>[A]</code> variations.</em></sub></p>
 </div>
 
 ---
 
-## Download Windows Release (`v2.3.1`)
+## Download Windows Release (`v3.0.0`)
 
 | Edition | Best For | Features |
 | --- | --- | --- |
-| **[`Shamata-Setup-2.3.1-win-x64.exe`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | **Recommended** | English-first Windows installer, `.pgn` double-click file association, Start Menu shortcut &amp; SHA-512 verified Auto-Updater (with SemVer 2.0.0 prerelease channel support) |
-| **[`Shamata-2.3.1-win-x64.zip`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | Portable / USB | Extract to any writable folder and run `Shamata.exe` without installation — includes the built-in updater |
+| **[`Shamata-Setup-3.0.0-win-x64.exe`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | **Recommended** | English-first Windows installer, `.pgn` double-click file association, Start Menu shortcut &amp; SHA-512 verified Auto-Updater (with SemVer 2.0.0 prerelease channel support) |
+| **[`Shamata-3.0.0-win-x64.zip`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | Portable / USB | Extract to any writable folder and run `Shamata.exe` without installation — includes the built-in updater |
 
-*Ready out of the box with bundled **Shamata NNUE 0.2.1** (`gen11_c768.nnue`) and an opening book — no cloud account, no subscription, zero telemetry.*
+*Ready out of the box with bundled **Shamata NNUE 1.0.0** (embedded `gen13-v2-58m` net, trained from 58.3M pure-RL self-play positions) and an opening book — no cloud account, no subscription, zero telemetry.*
+
+> **First-time Windows install?** Shamata is free, open-source, and not yet code-signed. If Windows SmartScreen appears, click **More info → Run anyway** — full source code and SHA-512 checksums are published on GitHub.  
+> **Linux &amp; macOS:** AppImage/deb (Linux) and Apple Silicon packages (macOS) are on the roadmap; building from source works today.
 
 ---
 
 ## Why Shamata?
 
-Most chess setups scatter you across five tools — an engine GUI, a database viewer, a browser study, a flashcard app, and a PDF exporter. **Shamata** puts serious analysis, local preparation, structured training, physical E-Boards, and print-ready dossiers into one free, offline-first Windows workbench.
+Most chess setups scatter you across five tools — an engine GUI, a database viewer, a browser study, a flashcard app, and a PDF exporter. **Shamata** puts serious analysis, local preparation, structured training, physical E-Boards, and print-ready dossiers into one free, offline-first desktop studio.
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <strong>Understand positions, not just centipawns</strong><br />
-      Compare Objective vs. Human WDL (<code>SHAMATA_JSON</code>), inspect <em>"Why not X?"</em> refutation arrows, Win%-ranked turning points, and clean-room tactical motif tags.
+      <strong>See why a move works for humans</strong><br />
+      Compare the computer's best move with the practical human choice, inspect <em>"Why not X?"</em> refutation arrows, and spot clear turning points and tactical themes.
     </td>
     <td width="50%" valign="top">
       <strong>Train what actually sticks</strong><br />
-      Schedule opening repertoires with 21-parameter <strong>FSRS-6</strong>, practice critical moments spoiler-free (<em>First Your Plan</em> &amp; <em>360 Decision Drill</em>), and spar against an adaptive Elo opponent.
+      Review opening lines right before you forget them, practice critical moments spoiler-free, and spar against an Elo-matched opponent with a built-in Blunder Coach.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <strong>Prep offline &amp; print cleanly</strong><br />
-      Index local PGN archives in <strong>SHDB v3</strong>, run sample-honest Style &amp; Error Reports with Wilson 95% confidence intervals, and export 2-column <strong>FAN A4-PDF</strong> dossiers with B&amp;W-safe diagrams.
+      <strong>Prepare offline &amp; print clean study sheets</strong><br />
+      Search large local PGN databases in seconds, explore openings, read honest style &amp; error reports, and export crisp 2-column A4-PDF dossiers.
     </td>
     <td width="50%" valign="top">
-      <strong>Built for long sessions &amp; real boards</strong><br />
-      Four focused pillars (<strong>Analysis</strong>, <strong>Prep</strong>, <strong>Arena</strong>, <strong>Live &amp; Bot</strong>), orthogonal Focus mode (<code>F11</code>), <strong>8 calibrated light/dark studio themes</strong>, honest 3-tier E-Board support, and full <strong>English / Nederlands</strong> support.
+      <strong>Built for long sessions &amp; real wooden boards</strong><br />
+      Four calm workspaces (<strong>Analysis</strong>, <strong>Prep</strong>, <strong>Arena</strong>, <strong>Live &amp; Bot</strong>), distraction-free Focus mode (<code>F11</code>), <strong>8 light/dark themes</strong>, honest 3-tier E-Board support, and full <strong>English / Nederlands</strong> support.
     </td>
   </tr>
 </table>
 
-*Built for club players (1600–2250), opening seconds, and broadcast commentators who want a fast, calm desktop workbench without cloud lock-in.*
+*Built for every chess player — from club improvers (1000+) to tournament competitors, coaches, and commentators — free forever, with zero subscriptions and zero telemetry.*
 
 ---
 
-## What's New in v2.3.1
+## What's New in v3.0.0
+
+- **Studio 1.0.0, Piece Surplus X-Ray &amp; Best-vs-Human Arrows:** Normalized positional `piece_eval` Surplus X-Ray behind **`X-Ray (X)`** (MVP vs. Liability with Okabe-Ito halo), instant live threat arrows behind **`Threat (T)`**, distinct solid (Objective Best) vs. dashed ringed (Practical Human) arrows, `Standard ↔ Pro` mode toggle, and fully localized EN/NL Position Story.
+- **Desktop &amp; Physical E-Board Chess960 (`#0–959`):** Native **`X-FEN`** / Chess960 FEN support with `K×R` UCI castling, PGN round-trip, Board Setup `#0–959` / *Random* generator, monochrome `960 · #SP` badge, dashed rook castling ring, and **4-square physical castling on E-Boards**.
+- **Arena Personas, Mind-Replay &amp; Museum-Grade Exports:** 4 one-click sparring personas (*Balanced*, *Attacker*, *Defender*, *Practical*), `DynamicContempt` slider in Pro drawer (locked to `0` in analysis), native `HumanPacing`, silent post-game **Mind-Replay** (zero live spoilers), clean-room **9th piece set (`Atelier Minimal`)**, **1080×1350 Museum Card PNG**, **Pawn-Structure Clustering**, and **Spoiler-Free Coach Worksheet** with separate Answer Key.
+- **Pro-Workflows &amp; Experimental Hardware Expansion:** Repertoire **Health %** &amp; **Anti-Prep Risk** filter, **3–4 Board Live Grid** with throttled swing alerts, sequential **Horizon ↔ Repertoire Batch Queue**, **20–50 game error-pattern summary**, TLS/LAN-guarded **Remote UCI WebSocket** client, plus **Experimental** clean-room **WebSerial** (`Millennium ChessLink`, `DGT Direct Serial`) and **Web Bluetooth** (`Chessnut BLE`, `DGT Pegasus BLE`) E-Board adapters — all with zero native addons.
+- **Multi-Arch Readiness &amp; Static Hub:** Runtime SIMD tier selection (`AVX-512` / `AVX2` / `x86-64-v2` / `ARM64 NEON`), SHA-256 `engine-manifest.json`, `58.3M Pure-RL` provenance badge, Linux AppImage/deb packaging targets + WebHID udev rules, Windows `125%`/`150%` DPI gate, keyboard-playable chessboard, and CSP-safe EN-first GitHub Pages hub (`docs/site/`).
+
+<details>
+<summary><strong>Previous Highlights (v2.3.1 – v2.3.2: Engine 1.0.0 Contract, Online Games Import &amp; Move Badges)</strong></summary>
+
+- **v2.3.2 (`Shamata NNUE 1.0.0` Contract, Calm Onboarding &amp; CI Hardening):** Full `Capabilities` handshake (`schema_version=2`, `eval_net=gen13-v2-58m`, `simd=avx2`, `chess960=true`), embedded-first `EvalFile` guard, `MoveOverhead` fix, calm 3-goal **Welcome** screen, **Basics**-default **Help Manual**, 3-phase **360° Decision Drill**, `Space` WCAG 2.1.1 fix, WCAG 1.4.11 borders across all 8 themes, and CI `0xC000001D` hard-fail + Playwright contrast checks.
+
+### Previous: v2.3.1
 
 - **Online Games Import (Lichess &amp; Chess.com):** New **Online Games** tab in **Download Hub** (`Ctrl+K` → *Import Online Games* or from the empty Database Browser). Enter any public username to fetch your latest standard completed games (preserving `[%clk]` clocks, skipping aborted/0-ply/non-standard variants) directly into Shamata's local database with replace-in-place deduplication (`Lichess — <user>` / `Chess.com — <user>`), HTTP `429` retry countdown, cancel support, and 1-click **Open &amp; Analyse** / **Re-sync**.
 - **Move-by-Move Board Studio Badges &amp; MoveTree Toggle:** Calm, click-through (`pointer-events-none`) studio badges on the last played move square (default **ON**, with PGN NAG fallback) — featuring a centered SVG open-book icon for theory moves, a 5-point SVG star for best moves, and colorblind-safe shapes for `?!`, `?`, `??`, and `!!`. Toggle anytime via **`Board → Board badge`**, the appearance palette, `Ctrl+K`, or **`?! Badges`** in Move Tree (auto-hidden on refutation arrows, Blind Calc, and Broadcast Presentation Mode).
 - **Unified Contrast Tokens &amp; Accessibility:** Shared `CLASSIFICATION_META` across `EvalGraphPanel`, `MoveTreePanel`, and `ChessBoardPanel` (`>= 4.5:1` WCAG contrast in Light themes), `[%clk]` in `EvalGraphPanel` hover tooltips, ARIA `tablist`/`tab`/`tabpanel` keyboard navigation in Download Hub, and synced EN/NL in-app Help &amp; `USER_GUIDE.md`.
 
+</details>
+
 <details>
-<summary><strong>Previous Highlights (v2.0 – v2.3.0: E-Boards, 4-Pillar Workbench, FSRS-6, Style &amp; Error Report, FAN A4-PDF)</strong></summary>
+<summary><strong>Older Highlights (v2.0 – v2.3.0: E-Boards, 4-Pillar Workbench, FSRS-6, Style &amp; Error Report, FAN A4-PDF)</strong></summary>
 
 - **v2.3.0 (E-Boards):** Honest 3-tier E-Board support ([`SUPPORTED_EBOARDS.md`](SUPPORTED_EBOARDS.md)) — built-in **`Simulator`** (`E-Board Sim` 64-square grid), **`Experimental`** (**DGT LiveChess** `ws://127.0.0.1:1982` &amp; **Chessnut Air/Pro/Go** clean-room MIT WebHID `0x2D80`), and **`Community-Verified`** promotion path — plus 13-state physical board FSM, OTB FIDE recording, DGT multi-table LiveChess broadcasts, Okabe-Ito haloed overlays, EN/NL Move Speech, sanitized 2,000-entry Debug Traces, and SemVer 2.0.0 prerelease updater support.
 
@@ -111,9 +129,9 @@ Most chess setups scatter you across five tools — an engine GUI, a database vi
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/screenshots/online-games-import.png" alt="Download Hub Online Games Tab for Lichess and Chess.com Account Import" />
+      <img src="docs/screenshots/dark-studio-analysis.png" alt="Dark Studio Analysis Pillar with Shamata NNUE 1.0.0, Last Book Move and Move Tree" />
       <br />
-      <strong>Online Games Import (Lichess &amp; Chess.com)</strong> — Pull your latest standard completed games straight into Shamata's local database with replace-in-place deduplication (<code>[%clk]</code> preserved), rate-limit recovery &amp; 1-click <strong>Open &amp; Analyse</strong>.
+      <strong>Dark Studio (Warm Default) &amp; Live Analysis</strong> — 4-pillar workbench with bundled <strong>Shamata NNUE 1.0.0</strong>, Top-3 board arrows, WDL bar, <strong>Last Book Move</strong> eval graph &amp; nested <code>[A]/[A1]</code> variations.
     </td>
     <td width="50%" align="center">
       <img src="docs/screenshots/move-badges-board.png" alt="Light Studio Move-by-Move Studio Badges, Eval Graph and Move Tree Badges Toggle" />
@@ -123,9 +141,9 @@ Most chess setups scatter you across five tools — an engine GUI, a database vi
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/screenshots/dark-studio-analysis.png" alt="Dark Studio Analysis Pillar with Shamata NNUE 0.2.1, Last Book Move and Move Tree" />
+      <img src="docs/screenshots/online-games-import.png" alt="Download Hub Online Games Tab for Lichess and Chess.com Account Import" />
       <br />
-      <strong>Dark Studio (Warm Default) &amp; Live Analysis</strong> — 4-pillar workbench with bundled <strong>Shamata NNUE 0.2.1</strong>, Top-3 board arrows, WDL bar, <strong>Last Book Move</strong> eval graph &amp; nested <code>[A]/[A1]</code> variations.
+      <strong>Online Games Import (Lichess &amp; Chess.com)</strong> — Pull your latest standard completed games straight into Shamata's local database with replace-in-place deduplication (<code>[%clk]</code> preserved), rate-limit recovery &amp; 1-click <strong>Open &amp; Analyse</strong>.
     </td>
     <td width="50%" align="center">
       <img src="docs/screenshots/light-studio-xray.png" alt="Light Studio Warm Parchment with Strategic X-Ray and Inline Variation Picker" />
@@ -140,52 +158,58 @@ Most chess setups scatter you across five tools — an engine GUI, a database vi
       <strong>E-Board Studio (<code>E-Board Sim</code> &amp; OTB FIDE)</strong> — Interactive 64-square <code>Simulator</code> grid, topbar connection pill, 13-state FSM, OTB FIDE recording, Move Speech &amp; honest 3-tier hardware support (DGT LiveChess &amp; Chessnut WebHID).
     </td>
     <td width="50%" align="center">
+      <img src="docs/screenshots/welcome-onboarding.png" alt="Shamata v2.3.2 Welcome Screen and Player Profile Onboarding" />
+      <br />
+      <strong>Welcome Screen &amp; Player Profile</strong> — Calm <strong>v2.3.2</strong> onboarding with 3 direct task goals, dynamic engine badge, collapsible profile, EN/NL switcher &amp; 8 calibrated studio themes.
+    </td>
+  </tr>
+</table>
+
+<details>
+<summary><strong>More Studio Views (Style Report, SPRT Arena, Lichess Bot, Horizon Minimax, Repertoire &amp; Download Hub)</strong></summary>
+
+<table>
+  <tr>
+    <td width="50%" align="center">
       <img src="docs/screenshots/style-error-report.png" alt="Offline SHDB v3 Style and Error Report with Stephen Few Bullet Charts and Phase by Clock Heatmap" />
       <br />
       <strong>Offline SHDB v3 Style &amp; Error Report</strong> — 6 sample-honest player dimensions with Wilson 95% confidence whiskers, <strong>Practical Risk Signature</strong> meters, <code>3×2</code> Phase×Clock heatmap &amp; 1-click <strong>360-Drill</strong> generator.
     </td>
-  </tr>
-  <tr>
     <td width="50%" align="center">
       <img src="docs/screenshots/broadcast-studio.png" alt="Shamata Studio Insight Panel with SHAMATA_JSON WDL, Time-Trouble Risk and Why not X Refutation Arrows" />
       <br />
       <strong>Shamata Studio &amp; <em>"Why not X?"</em> Refutations</strong> — Live <code>SHAMATA_JSON</code> telemetry comparing Objective vs. Human Practical WDL, <strong>Time-Trouble Risk</strong> pill &amp; exclusive dashed refutation arrows (<code>W</code>).
     </td>
+  </tr>
+  <tr>
     <td width="50%" align="center">
       <img src="docs/screenshots/database-repertoire.png" alt="Prep Pillar with FSRS-6 Repertoire Studio, Target Retention and SHDB v3 Database" />
       <br />
       <strong>Prep Pillar: FSRS-6 Repertoire &amp; SHDB v3</strong> — Zero-dependency <strong>FSRS-6</strong> spaced repetition with per-chapter Target Retention (<code>85% / 90% / 94%</code>), <strong>360 Decision Drill</strong>, Novelty Scanner &amp; Opening Explorer.
     </td>
-  </tr>
-  <tr>
     <td width="50%" align="center">
       <img src="docs/screenshots/engine-match-studio.png" alt="Arena Pillar Engine Match Studio with Pentanomial SPRT, Delta Elo and LOS Meter" />
       <br />
       <strong>Arena: Engine Match Studio &amp; SPRT</strong> — Automated <strong>Engine vs. Engine</strong>, Gauntlet &amp; Round-Robin tournaments with paired Polyglot books, pentanomial <strong>SPRT</strong>, live <code>ΔElo ± error</code> &amp; <code>LOS %</code> scoreboard.
     </td>
+  </tr>
+  <tr>
     <td width="50%" align="center">
       <img src="docs/screenshots/play-adaptive-elo.png" alt="Player Elo and Rating Dossier with SVG Progression Chart and FIDE K-Factor" />
       <br />
       <strong>Player Elo &amp; Rating Dossier</strong> — Official FIDE 400-pt cap calculation, dynamic K-factor, SVG progression curve, Adaptive sparring calibration &amp; automatic PGN profile sync.
     </td>
-  </tr>
-  <tr>
     <td width="50%" align="center">
       <img src="docs/screenshots/lichess-bot-studio.png" alt="Live and Bot Pillar Lichess Bot Studio Online with Auto-Tune and Auto-Match" />
       <br />
       <strong>Live &amp; Bot: Lichess Bot Studio</strong> — Live streaming Cockpit with engine &amp; Elo selector, hardware-aware <strong>Auto-Tune</strong>, <strong>Auto-Match</strong>, portable JSON configs, custom <code>.bin</code>/Syzygy pickers &amp; encrypted token vault.
     </td>
+  </tr>
+  <tr>
     <td width="50%" align="center">
       <img src="docs/screenshots/horizon-minimax.png" alt="Horizon Minimax Studio with Multi-Ply Candidate Branches and Leaf Position Preview" />
       <br />
       <strong>Horizon Minimax Studio</strong> — Recursive multi-ply tree explorer with warm NNUE workers, dual-engine consensus, tactical tags (<code>Must-Play / Idea / Avoid</code>) &amp; interactive leaf preview.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <img src="docs/screenshots/welcome-onboarding.png" alt="Shamata v2.3.1 Welcome Screen and Player Profile Onboarding" />
-      <br />
-      <strong>Welcome Screen &amp; Player Profile</strong> — Clean <strong>v2.3.1</strong> onboarding with espresso-and-gold crown seal, automatic PGN defaults, EN/NL switcher &amp; 8 calibrated studio themes.
     </td>
     <td width="50%" align="center">
       <img src="docs/screenshots/download-hub.png" alt="Open-Source Download Hub with Guided Syzygy 3-4-5 Tablebase Installer" />
@@ -194,13 +218,14 @@ Most chess setups scatter you across five tools — an engine GUI, a database vi
     </td>
   </tr>
 </table>
+</details>
 
 ---
 
 ## Key Capabilities
 
 ### Analysis Pillar
-- **Bundled Shamata-NNUE + Multi-Engine UCI:** Runs **Shamata NNUE 0.2.1** (`gen11_c768.nnue`), Stockfish, Lc0, Obsidian, Berserk, RubiChess, Alexandria, Clover, Stormphrax &amp; Weiss side by side with Top-3 board arrows, WDL bars, **Sharpness / Only-Move** indicators, and **Engine Disagreement Reasoning**.
+- **Bundled Shamata-NNUE + Multi-Engine UCI:** Runs **Shamata NNUE 1.0.0** (embedded `gen13-v2-58m`, 58.3M pure-RL self-play), Stockfish, Lc0, Obsidian, Berserk, RubiChess, Alexandria, Clover, Stormphrax &amp; Weiss side by side with Top-3 board arrows, WDL bars, **Sharpness / Only-Move** indicators, and **Engine Disagreement Reasoning**.
 - **Shamata Studio &amp; *Why not X?* (`W`):** Compares Objective vs. Human Practical WDL across 6 `SHAMATA_JSON` archetypes, overlays exclusive dashed refutation arrows, highlights **Time-Trouble Risk** (gated on `[%clk]` + `TimeControl`), marks **`Last Book Move`** on the Eval Graph, and offers opt-in spoiler-free ***First Your Plan*** practice.
 - **Horizon Minimax, Cloud &amp; Syzygy:** Recursive multi-ply candidate explorer with warm NNUE workers, hardware-aware **Auto-Tune**, **Lichess Cloud**, **ChessDB**, guided local **Syzygy 3-4-5** downloads (`SyzygyPath` linking), and **Syzygy 7-Man** lookup with offline UCI fallback.
 
@@ -223,7 +248,7 @@ Most chess setups scatter you across five tools — an engine GUI, a database vi
 ## Quick Start
 
 ### End Users (Windows)
-1. Download **`Shamata-Setup-2.3.1-win-x64.exe`** (recommended) or **`Shamata-2.3.1-win-x64.zip`** from **[Releases](https://github.com/Inectha/Shamata-GUI/releases/latest)**.
+1. Download **`Shamata-Setup-3.0.0-win-x64.exe`** (recommended) or **`Shamata-3.0.0-win-x64.zip`** from **[Releases](https://github.com/Inectha/Shamata-GUI/releases/latest)**.
 2. Run the English-first installer (or extract and launch **`Shamata.exe`**) — future updates arrive automatically via the built-in **Auto-Updater**.
 3. Open **File → Open-Source Download Hub...** to install **Syzygy 3-4-5** tablebases, additional UCI engines, Polyglot books, and TWIC / GM PGN collections in one click.
 
@@ -240,6 +265,9 @@ npm run test:e2e:smoke # Run Playwright Electron smoke tests
 
 ---
 
+<details>
+<summary><strong>For Developers &amp; Engineering Quality (Tests, Architecture &amp; CI)</strong></summary>
+
 ## Testing &amp; Engineering Quality
 
 - **`50` Vitest suites (`353` unit &amp; contract tests)** covering FSM transitions, FSRS-6 golden vectors, PGN round-trip fidelity, theme/APCA contrast, updater integrity, and clean-room license hygiene.
@@ -247,8 +275,6 @@ npm run test:e2e:smoke # Run Playwright Electron smoke tests
 - **`8` pinned runtime dependencies · `0` native C++ addons** — reproducible Windows packaging without node-gyp toolchains.
 - **WCAG AA + APCA contrast verified** across all **8 calibrated studio themes × EN/NL**.
 - **Automated release audit (`pm_status.ps1`):** checks bundled `Shamata-NNUE` + `.nnue` integrity, recursive Trademark Compliance Guard, doc sync, CSP immutability, E-Board SSRF/dispose guards, and release artifact hygiene.
-
----
 
 ## Architecture &amp; Automation
 
@@ -273,6 +299,8 @@ flowchart LR
   CI --> REL
   REL -->|"GitHub Release"| APP
 ```
+
+</details>
 
 ---
 

@@ -5,7 +5,8 @@ import {
   type BroadcastAnalysisConfig,
   type BroadcastAnalysisReport,
 } from '../core/broadcastAnalysis';
-import { createNullMoveFen, getTurnFromFen } from '../core/chessRules';
+import { createNullMoveFen, getCheckedKingSquare, getTurnFromFen } from '../core/chessRules';
+import { STOP_PRO_TASKS_EVENT } from '../core/experienceMode';
 import { DEFAULT_CLOUD_ENGINES, queryCloudEngine } from '../core/cloudEngine';
 import {
   appendUciLineToTree,
@@ -319,9 +320,31 @@ export function useEngineOrchestrator(
     };
   }, []);
 
+  // Enforce DynamicContempt = 0 in objective analysis workers with 200ms debounce
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.ENGINES, JSON.stringify(engineConfigs));
-    window.shamata?.configureEngines(engineConfigs);
+    const timer = window.setTimeout(() => {
+      const normalized = engineConfigs.map((cfg) => {
+        if (!isShamataEngineConfig(cfg) || !cfg.customOptions) return cfg;
+        if (
+          cfg.customOptions.DynamicContempt === undefined ||
+          cfg.customOptions.DynamicContempt === 0 ||
+          cfg.customOptions.DynamicContempt === '0'
+        ) {
+          return cfg;
+        }
+        return {
+          ...cfg,
+          customOptions: { ...cfg.customOptions, DynamicContempt: 0 },
+        };
+      });
+      if (normalized.some((cfg, i) => cfg !== engineConfigs[i])) {
+        window.shamata?.configureEngines(normalized);
+      } else {
+        window.shamata?.configureEngines(engineConfigs);
+      }
+      localStorage.setItem(STORAGE_KEYS.ENGINES, JSON.stringify(engineConfigs));
+    }, 200);
+    return () => window.clearTimeout(timer);
   }, [engineConfigs]);
 
   useEffect(() => {
@@ -371,6 +394,14 @@ export function useEngineOrchestrator(
   ]);
 
   // Trigger or pause live UCI multi-engine analysis
+  const hasInstantShamataThreat = useMemo(() => {
+    if (!isThreatMode || getCheckedKingSquare(currentFen)) return false;
+    const shamataCfg = engineConfigs.find((c) => c.enabled && isShamataEngineConfig(c));
+    if (!shamataCfg) return false;
+    const st = engineStates.find((s) => s.engineId === shamataCfg.id && s.fen === currentFen);
+    return Boolean(st?.studioReport?.threat_move && st.studioReport.threat_move.length >= 4);
+  }, [isThreatMode, currentFen, engineConfigs, engineStates]);
+
   useEffect(() => {
     if (!window.shamata) return;
     if (
@@ -384,17 +415,20 @@ export function useEngineOrchestrator(
       return;
     }
     if (engineConfigs.some((c) => c.enabled)) {
+      const useNullMoveThreat = Boolean(isThreatMode && nullMoveFen && !hasInstantShamataThreat);
       window.shamata.startAnalysis({
-        fen: analysisFen,
-        isThreatSearch: Boolean(isThreatMode && nullMoveFen),
+        fen: useNullMoveThreat ? analysisFen : currentFen,
+        isThreatSearch: useNullMoveThreat,
         maxDepth: 36,
       });
     }
   }, [
     analysisFen,
+    currentFen,
     isAnalyzing,
     isThreatMode,
     nullMoveFen,
+    hasInstantShamataThreat,
     isActivelyPlayingGame,
     isReviewRunning,
     horizonRunning,
@@ -512,6 +546,24 @@ export function useEngineOrchestrator(
         }
       }
 
+      if (isThreatMode && !getCheckedKingSquare(currentFen)) {
+        const shamataCfg = engineConfigs.find((c) => c.enabled && isShamataEngineConfig(c));
+        const shamataSt = shamataCfg
+          ? engineStates.find((s) => s.engineId === shamataCfg.id && s.fen === currentFen)
+          : null;
+        const instantThreat = shamataSt?.studioReport?.threat_move;
+        if (!tArrow && instantThreat && instantThreat.length >= 4) {
+          tArrow = {
+            from: instantThreat.slice(0, 2),
+            to: instantThreat.slice(2, 4),
+            color: 'var(--sh-status-danger)',
+            opacity: 0.88,
+            width: 12,
+            dashed: true,
+          };
+        }
+      }
+
       return {
         engineArrows: arrows,
         threatArrow: tArrow,
@@ -527,6 +579,7 @@ export function useEngineOrchestrator(
       cloudEngineStates,
       analysisFen,
       currentFen,
+      isThreatMode,
       activePreset,
       lichessBotActiveGames,
       selectedLichessLiveGameId,
@@ -605,6 +658,7 @@ export function useEngineOrchestrator(
                   ...c,
                   detectedAuthor: res.detectedAuthor ?? c.detectedAuthor,
                   probedOptions: res.options,
+                  capabilities: res.capabilities ?? c.capabilities,
                 }
               : c
           )
@@ -648,6 +702,7 @@ export function useEngineOrchestrator(
     const created: EngineConfig = {
       id: `eng_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
       name: probe?.ok && probe.detectedName ? probe.detectedName : picked.name,
+      capabilities: probe?.ok ? probe.capabilities : undefined,
       path: picked.path,
       enabled: true,
       color: ENGINE_COLORS[engineConfigsRef.current.length % ENGINE_COLORS.length],
@@ -850,6 +905,17 @@ export function useEngineOrchestrator(
       setIsAnalyzing(true);
     }
   }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onStopProTasks = () => {
+      if (horizonRunning) {
+        handleStopHorizonExplore();
+      }
+    };
+    window.addEventListener(STOP_PRO_TASKS_EVENT, onStopProTasks);
+    return () => window.removeEventListener(STOP_PRO_TASKS_EVENT, onStopProTasks);
+  }, [horizonRunning, handleStopHorizonExplore]);
 
   const handleStartHorizonExplore = useCallback(
     async (mergeExisting = false, boostDepth = false) => {

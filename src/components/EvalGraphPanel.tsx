@@ -7,7 +7,8 @@ import {
   getMainlineNodes,
   type GameReviewSummary,
 } from '../core/gameTree';
-import { evalToWhiteBarPercent, formatEval } from '../core/gmMetrics';
+import { formatCanonicalEval } from '../core/evalFormat';
+import { evalToWhiteBarPercent } from '../core/gmMetrics';
 import { t } from '../core/i18n';
 import { CLASSIFICATION_META, getClassificationLabel } from '../core/moveClassification';
 import { isOpeningBookFen } from '../core/openings';
@@ -116,7 +117,7 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
         y,
         hasEval,
         moveLabel,
-        evalLabel: hasEval ? formatEval(node.evalCp, node.evalMate) : '—',
+        evalLabel: hasEval ? formatCanonicalEval(node.evalCp ?? null, node.evalMate ?? null) : '—',
       };
     });
   }, [mainline]);
@@ -363,12 +364,30 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
               {svgPaths && (
                 <>
                   {showSharpnessBand && (
-                    <path
-                      data-testid="eval-sharpness-band"
-                      d={svgPaths.sharpnessBandPath}
-                      fill="var(--sh-status-warning, #F2C172)"
-                      fillOpacity="0.16"
-                    />
+                    <>
+                      <path
+                        data-testid="eval-sharpness-band"
+                        d={svgPaths.sharpnessBandPath}
+                        fill="var(--sh-status-warning, #F2C172)"
+                        fillOpacity="0.16"
+                      />
+                      {points.map((pt, i) => {
+                        if (i === 0 || !pt.hasEval || !points[i - 1].hasEval) return null;
+                        const prevCp = points[i - 1].node.evalCp ?? 0;
+                        const curCp = pt.node.evalCp ?? 0;
+                        if (Math.abs(curCp - prevCp) < 150) return null;
+                        return (
+                          <polygon
+                            key={`vol-${pt.node.id}`}
+                            data-testid="eval-volatility-diamond"
+                            points={`${pt.x},${pt.y - 4.5} ${pt.x + 5.5},${pt.y} ${pt.x},${pt.y + 4.5} ${pt.x - 5.5},${pt.y}`}
+                            fill="var(--sh-status-warning)"
+                            stroke="var(--sh-bg-panel)"
+                            strokeWidth="1"
+                          />
+                        );
+                      })}
+                    </>
                   )}
                   <path
                     d={svgPaths.areaPath}
@@ -504,30 +523,35 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
               })}
             </div>
 
-            {/* Hover Tooltip Badge */}
+            {/* Hover Tooltip Badge (edge-clamped at idx=0 and idx=N-1) */}
             {hoveredPoint && (() => {
               const clockText = extractPgnCommentMeta(hoveredPoint.node.comment).clockText;
+              const isStartEdge = hoveredPoint.idx === 0 || hoveredPoint.x < 80;
+              const isEndEdge = hoveredPoint.idx === points.length - 1 || hoveredPoint.x > 750;
               return (
                 <div
-                  className="pointer-events-none absolute top-1.5 z-20 rounded border border-[#3B352E] bg-[#1A1917]/95 px-2 py-1 font-mono text-[11px] tabular-nums text-sh-primary shadow-lg"
+                  data-testid="eval-graph-tooltip"
+                  className="pointer-events-none absolute top-1.5 z-20 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-1 font-mono text-[11px] tabular-nums text-[var(--sh-text-primary)] shadow-lg"
                   style={{
-                    left:
-                      hoveredPoint.x > 750
-                        ? undefined
-                        : `${Math.max(6, (hoveredPoint.x / 1000) * 100 + 1.5)}%`,
-                    right:
-                      hoveredPoint.x > 750
-                        ? `${Math.max(1, ((1000 - hoveredPoint.x) / 1000) * 100 + 1.5)}%`
-                        : undefined,
+                    left: isEndEdge
+                      ? undefined
+                      : isStartEdge
+                        ? '8px'
+                        : `${Math.max(2, (hoveredPoint.x / 1000) * 100 + 1.5)}%`,
+                    right: isEndEdge
+                      ? hoveredPoint.idx === points.length - 1
+                        ? '8px'
+                        : `${Math.max(2, ((1000 - hoveredPoint.x) / 1000) * 100 + 1.5)}%`
+                      : undefined,
                   }}
                 >
-                  <span className="font-semibold text-sh-primary">{hoveredPoint.moveLabel}</span>
-                  <span className="ml-2 text-sh-accent-text">{hoveredPoint.evalLabel}</span>
+                  <span className="font-semibold text-[var(--sh-text-primary)]">{hoveredPoint.moveLabel}</span>
+                  <span className="ml-2 text-[var(--sh-accent-text)]">{hoveredPoint.evalLabel}</span>
                   {clockText && (
                     <span className="ml-2 text-[var(--sh-text-muted)]">{clockText}</span>
                   )}
                   {hoveredPoint.node.classification && (
-                    <span className="ml-2 font-sans text-[10px] text-[#A8A095]">
+                    <span className="ml-2 font-sans text-[10px] text-[var(--sh-text-secondary)]">
                       {formatEvalGraphClassLabel(hoveredPoint.node.classification, lang)}
                     </span>
                   )}

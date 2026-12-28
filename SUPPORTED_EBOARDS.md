@@ -1,4 +1,4 @@
-# Supported E-Boards & Honest 3-Tier Support Matrix (`v2.3.0`)
+# Supported E-Boards & Honest 3-Tier Support Matrix (`v3.0.0`)
 
 Shamata uses a transparent **3-tier support policy** for physical and simulated electronic chessboards (**E-Boards**). Hardware is never labeled *Certified* without documented, reproducible end-to-end verification on physical units.
 
@@ -10,13 +10,17 @@ Shamata uses a transparent **3-tier support policy** for physical and simulated 
 
 ---
 
-## Current Adapter & Hardware Matrix (`v2.3.0`)
+## Current Adapter & Hardware Matrix (`v3.0.0`)
 
 | Model / Adapter | Adapter ID | Transport | Recognition | Tier | Capabilities | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| **Virtual E-Board Simulator** | `virtual` | Built-in Dock (`E-Board Sim`) | `PR` & `SO` toggleable | **`Simulator`** | Piece lift/place, LEDs, desync injection, OTB FIDE | Always available offline via **Workspace → Virtual E-Board** or `Ctrl+K`. |
-| **DGT Electronic Boards** *(via DGT LiveChess 2.x/3.x)* | `dgt-livechess` | Loopback WebSocket + REST (`/api/v1.0/eboards`) | `PR` (Piece-Recognition) | **`Experimental`** | Multi-table `serialnr`, Desk Input & Broadcast Source (`'dgt-ws'`), clocks (`H:MM:SS`), `FLAG · D100`, LEDs (`<= 2.0 Hz`), DGT king-in-center gestures | Loopback-only SSRF allowlist (`ws://` / `http://` on `localhost`, `127.0.0.1`, `::1`). Never auto-connects on boot. |
-| **Chessnut Air / Air+ / Pro / Go** | `chessnut-hid` | Electron WebHID (`VID 0x2D80`, `UsagePage 0xFF00`) | `PR` (Piece-Recognition) | **`Experimental`** | 32-byte nibble board scan (`0x01`), 8×8 LEDs (`0x0A`, `<= 2.0 Hz`), beep (`0x0B`), battery (`0x29`/`0x2A`) | Clean-room MIT `EasyLinkSDK` frame codec. Requires explicit user device selection (zero silent auto-select). |
+| **Virtual E-Board Simulator** | `virtual` | Built-in Dock (`E-Board Sim`) | `PR` & `SO` toggleable | **`Simulator`** | Piece lift/place, LEDs, desync injection, OTB FIDE, 4-sq Chess960 | Always available offline via **Workspace → Virtual E-Board** or `Ctrl+K`. |
+| **DGT Electronic Boards** *(via DGT LiveChess 2.x/3.x)* | `dgt-livechess` | Loopback WebSocket + REST (`/api/v1.0/eboards`) | `PR` (Piece-Recognition) | **`Experimental`** | Multi-table `serialnr`, Desk Input & Broadcast Source (`'dgt-ws'`), clocks (`H:MM:SS`), `FLAG · D100`, LEDs (`<= 2.0 Hz`), DGT king-in-center gestures, 4-sq Chess960 | Loopback-only SSRF allowlist (`ws://` / `http://` on `localhost`, `127.0.0.1`, `::1`). Never auto-connects on boot. |
+| **Chessnut Air / Air+ / Pro / Go** | `chessnut-hid` | Electron WebHID (`VID 0x2D80`, `UsagePage 0xFF00`) | `PR` (Piece-Recognition) | **`Experimental`** | 32-byte nibble board scan (`0x01`), 8×8 LEDs (`0x0A`, `<= 2.0 Hz`), beep (`0x0B`), battery (`0x29`/`0x2A`), 4-sq Chess960 | Clean-room MIT `EasyLinkSDK` frame codec. Requires explicit user device selection (zero silent auto-select). |
+| **Millennium ChessLink (Serial)** | `millennium-chesslink` | WebSerial (`7-bit` odd-parity + XOR) | `PR` | **`Experimental`** | Clean-room packet codec with chunk-split recovery | Zero native addons; fail-closed `select-serial-port`. |
+| **DGT Direct Serial** | `dgt-serial` | WebSerial (`0x42`/`0x86`/`0x8E`) | `PR` | **`Experimental`** | Direct board dump & delta parser | Zero native addons; fail-closed `select-serial-port`. |
+| **Chessnut Air / Pro (BLE)** | `chessnut-ble` | Web Bluetooth (GATT) | `PR` | **`Experimental`** | Nibble scan, LED bitmask (`<= 2.0 Hz`), battery, bounded auto-reconnect | Clean-room MIT protocol; zero native addons. |
+| **DGT Pegasus (BLE)** | `dgt-pegasus-ble` | Web Bluetooth (GATT) | `SO` | **`Experimental`** | 64-byte square occupancy, target-ring LEDs (`<= 2.0 Hz`), auto-reconnect | Clean-room protocol; zero native addons. |
 | **Community-Verified Models** | — | — | — | **`Community-Verified`** | *(Awaiting first physical-hardware trace confirmations)* | Submit your sanitized trace using the [E-Board Hardware Trace form](https://github.com/Inectha/Shamata-GUI/issues/new?template=eboard_trace.yml). |
 
 ---
@@ -60,7 +64,7 @@ To promote a specific board model and firmware/LiveChess version to **`Community
 
 ---
 
-## Out of Scope in `v2.3.0` (`v2.3.x` & Future Roadmap)
+## Explicitly Out of Scope (`v3.0.0`)
 
-- **Planned for `v2.3.x`:** Millennium ChessLink & DGT Direct Serial adapters (requiring dedicated serial port testing and protocol verification).
-- **Explicitly Out of Scope:** Square Off, ChessUp, Chessnut Evo, Move, Pegasus, DGT Centaur, external Rust BLE sidecars, native C++ addons, and Lichess Board API (`useLichessBotController` remains Bot API only).
+- Square Off, ChessUp, Chessnut Evo / Move, DGT Centaur, external Rust BLE sidecars, and native C++ addons (`usb`, `serialport`, `noble`, `node-hid`, `ffi-napi`).
+- Promoting any hardware adapter from **`Experimental`** to **`Community-Verified`** happens strictly after verified real-hardware trace reports are archived via `.github/ISSUE_TEMPLATE/eboard_trace.yml`.

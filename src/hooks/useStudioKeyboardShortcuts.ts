@@ -379,13 +379,15 @@ export function useStudioKeyboardShortcuts(deps: UseStudioKeyboardShortcutsDeps)
       }
 
       if (e.altKey && !e.ctrlKey && !e.metaKey && !inInput && !anyModalOpen) {
+        const digitFromCode = /^Digit([1-6])$/.exec(e.code)?.[1];
+        const keyToken = digitFromCode ?? e.key;
         const pillarByKey: Record<string, WorkspacePresetId> = {
           '1': 'analysis',
           '2': 'prep',
           '3': 'arena',
           '4': 'live',
         };
-        const targetPillar = pillarByKey[e.key];
+        const targetPillar = pillarByKey[keyToken];
         if (targetPillar && onSwitchPillar) {
           e.preventDefault();
           onSwitchPillar(targetPillar);
@@ -395,7 +397,7 @@ export function useStudioKeyboardShortcuts(deps: UseStudioKeyboardShortcutsDeps)
           '5': 3,
           '6': 4,
         };
-        const nagCode = nagByKey[e.key];
+        const nagCode = nagByKey[keyToken];
         if (nagCode) {
           e.preventDefault();
           setTree((t) =>
@@ -596,10 +598,17 @@ export function useStudioKeyboardShortcuts(deps: UseStudioKeyboardShortcutsDeps)
             });
           }
           break;
-        case ' ':
+        case ' ': {
+          const isInteractiveTarget = Boolean(
+            target?.closest?.(
+              'button, a[href], summary, [role="button"], [role="tab"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"], [role="switch"], [role="checkbox"], [role="gridcell"]'
+            )
+          );
+          if (isInteractiveTarget) break;
           e.preventDefault();
           setIsAnalyzing((v) => !v);
           break;
+        }
         case 'f':
         case 'F':
           e.preventDefault();

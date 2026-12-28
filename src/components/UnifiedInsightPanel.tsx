@@ -18,7 +18,9 @@ import {
   type TimeTroubleRiskInput,
 } from '../core/broadcastAnalysis';
 import { playUciOnFen } from '../core/chessRules';
-import { computeEngineDisagreement, formatEval } from '../core/gmMetrics';
+import { formatCanonicalEval, formatCanonicalWdl } from '../core/evalFormat';
+import { classifyPawnStructure } from '../core/pawnStructureCluster';
+import { computeEngineDisagreement } from '../core/gmMetrics';
 import type { HorizonBranchResult } from '../core/horizonExplorer';
 import { t } from '../core/i18n';
 import type { StrategicTelemetry } from '../core/positionTelemetry';
@@ -138,12 +140,8 @@ const RISK_TIER_DOT: Record<TimeTroubleRiskTier, string> = {
 };
 
 function formatWdlSummary(wdl: [number, number, number]): [string, string, string] {
-  const total = Math.max(1, wdl[0] + wdl[1] + wdl[2]);
-  return [
-    ((wdl[0] / total) * 100).toFixed(1),
-    ((wdl[1] / total) * 100).toFixed(1),
-    ((wdl[2] / total) * 100).toFixed(1),
-  ];
+  const res = formatCanonicalWdl(wdl);
+  return [res.winPct, res.drawPct, res.lossPct];
 }
 
 export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
@@ -219,6 +217,7 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
   }, [engineStates, shamataConfig]);
 
   const report = shamataState?.studioReport ?? null;
+  const pawnStructure = useMemo(() => classifyPawnStructure(fen, lang), [fen, lang]);
   const infoStrings = shamataState?.infoStrings ?? [];
 
   const timeTroubleBadge = useMemo(
@@ -531,6 +530,21 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
             </div>
           )}
 
+          {pawnStructure && !isSpoilerLocked && (
+            <div className="flex items-center justify-between rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2.5 py-1.5 text-[11px]">
+              <span
+                data-testid="pawn-structure-badge"
+                title={pawnStructure.planHint}
+                className="font-semibold text-[var(--sh-accent-text)]"
+              >
+                {pawnStructure.label}
+              </span>
+              <span className="truncate pl-2 text-[10.5px] text-[var(--sh-text-muted)]">
+                {pawnStructure.planHint}
+              </span>
+            </div>
+          )}
+
           {/* Layer 1: Compact Verdict Strip (Sharpness + Engine vs Human Move + WDL) */}
           {!isSpoilerLocked && (report || primaryLine) && (
             <div
@@ -541,17 +555,27 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
                 <div className="flex items-center gap-2">
                   {primaryLine && (
                     <span className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-[var(--sh-text-primary)]">
-                      {formatEval(primaryLine.scoreCp, primaryLine.scoreMate)}
+                      {formatCanonicalEval(primaryLine.scoreCp, primaryLine.scoreMate)}
                     </span>
                   )}
                   {report && (
                     <span className="inline-flex items-center gap-1 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-2 py-0.5 font-mono text-[10.5px] tabular-nums text-[var(--sh-text-secondary)]">
-                      <Flame className="h-3 w-3 text-[var(--shamata-accent,#C99A5B)]" />
+                      <Flame className="h-3 w-3 text-[var(--sh-accent-text)]" />
                       <span>
-                        {report.sharpness_label} ({report.sharpness}/100)
+                        {report.sharpness_tier ?? report.sharpness_label} ({report.sharpness}/100)
                       </span>
                     </span>
                   )}
+                  {report &&
+                    Math.abs((report.human_wdl[0] - report.obj_wdl[0]) / 10) >= 8 && (
+                      <span
+                        data-testid="practical-trap-badge"
+                        className="inline-flex items-center gap-1 rounded border border-[var(--sh-status-warning-border)] bg-[var(--sh-status-warning-bg)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--sh-status-warning)]"
+                      >
+                        <AlertTriangle className="h-3 w-3" />
+                        <span>{isNl ? 'Praktische Valstrik' : 'Practical Trap'}</span>
+                      </span>
+                    )}
                 </div>
                 <div className="flex items-center gap-2 font-mono text-[10.5px] tabular-nums text-[var(--sh-text-muted)]">
                   <span>
@@ -671,6 +695,47 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
                 data-testid="unified-layer3-content"
                 className="space-y-2.5 border-t border-[var(--sh-border-subtle)] p-2.5"
               >
+                {report && (
+                  <div
+                    data-testid="unified-layer3-v2-metrics"
+                    className="grid grid-cols-2 gap-1.5 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] p-2 font-mono text-[10px] tabular-nums text-[var(--sh-text-secondary)] sm:grid-cols-3"
+                  >
+                    <div>
+                      <span className="text-[var(--sh-text-muted)]">depth/sel: </span>
+                      <span>
+                        {report.depth ?? shamataState?.depth ?? 0}/{report.seldepth ?? '—'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[var(--sh-text-muted)]">tension: </span>
+                      <span>{typeof report.tension_cp === 'number' ? `${report.tension_cp}cp` : '—'}</span>
+                    </div>
+                    <div>
+                      <span className="text-[var(--sh-text-muted)]">nodes: </span>
+                      <span>{typeof report.nodes === 'number' ? report.nodes.toLocaleString() : '—'}</span>
+                    </div>
+                    <div>
+                      <span className="text-[var(--sh-text-muted)]">nps: </span>
+                      <span>{typeof report.nps === 'number' ? `${Math.round(report.nps / 1000)}k` : '—'}</span>
+                    </div>
+                    <div>
+                      <span className="text-[var(--sh-text-muted)]">time: </span>
+                      <span>{typeof report.time_ms === 'number' ? `${report.time_ms}ms` : '—'}</span>
+                    </div>
+                    <div>
+                      <span className="text-[var(--sh-text-muted)]">budget: </span>
+                      <span>
+                        {typeof report.move_budget_ms === 'number'
+                          ? `${report.move_budget_ms}ms`
+                          : '—'}
+                        {typeof report.ponder_hit === 'boolean'
+                          ? ` · p:${report.ponder_hit ? 'hit' : 'miss'}`
+                          : ''}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
                 {telemetry && (
                   <div className="rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] p-2 text-[11px]">
                     <div className="mb-1 flex items-center justify-between font-mono tabular-nums text-[var(--sh-text-secondary)]">

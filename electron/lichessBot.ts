@@ -212,10 +212,12 @@ interface BotChessopsRuntime {
   parseFen(fen: string): { isErr: boolean; unwrap(): unknown };
   makeFen(setup: unknown): string;
   makeSanAndPlay(pos: BotChessPos, move: unknown): string;
+  normalizeMove(pos: BotChessPos, move: unknown): unknown;
 }
 
 interface BotChessPos {
   turn: 'white' | 'black';
+  isLegal(move: unknown): boolean;
   toSetup(): unknown;
 }
 
@@ -223,8 +225,9 @@ let cachedBotChessops: BotChessopsRuntime | null = null;
 
 async function getBotChessops(): Promise<BotChessopsRuntime> {
   if (cachedBotChessops) return cachedBotChessops;
-  const [core, fenMod, sanMod] = await Promise.all([
+  const [core, chessMod, fenMod, sanMod] = await Promise.all([
     loadEsmMod('chessops'),
+    loadEsmMod('chessops/chess'),
     loadEsmMod('chessops/fen'),
     loadEsmMod('chessops/san'),
   ]);
@@ -235,6 +238,7 @@ async function getBotChessops(): Promise<BotChessopsRuntime> {
     parseFen: fenMod.parseFen as BotChessopsRuntime['parseFen'],
     makeFen: fenMod.makeFen as BotChessopsRuntime['makeFen'],
     makeSanAndPlay: sanMod.makeSanAndPlay as BotChessopsRuntime['makeSanAndPlay'],
+    normalizeMove: chessMod.normalizeMove as BotChessopsRuntime['normalizeMove'],
   };
   return cachedBotChessops;
 }
@@ -267,8 +271,10 @@ async function replayUciMoves(
   for (const uci of uciMoves) {
     const mv = co.parseUci(uci);
     if (!mv) break;
+    const legalMv = pos.isLegal(mv) ? mv : co.normalizeMove(pos, mv);
+    if (!pos.isLegal(legalMv)) break;
     try {
-      const san = co.makeSanAndPlay(pos, mv);
+      const san = co.makeSanAndPlay(pos, legalMv);
       sanMoves.push(san);
     } catch {
       break;

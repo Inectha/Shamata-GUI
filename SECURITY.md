@@ -4,7 +4,7 @@
 
 | Version | Supported |
 | :--- | :--- |
-| `2.3.x` (latest release) | Yes |
+| `3.0.x` (latest release) | Yes |
 | Older releases | No (please upgrade via in-app updater or GitHub Releases) |
 
 ## Reporting a Vulnerability
@@ -13,7 +13,8 @@ Please report security vulnerabilities privately via [GitHub Security Advisories
 
 Areas of particular interest include:
 - Electron IPC / preload boundaries, single-instance CLI `.pgn` handling, and strict `index.html` Content-Security-Policy
-- E-Board loopback SSRF allowlist (`localhost` / `127.0.0.1` / `::1`) and non-silent WebHID device selection
+- E-Board loopback SSRF allowlist (`localhost` / `127.0.0.1` / `::1`) and non-silent WebHID / WebSerial / Web Bluetooth device choosers
+- Remote / LAN UCI proxy enforcing `https://` / `wss://` on public hosts (unencrypted `http://` / `ws://` strictly restricted to loopback/RFC1918 LAN), `redirect: 'error'`, CRLF rejection, and 4 MB response caps
 - Download Hub archive extraction (`zip-slip` / unsafe executable handling)
 - In-app auto-updater download integrity (`SHA-512` against `latest.yml`) and `updater:openReleasePage` URL allowlist
 - Lichess Bot API token encryption (`safeStorage`)

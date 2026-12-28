@@ -2,8 +2,12 @@ import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { INITIAL_FEN, validateCustomFenDetailed } from '../core/chessRules';
 import {
+  ChessLinkSerialAdapter,
+  ChessnutBleAdapter,
   ChessnutHidAdapter,
   DgtLiveChessAdapter,
+  DgtPegasusBleAdapter,
+  DgtSerialAdapter,
   EBoardDebugRecorder,
   SpeechFeedbackEngine,
   VirtualEBoardAdapter,
@@ -242,6 +246,10 @@ function loadPersistedSettings(): EBoardSettings {
     const validAdapter: EBoardAdapterId =
       parsed.selectedAdapterId === 'dgt-livechess' ||
       parsed.selectedAdapterId === 'chessnut-hid' ||
+      parsed.selectedAdapterId === 'chessnut-ble' ||
+      parsed.selectedAdapterId === 'dgt-pegasus-ble' ||
+      parsed.selectedAdapterId === 'millennium-chesslink' ||
+      parsed.selectedAdapterId === 'dgt-serial' ||
       parsed.selectedAdapterId === 'virtual'
         ? parsed.selectedAdapterId
         : 'virtual';
@@ -402,6 +410,10 @@ export function useEBoardController(
   }
   const dgtAdapterRef = useRef<DgtLiveChessAdapter | null>(null);
   const chessnutAdapterRef = useRef<ChessnutHidAdapter | null>(null);
+  const chessnutBleAdapterRef = useRef<ChessnutBleAdapter | null>(null);
+  const dgtPegasusBleAdapterRef = useRef<DgtPegasusBleAdapter | null>(null);
+  const chessLinkAdapterRef = useRef<ChessLinkSerialAdapter | null>(null);
+  const dgtSerialAdapterRef = useRef<DgtSerialAdapter | null>(null);
   const activeAdapterRef = useRef<EBoardAdapter | null>(null);
   const activeAdapterUnsubRef = useRef<(() => void) | null>(null);
 
@@ -543,6 +555,30 @@ export function useEBoardController(
         dgtAdapterRef.current = new DgtLiveChessAdapter(createElectronDgtBridgeTransport());
       }
       return dgtAdapterRef.current;
+    }
+    if (id === 'millennium-chesslink') {
+      if (!chessLinkAdapterRef.current) {
+        chessLinkAdapterRef.current = new ChessLinkSerialAdapter();
+      }
+      return chessLinkAdapterRef.current;
+    }
+    if (id === 'dgt-serial') {
+      if (!dgtSerialAdapterRef.current) {
+        dgtSerialAdapterRef.current = new DgtSerialAdapter();
+      }
+      return dgtSerialAdapterRef.current;
+    }
+    if (id === 'chessnut-ble') {
+      if (!chessnutBleAdapterRef.current) {
+        chessnutBleAdapterRef.current = new ChessnutBleAdapter();
+      }
+      return chessnutBleAdapterRef.current;
+    }
+    if (id === 'dgt-pegasus-ble') {
+      if (!dgtPegasusBleAdapterRef.current) {
+        dgtPegasusBleAdapterRef.current = new DgtPegasusBleAdapter();
+      }
+      return dgtPegasusBleAdapterRef.current;
     }
     if (!chessnutAdapterRef.current) {
       chessnutAdapterRef.current = new ChessnutHidAdapter(createBrowserHidProvider());

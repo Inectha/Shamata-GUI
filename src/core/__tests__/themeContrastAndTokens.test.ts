@@ -242,7 +242,40 @@ describe('P0/P1 Design Tokens, WCAG Contrast, Reduced Motion & Brand Polish', ()
     expect(engineMgrSrc).toContain('bundled-shamata-badge');
     expect(engineMgrSrc).toContain('shamata-nnue-net-pill');
     expect(engineMgrSrc).toContain('Shamata-NNUE');
-    expect(engineMgrSrc).toContain('gen11_c768.nnue');
+    expect(engineMgrSrc).not.toContain('gen11_c768.nnue');
+    expect(engineMgrSrc).toContain('capabilities?.evalNet');
+    expect(engineMgrSrc).toContain('embedded');
+  });
+
+  it('enforces WCAG 1.4.11 >= 3.0:1 on --sh-border-strong across all 8 themes and zero raw hex utility classes in migrated v2.3.2 components', () => {
+    const indexCss = fs.readFileSync(path.join(ROOT_SRC, 'index.css'), 'utf8');
+    for (const selector of EIGHT_THEME_SELECTORS) {
+      const start = indexCss.indexOf(selector);
+      const end = indexCss.indexOf('}', start);
+      const block = indexCss.slice(start, end + 1);
+      const panelHex = extractCssVarHex(block, '--sh-bg-panel');
+      const borderStrongHex = extractCssVarHex(block, '--sh-border-strong');
+      expect(
+        getWcagContrastRatio(borderStrongHex, panelHex),
+        `${selector} --sh-border-strong on --sh-bg-panel (WCAG 1.4.11 >= 3.0:1)`
+      ).toBeGreaterThanOrEqual(3.0);
+    }
+
+    const migratedFiles = [
+      'EngineManagerModal.tsx',
+      'WelcomeModal.tsx',
+      'ThemeStudioModal.tsx',
+      'HelpManualModal.tsx',
+      'PlayerRatingModal.tsx',
+      'ShamataStudioPanel.tsx',
+      'EvalGraphPanel.tsx',
+    ];
+    for (const file of migratedFiles) {
+      const src = fs.readFileSync(path.join(ROOT_SRC, 'components', file), 'utf8');
+      expect(src, `${file} should have 0 raw hex Tailwind utility classes`).not.toMatch(
+        /(?:bg|text|border|accent)-\[#/
+      );
+    }
   });
 
   it('harmonizes all legacy warm-gold/amber accent classes across non-warm themes and custom accents without dead data-tone="light" selectors', () => {
@@ -348,7 +381,7 @@ describe('P0/P1 Design Tokens, WCAG Contrast, Reduced Motion & Brand Polish', ()
       if (matches) totalRemainingHex += matches.length;
     }
 
-    // Strict ratchet ceiling after v2.0.3 neutral token migration (down from >1000)
-    expect(totalRemainingHex).toBeLessThanOrEqual(650);
+    // Strict ratchet ceiling after v2.4.0 ShamataStudioPanel + EvalGraphPanel token migrations (tightened from 570)
+    expect(totalRemainingHex).toBeLessThanOrEqual(560);
   });
 });

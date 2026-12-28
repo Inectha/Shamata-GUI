@@ -317,6 +317,13 @@ function describeCandidate(
   const reasonText = translateEngineReason(cand.reason, boardMotif, candidateIndex, isNl);
 
   const extras: string[] = [];
+  if (cand.trades_queen) {
+    extras.push(
+      isNl
+        ? 'ruilt de dames om het tegenspel te neutraliseren'
+        : 'trades queens to simplify and clarify the endgame'
+    );
+  }
   if (cand.computer_move) {
     extras.push(
       isNl
@@ -393,6 +400,33 @@ function describeCandidate(
   };
 }
 
+function mapThemeClause(theme: string | undefined, isNl: boolean): string | null {
+  if (!theme) return null;
+  const key = theme.trim().toLowerCase().replace(/[\s-]+/g, '_');
+  const map: Record<string, [string, string]> = {
+    king_attack: ['Directe aanval op de koning', 'Direct king attack'],
+    kingside_attack: ['Aanval op de koningsvleugel', 'Kingside attack'],
+    tactical: ['Tactisch motief staat centraal', 'Concrete tactics dominate'],
+    tactics: ['Tactisch motief staat centraal', 'Concrete tactics dominate'],
+    endgame: ['Eindspeltechniek en activiteit', 'Endgame technique and king activity'],
+    passed_pawn: ['Vrijpion als hoofdthema', 'Passed pawn drives the position'],
+    space: ['Ruimtevoordeel en binding', 'Space advantage and restriction'],
+    prophylaxis: ['Profylaxe en controle', 'Prophylaxis and control'],
+    simplification: ['Vereenvoudiging naar gunstige structuur', 'Simplification into a cleaner structure'],
+    positional: ['Rustige positionele opbouw', 'Calm positional maneuvering'],
+    piece_activity: ['Actief stukkenspel voorop', 'Piece activity takes priority'],
+    counterplay: ['Actief tegenspel zoeken', 'Seeking active counterplay'],
+    center: ['Strijd om het centrum', 'Central tension and control'],
+    material: ['Materiaalbalans beslist', 'Material balance is decisive'],
+    quiet: ['Rustige, evenwichtige stelling', 'Quiet, balanced position'],
+  };
+  if (map[key]) return isNl ? map[key][0] : map[key][1];
+  for (const [k, pair] of Object.entries(map)) {
+    if (key.includes(k)) return isNl ? pair[0] : pair[1];
+  }
+  return null;
+}
+
 export function buildShamataMoveStory(
   report: ShamataStudioReport,
   fen: string,
@@ -400,18 +434,19 @@ export function buildShamataMoveStory(
   pvLines?: PvLine[]
 ): ShamataMoveStory {
   const isNl = lang === 'nl';
+  const tier = (report.sharpness_tier ?? '').trim().toLowerCase();
   const s = report.sharpness;
 
   let headline: string;
-  if (s >= 75) {
+  if (tier === 'critical' || (!tier && s >= 75)) {
     headline = isNl
       ? 'Kritieke stelling op het scherp van de snede — één onnauwkeurigheid kan direct beslissend zijn.'
       : 'Critical knife-edge position — a single inaccuracy can decide the game immediately.';
-  } else if (s >= 55) {
+  } else if (tier === 'sharp' || (!tier && s >= 55)) {
     headline = isNl
       ? 'Scherpe, tactische strijd — concrete rekenvarianten wegen zwaarder dan algemene principes.'
       : 'Sharp tactical struggle — concrete calculation outweighs general positional rules.';
-  } else if (s >= 30) {
+  } else if (tier === 'dynamic' || (!tier && s >= 30)) {
     headline = isNl
       ? 'Dynamisch evenwicht — strategische planvorming gaat hand in hand met tactische alertheid.'
       : 'Dynamic balance — strategic planning goes hand in hand with tactical alertness.';
@@ -419,6 +454,11 @@ export function buildShamataMoveStory(
     headline = isNl
       ? 'Beheerste, positionele stelling — gezonde structuur zonder onmiddellijke tactische dreigingen.'
       : 'Controlled positional phase — sound structure without immediate tactical danger.';
+  }
+
+  const themeNote = mapThemeClause(report.theme, isNl);
+  if (themeNote) {
+    headline = `${headline} ${themeNote}.`;
   }
 
   const objW = Math.round(report.obj_wdl[0] / 10);

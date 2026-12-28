@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "name": "Shamata NNUE 1.0.0",
+  "version": "1.0.0",
+  "binary": "shamata.exe",
+  "sha256": "705031ac68b0807e8120c5a94661535d089951026faabdaa38083171af12cad5",
+  "size_bytes": 15664640,
+  "embedded_nnue": true,
+  "eval_net": "gen13-v2-58m",
+  "uci_schema_version": 2,
+  "simd": "avx2",
+  "chess960": true,
+  "platform": "win32-x64",
+  "license_file": "LICENSE-NNUE.md",
+  "provenance": {
+    "training_games": "58.3M",
+    "method": "pure-rl-zero-external-eval",
+    "original": true
+  },
+  "variants": {
+    "avx2": { "binary": "shamata.exe", "simd": "avx2" },
+    "x86-64-v2": { "binary": "shamata-v2.exe", "simd": "x86-64-v2" },
+    "avx512": { "binary": "shamata-avx512.exe", "simd": "avx512" },
+    "arm64-neon": { "binary": "shamata-arm64", "simd": "neon" }
+  }
+}

@@ -20,6 +20,7 @@ Shamata's own application code is licensed under the **MIT License** (see [LICEN
 - **`src/core/repertoireFsrs.ts` (FSRS-6):** Clean-room zero-dependency TypeScript implementation of the published FSRS-6 mathematical formula (default 21-parameter set). Validated against golden vectors without importing `ts-fsrs` at runtime.
 - **`src/core/motifTagger.ts` (Tactical Motif Detector):** Clean-room MIT implementation built on `chessops` attack bitboards and Static Exchange Evaluation (SEE). Contains zero copied source from Lichess's AGPL puzzle tagger.
 - **Inline SVG-FAN Figurines (`src/core/pdfPrintTheme.ts`):** Custom vector silhouettes (`#fan-K`, `#fan-Q`, `#fan-R`, `#fan-B`, `#fan-N`) aligned with `pdfDiagrams.ts`. Rejected non-MIT/non-commercial chess fonts (`Chess Merida`, `Chess Alpha`) are explicitly excluded from the repository.
+- **Clean-Room `Atelier Minimal` Piece Set (`src/core/minimalPiecesSvg.ts`):** Original CC0/MIT geometric 12-piece SVG set authored specifically for Shamata with zero third-party sprite dependencies.
 - **Bundled Typography (`src/assets/fonts/`):** `Inter`, `JetBrains Mono`, and `Cormorant Garamond` variable `.woff2` webfonts (SIL OFL 1.1).
 
 ## Clean-Room E-Board Protocol References (MIT)

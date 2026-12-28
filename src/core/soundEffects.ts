@@ -114,11 +114,15 @@ async function ensureSampleBuffer(
         const resp = await fetch(uri);
         arrayBuf = await resp.arrayBuffer();
       }
-      if (!arrayBuf) return null;
+      if (!arrayBuf) {
+        decodingPromises.delete(key);
+        return null;
+      }
       const decoded = await ctx.decodeAudioData(arrayBuf);
       decodedBuffers.set(key, decoded);
       return decoded;
     } catch {
+      decodingPromises.delete(key);
       return null;
     }
   })();

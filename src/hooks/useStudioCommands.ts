@@ -2,6 +2,7 @@ import type React from 'react';
 import { useMemo } from 'react';
 import type { StudioCommand } from '../components/CommandPaletteModal';
 import type { PanelId } from '../components/StudioTopBar';
+import { loadExperienceMode, saveExperienceMode } from '../core/experienceMode';
 import { t } from '../core/i18n';
 import type { NamedCustomPresetV4 } from '../core/layoutMigration';
 import type { TransitionStudioModeFn } from '../core/storageKeys';
@@ -168,6 +169,48 @@ export function useStudioCommands(deps: UseStudioCommandsDeps): StudioCommand[] 
         action: () => setShowHelpManualModal(true),
       },
       {
+        id: 'help_jump_engines',
+        label: isNl ? 'Help: Engines & Analyse-instellingen' : 'Help: Engines & Analysis Settings',
+        category: catHelp,
+        keywords: 'help engine uci threads hash syzygy nnue shamata_json',
+        action: () => {
+          try {
+            window.sessionStorage.setItem('shamata.helpInitialChapter', 'engines');
+          } catch {
+            // ignore
+          }
+          setShowHelpManualModal(true);
+        },
+      },
+      {
+        id: 'help_jump_drill360',
+        label: isNl ? 'Help: 360 Beslisdrill & Training' : 'Help: 360 Decision Drill & Training',
+        category: catHelp,
+        keywords: 'help 360 drill blunder repertoire fsrs training',
+        action: () => {
+          try {
+            window.sessionStorage.setItem('shamata.helpInitialChapter', 'repertoire');
+          } catch {
+            // ignore
+          }
+          setShowHelpManualModal(true);
+        },
+      },
+      {
+        id: 'help_jump_movetree',
+        label: isNl ? 'Help: Zettenboom, PGN & Sneltoetsen' : 'Help: Move Tree, PGN & Shortcuts',
+        category: catHelp,
+        keywords: 'help pgn fen movetree notation shortcuts zettenboom',
+        action: () => {
+          try {
+            window.sessionStorage.setItem('shamata.helpInitialChapter', 'movetree');
+          } catch {
+            // ignore
+          }
+          setShowHelpManualModal(true);
+        },
+      },
+      {
         id: 'lang_en',
         label: 'Language: English (International)',
         category: catHelp,
@@ -224,6 +267,34 @@ export function useStudioCommands(deps: UseStudioCommandsDeps): StudioCommand[] 
         keywords: 'live lichess bot online challenge stream api cockpit broadcast',
         action: () =>
           transitionStudioModeRef.current('lichess_bot', () => applyWorkspacePreset('live')),
+      },
+      {
+        id: 'export_museum_png',
+        label: isNl ? 'Exporteer Museumdruk-kaart (.PNG)' : 'Export Museum Card (.PNG)',
+        category: catFile,
+        keywords: 'museum png card share puzzle image export',
+        action: () => window.dispatchEvent(new CustomEvent('shamata:export-museum-png')),
+      },
+      {
+        id: 'export_coach_worksheet',
+        label: isNl
+          ? 'Exporteer Spoilervrij Coach-werkblad (.HTML)'
+          : 'Export Spoiler-Free Coach Worksheet (.HTML)',
+        category: catFile,
+        keywords: 'worksheet pdf html coach puzzle print spoiler free',
+        action: () => window.dispatchEvent(new CustomEvent('shamata:export-coach-worksheet')),
+      },
+      {
+        id: 'toggle_experience_mode',
+        label: isNl
+          ? 'Schakel Standaard ↔ Pro werkmodus'
+          : 'Toggle Standard ↔ Pro Experience Mode',
+        category: catWorkspace,
+        keywords: 'standard pro mode experience beginner advanced standaard',
+        action: () => {
+          const next = loadExperienceMode() === 'pro' ? 'standard' : 'pro';
+          saveExperienceMode(next);
+        },
       },
       {
         id: 'toggle_focus',

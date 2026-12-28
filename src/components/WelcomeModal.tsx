@@ -1,25 +1,33 @@
 import {
-  Check,
-  Database,
-  FileText,
+  ChevronDown,
+  ChevronRight,
+  Compass,
+  Download,
   Globe,
-  RefreshCw,
+  ShieldCheck,
   Sparkles,
+  Swords,
   UserCheck,
   X,
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import type { FideTitleId, LanguageId, UiThemeId, UserPlayerProfile } from '../types/chess';
+import { Badge } from './ui/Badge';
+import { Button } from './ui/Button';
+
+export type WelcomeQuickGoal = 'analysis' | 'import_online' | 'prep' | 'arena';
 
 interface WelcomeModalProps {
   open: boolean;
   lang: LanguageId;
   uiTheme: UiThemeId;
   appVersion: string;
+  engineLabel?: string;
   profile: UserPlayerProfile;
   onChangeLanguage: (lang: LanguageId) => void;
   onChangeUiTheme: (theme: UiThemeId) => void;
   onSaveProfile: (next: UserPlayerProfile) => void;
+  onQuickStartGoal?: (goal: WelcomeQuickGoal, profilePatch: UserPlayerProfile) => void;
   onClose: () => void;
 }
 
@@ -30,87 +38,102 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
   lang,
   uiTheme,
   appVersion,
+  engineLabel = 'Shamata NNUE 1.0.0',
   profile,
   onChangeLanguage,
   onChangeUiTheme,
   onSaveProfile,
+  onQuickStartGoal,
   onClose,
 }) => {
   const isNl = lang === 'nl';
   const [draft, setDraft] = useState<UserPlayerProfile>(profile);
+  const [profileExpanded, setProfileExpanded] = useState(false);
 
   useEffect(() => {
     if (open) {
       setDraft(profile);
+      setProfileExpanded(false);
     }
   }, [open, profile]);
 
   if (!open) return null;
 
+  const buildSavedProfile = (): UserPlayerProfile => ({
+    ...draft,
+    playerName: draft.playerName.trim(),
+    elo: draft.elo.replace(/[^\d]/g, '').slice(0, 4),
+    defaultSite: draft.defaultSite.trim(),
+    club: draft.club.trim(),
+    completedOnboarding: true,
+    lastSeenVersion: appVersion,
+  });
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSaveProfile({
-      ...draft,
-      playerName: draft.playerName.trim(),
-      elo: draft.elo.replace(/[^\d]/g, '').slice(0, 4),
-      defaultSite: draft.defaultSite.trim(),
-      club: draft.club.trim(),
-      completedOnboarding: true,
-      lastSeenVersion: appVersion,
-    });
+    onSaveProfile(buildSavedProfile());
   };
 
-  const handleSkip = () => {
-    onSaveProfile({
-      ...profile,
-      completedOnboarding: true,
-      lastSeenVersion: appVersion,
-    });
+  const handleGoal = (goal: WelcomeQuickGoal) => {
+    const nextProfile = buildSavedProfile();
+    if (onQuickStartGoal) {
+      onQuickStartGoal(goal, nextProfile);
+    } else {
+      onSaveProfile(nextProfile);
+    }
   };
 
-  const highlights = isNl
+  const themePills: Array<{ id: UiThemeId; label: string }> = [
+    { id: 'dark', label: 'Espresso' },
+    { id: 'dark_cool', label: isNl ? 'Nachtblauw' : 'Midnight' },
+    { id: 'light', label: isNl ? 'Perkament' : 'Parchment' },
+    { id: 'light_cool', label: isNl ? 'Porselein' : 'Porcelain' },
+  ];
+
+  const goals: Array<{
+    id: WelcomeQuickGoal;
+    icon: typeof Sparkles;
+    title: string;
+    desc: string;
+  }> = isNl
     ? [
         {
+          id: 'analysis',
           icon: Sparkles,
-          title: '4-Pijler Werkbank & Shamata Studio',
-          desc: 'Analyse, Voorbereiding, Arena en Live & Bot met gebundelde Shamata NNUE 0.2.1, ObjWDL vs. HumanWDL, "Waarom niet X?"-pijlen en Focus-modus (F11).',
+          title: 'Analyseer een partij',
+          desc: 'Open de rustige analysestudio met directe engine-pijlen, eval-grafiek en menselijke uitleg.',
         },
         {
-          icon: Database,
-          title: 'FSRS-6 Repertoire, 360-Drill & Stijlrapport',
-          desc: 'FSRS-6 openingstraining met doelretentie, spoilervrije "Eerst Jouw Plan"-oefeningen, 360 Beslisdrill en offline SHDB v3 Stijl- & Foutenrapport.',
+          id: 'prep',
+          icon: Compass,
+          title: 'Oefen openingen',
+          desc: 'Blader door partijen, bouw je repertoire en herhaal moeilijke stellingen op je eigen tempo.',
         },
         {
-          icon: FileText,
-          title: 'Fysieke E-Board Studio & Redactionele FAN-PDF',
-          desc: 'E-Board Simulator, DGT LiveChess & Chessnut WebHID met OTB FIDE-opname en stembegeleiding, plus 2-koloms FAN A4-PDF dossiers.',
-        },
-        {
-          icon: RefreshCw,
-          title: 'Lichess Bot Studio, Engine Match & Auto-Updater',
-          desc: 'Versleutelde Lichess BOT-werkruimte met Auto-Match, Pentanomial SPRT engine-toernooien, Adaptieve Elo en stille Windows-updates.',
+          id: 'arena',
+          icon: Swords,
+          title: 'Speel & spar',
+          desc: 'Speel tegen de ingebouwde engine op jouw speelsterkte of toets twee engines tegen elkaar.',
         },
       ]
     : [
         {
+          id: 'analysis',
           icon: Sparkles,
-          title: '4-Pillar Workbench & Shamata Studio',
-          desc: 'Analysis, Prep, Arena, and Live & Bot powered by bundled Shamata NNUE 0.2.1, Objective vs. Human WDL, "Why not X?" arrows, and Focus mode (F11).',
+          title: 'Analyze a game',
+          desc: 'Open the calm analysis workbench with live arrows, evaluation graph, and clear human explanations.',
         },
         {
-          icon: Database,
-          title: 'FSRS-6 Repertoire, 360 Drill & Style Report',
-          desc: '21-parameter FSRS-6 spaced repetition, spoiler-free First Your Plan training, 360 Decision Drills, and offline SHDB v3 Style & Error Reports.',
+          id: 'prep',
+          icon: Compass,
+          title: 'Practice openings',
+          desc: 'Browse games, build your opening repertoire, and drill tricky positions at your own pace.',
         },
         {
-          icon: FileText,
-          title: 'E-Board Studio & Editorial FAN A4-PDF',
-          desc: 'Interactive E-Board Simulator, DGT LiveChess & Chessnut WebHID with OTB FIDE mode and EN/NL speech, plus 2-column FAN A4-PDF dossiers.',
-        },
-        {
-          icon: RefreshCw,
-          title: 'Lichess Bot Studio, SPRT Arena & Auto-Updater',
-          desc: 'Encrypted Lichess Bot Cockpit with Auto-Match, Pentanomial SPRT Engine Matches, Adaptive Player Elo, and silent Windows updates.',
+          id: 'arena',
+          icon: Swords,
+          title: 'Play & spar',
+          desc: 'Play against the built-in engine calibrated to your level or run head-to-head engine matches.',
         },
       ];
 
@@ -124,73 +147,65 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Welcome to Shamata"
-        className="grid max-h-[92vh] w-full max-w-4xl grid-cols-1 overflow-hidden rounded-2xl border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-primary)] shadow-[0_24px_64px_rgba(0,0,0,0.65)] md:grid-cols-[1.05fr_1fr]"
+        aria-label={isNl ? 'Welkom bij Shamata' : 'Welcome to Shamata'}
+        data-testid="welcome-modal"
+        className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-[6px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-primary)] shadow-[0_24px_64px_rgba(0,0,0,0.65)]"
       >
-        {/* Left Hero Column: Logo + Latest Release Info */}
-        <div className="relative flex flex-col justify-between border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] p-6 md:border-r md:border-b-0">
-          <div>
-            <div className="flex items-center gap-3.5">
-              <div className="h-16 w-16 shrink-0 overflow-hidden rounded-[18px] border border-[#C99A5B]/55 shadow-[0_8px_24px_rgba(201,154,91,0.2)]">
-                <img
-                  src="./shamata-logo.png"
-                  alt="Shamata Logo"
-                  className="block h-full w-full scale-[1.06] object-cover"
-                />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="font-display text-2xl font-bold tracking-wide text-[var(--sh-text-primary)]">
-                    SHAMATA
-                  </h2>
-                  <span className="rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--sh-text-secondary)]">
-                    v{appVersion}
-                  </span>
-                </div>
-                <p className="mt-0.5 text-xs text-[var(--sh-text-muted)]">
-                  {isNl
-                    ? 'Grandmaster Schaakanalyse & Voorbereidingsstudio'
-                    : 'Grandmaster Chess Analysis & Preparation Studio'}
-                </p>
-              </div>
+        {/* Header: Brand + Version + Engine Badge + Close */}
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] px-6 py-4">
+          <div className="flex items-center gap-3.5">
+            <div className="h-14 w-14 shrink-0 overflow-hidden rounded-[12px] border border-[var(--sh-border-strong)] shadow-sm">
+              <img
+                src="./shamata-logo.png"
+                alt="Shamata Logo"
+                className="block h-full w-full scale-[1.06] object-cover"
+              />
             </div>
-
-            <div className="mt-6">
-              <div className="mb-2.5 text-[10.5px] font-semibold tracking-wider text-sh-accent-text uppercase">
-                {isNl ? `Nieuw in v${appVersion}` : `What’s New in v${appVersion}`}
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-display text-2xl font-bold tracking-wide text-[var(--sh-text-primary)]">
+                  SHAMATA
+                </h2>
+                <Badge variant="elevated" size="sm">
+                  <span className="font-mono">v{appVersion}</span>
+                </Badge>
+                <Badge variant="subtle" size="sm" statusDot="accent" data-testid="welcome-engine-badge">
+                  <span>{engineLabel}</span>
+                </Badge>
               </div>
-              <div className="space-y-2.5">
-                {highlights.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <div
-                      key={item.title}
-                      className="flex items-start gap-2.5 rounded-xl border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-3 py-2.5"
-                    >
-                      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-sh-accent-text" />
-                      <div>
-                        <div className="text-xs font-semibold text-[var(--sh-text-primary)]">{item.title}</div>
-                        <div className="mt-0.5 text-[11px] leading-snug text-[var(--sh-text-muted)]">
-                          {item.desc}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+              <p className="mt-0.5 text-xs text-[var(--sh-text-muted)]">
+                {isNl
+                  ? 'Rustige desktop-werkbank voor schaakanalyse, openingen en training.'
+                  : 'Calm desktop workbench for chess analysis, openings, and training.'}
+              </p>
             </div>
           </div>
 
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--sh-border-subtle)] pt-3 text-[11px] text-[var(--sh-text-muted)]">
-            <div className="flex items-center gap-0.5 rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] p-0.5">
-              <Globe className="ml-1 mr-0.5 h-3.5 w-3.5 text-[var(--sh-text-muted)]" />
+          <button
+            type="button"
+            data-testid="welcome-close-btn"
+            onClick={onClose}
+            aria-label={isNl ? 'Sluiten' : 'Close'}
+            className="rounded p-1.5 text-[var(--sh-text-muted)] transition hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
+          {/* Quick Language & Calm Theme Selector */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-0.5 rounded-[3px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] p-0.5 text-[11px]">
+              <Globe className="mr-0.5 ml-1.5 h-3.5 w-3.5 text-[var(--sh-text-muted)]" />
               <button
                 type="button"
+                data-testid="welcome-lang-en"
                 aria-pressed={lang === 'en'}
                 onClick={() => onChangeLanguage('en')}
                 className={`rounded-[2px] border px-2 py-0.5 font-medium transition ${
                   lang === 'en'
-                    ? 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)] shadow-[inset_0_1px_2px_rgba(0,0,0,0.16)]'
+                    ? 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
                     : 'border-transparent text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
                 }`}
               >
@@ -198,11 +213,12 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
               </button>
               <button
                 type="button"
+                data-testid="welcome-lang-nl"
                 aria-pressed={lang === 'nl'}
                 onClick={() => onChangeLanguage('nl')}
                 className={`rounded-[2px] border px-2 py-0.5 font-medium transition ${
                   lang === 'nl'
-                    ? 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)] shadow-[inset_0_1px_2px_rgba(0,0,0,0.16)]'
+                    ? 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
                     : 'border-transparent text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
                 }`}
               >
@@ -210,178 +226,227 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
               </button>
             </div>
 
-            <div className="flex items-center gap-1">
-              {(
-                [
-                  { id: 'dark' as const, label: isNl ? 'Donker' : 'Dark' },
-                  { id: 'dark_cool' as const, label: 'Midnight' },
-                  { id: 'light' as const, label: isNl ? 'Licht' : 'Light' },
-                  { id: 'light_cool' as const, label: 'Porcelain' },
-                ] as const
-              ).map((th) => (
-                <button
-                  key={th.id}
-                  type="button"
-                  onClick={() => onChangeUiTheme(th.id)}
-                  className={`rounded px-1.5 py-0.5 text-[10.5px] transition ${
-                    uiTheme === th.id
-                      ? 'border border-sh-accent bg-[var(--sh-bg-elevated)] font-semibold text-[#EBC288]'
-                      : 'border border-transparent bg-[var(--sh-bg-elevated)] text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
-                  }`}
-                >
-                  {th.label}
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center gap-1">
+              {themePills.map((th) => {
+                const active = uiTheme === th.id;
+                return (
+                  <button
+                    key={th.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onChangeUiTheme(th.id)}
+                    className={`rounded-[3px] border px-2.5 py-1 text-[11px] font-medium transition ${
+                      active
+                        ? 'border-[var(--sh-accent-text)] bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text)]'
+                        : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-secondary)] hover:border-[var(--sh-border-strong)] hover:text-[var(--sh-text-primary)]'
+                    }`}
+                  >
+                    {th.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
-        </div>
 
-        {/* Right Column: Player Profile Form */}
-        <form onSubmit={handleSubmit} className="flex flex-col justify-between overflow-y-auto p-6">
-          <div>
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <UserCheck className="h-5 w-5 text-sh-accent-text" />
-                <div>
-                  <h3 className="text-sm font-semibold text-[var(--sh-text-primary)]">
-                    {isNl ? 'Spelersprofiel & PGN-gegevens' : 'Player Profile & PGN Defaults'}
-                  </h3>
-                  <p className="text-[11px] text-[var(--sh-text-muted)]">
-                    {isNl
-                      ? 'Wordt automatisch gebruikt bij het opslaan van partijen en sparren.'
-                      : 'Automatically fills your player metadata when saving games & sparring.'}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label={isNl ? 'Sluiten' : 'Close'}
-                className="rounded p-1 text-[var(--sh-text-muted)] transition hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]"
-              >
-                <X className="h-4 w-4" />
-              </button>
+          {/* 3 Direct Task-Goal Buttons */}
+          <div className="space-y-2.5">
+            <div className="text-[10.5px] font-semibold tracking-wider text-[var(--sh-accent-text)] uppercase">
+              {isNl ? 'Waarmee wil je starten?' : 'Where would you like to start?'}
+            </div>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              {goals.map((g) => {
+                const Icon = g.icon;
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    data-testid={`welcome-goal-${g.id}`}
+                    onClick={() => handleGoal(g.id)}
+                    className="group flex flex-col justify-between rounded-[5px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-panel)] p-3.5 text-left transition hover:border-[var(--sh-accent-text)] hover:bg-[var(--sh-bg-elevated)]"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <Icon className="h-4 w-4 text-[var(--sh-accent-text)]" />
+                        <ChevronRight className="h-3.5 w-3.5 text-[var(--sh-text-muted)] transition group-hover:translate-x-0.5 group-hover:text-[var(--sh-accent-text)]" />
+                      </div>
+                      <div className="mt-2.5 text-xs font-semibold text-[var(--sh-text-primary)]">
+                        {g.title}
+                      </div>
+                      <p className="mt-1 text-[11px] leading-snug text-[var(--sh-text-muted)]">
+                        {g.desc}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
 
-            <div className="mt-5 space-y-3 text-xs">
-              <label className="block space-y-1">
-                <span className="font-medium text-[var(--sh-text-secondary)]">
-                  {isNl ? 'Naam speler (Achternaam, Voornaam)' : 'Player Name (Last, First)'}
+            <div className="flex justify-start">
+              <button
+                type="button"
+                data-testid="welcome-goal-import-online"
+                onClick={() => handleGoal('import_online')}
+                className="inline-flex items-center gap-1.5 rounded-[3px] px-2 py-1 text-[11px] font-medium text-[var(--sh-accent-text)] transition hover:bg-[var(--sh-bg-elevated)]"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>
+                  {isNl
+                    ? 'Partijen importeren van Lichess / Chess.com'
+                    : 'Import games from Lichess / Chess.com'}
                 </span>
-                <input
-                  type="text"
-                  value={draft.playerName}
-                  onChange={(e) => setDraft({ ...draft, playerName: e.target.value })}
-                  placeholder={isNl ? 'bijv. Jansen, Jan' : 'e.g. Smith, Alex'}
-                  className="w-full rounded-lg border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-3 py-2 text-xs text-[var(--sh-text-primary)] placeholder:text-[var(--sh-text-muted)] focus:border-sh-accent focus:outline-none"
-                />
-              </label>
+              </button>
+            </div>
+          </div>
 
-              <div className="grid grid-cols-2 gap-3">
+          {/* Collapsible Player Profile Form (Collapsed by default) */}
+          <form
+            onSubmit={handleSubmit}
+            className="overflow-hidden rounded-[5px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)]"
+          >
+            <button
+              type="button"
+              data-testid="welcome-profile-toggle"
+              aria-expanded={profileExpanded}
+              onClick={() => setProfileExpanded((v) => !v)}
+              className="flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left transition hover:bg-[var(--sh-bg-elevated)]"
+            >
+              <div className="flex items-center gap-2">
+                <UserCheck className="h-4 w-4 text-[var(--sh-accent-text)]" />
+                <div>
+                  <div className="text-xs font-semibold text-[var(--sh-text-primary)]">
+                    {isNl
+                      ? 'Spelersprofiel & standaard partijgegevens (optioneel)'
+                      : 'Player profile & PGN defaults (optional)'}
+                  </div>
+                  <div className="text-[10.5px] text-[var(--sh-text-muted)]">
+                    {draft.playerName
+                      ? `${draft.playerName}${draft.elo ? ` (${draft.elo})` : ''}`
+                      : isNl
+                        ? 'Vul je naam, Elo of club in voor automatische PGN-kopteksten.'
+                        : 'Add your name, Elo, or club for automatic PGN headers.'}
+                  </div>
+                </div>
+              </div>
+              <ChevronDown
+                className={`h-4 w-4 shrink-0 text-[var(--sh-text-muted)] transition ${
+                  profileExpanded ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            {profileExpanded && (
+              <div className="space-y-3 border-t border-[var(--sh-border-subtle)] px-4 py-3.5 text-xs">
                 <label className="block space-y-1">
-                  <span className="font-medium text-[var(--sh-text-secondary)]">Elo Rating</span>
+                  <span className="font-medium text-[var(--sh-text-secondary)]">
+                    {isNl ? 'Naam speler (Achternaam, Voornaam)' : 'Player Name (Last, First)'}
+                  </span>
                   <input
                     type="text"
-                    inputMode="numeric"
-                    value={draft.elo}
-                    onChange={(e) =>
-                      setDraft({ ...draft, elo: e.target.value.replace(/[^\d]/g, '').slice(0, 4) })
-                    }
-                    placeholder={isNl ? 'bijv. 1950' : 'e.g. 1950'}
-                    className="w-full rounded-lg border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-3 py-2 font-mono text-xs text-[var(--sh-text-primary)] placeholder:text-[var(--sh-text-muted)] focus:border-sh-accent focus:outline-none"
+                    value={draft.playerName}
+                    onChange={(e) => setDraft({ ...draft, playerName: e.target.value })}
+                    placeholder={isNl ? 'bijv. Jansen, Jan' : 'e.g. Smith, Alex'}
+                    className="w-full rounded-[3px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-3 py-1.5 text-xs text-[var(--sh-text-primary)] placeholder:text-[var(--sh-text-muted)] focus:border-[var(--sh-accent-text)] focus:outline-none"
                   />
                 </label>
 
-                <label className="block space-y-1">
-                  <span className="font-medium text-[var(--sh-text-secondary)]">
-                    {isNl ? 'FIDE-titel (optioneel)' : 'FIDE Title (optional)'}
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block space-y-1">
+                    <span className="font-medium text-[var(--sh-text-secondary)]">Elo Rating</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={draft.elo}
+                      onChange={(e) =>
+                        setDraft({ ...draft, elo: e.target.value.replace(/[^\d]/g, '').slice(0, 4) })
+                      }
+                      placeholder="1950"
+                      className="w-full rounded-[3px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-3 py-1.5 font-mono text-xs text-[var(--sh-text-primary)] placeholder:text-[var(--sh-text-muted)] focus:border-[var(--sh-accent-text)] focus:outline-none"
+                    />
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="font-medium text-[var(--sh-text-secondary)]">
+                      {isNl ? 'FIDE-titel' : 'FIDE Title'}
+                    </span>
+                    <select
+                      value={draft.title}
+                      onChange={(e) => setDraft({ ...draft, title: e.target.value as FideTitleId })}
+                      className="w-full rounded-[3px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-3 py-1.5 text-xs text-[var(--sh-text-primary)] focus:border-[var(--sh-accent-text)] focus:outline-none"
+                    >
+                      {FIDE_TITLES.map((title) => (
+                        <option key={title || 'none'} value={title}>
+                          {title || (isNl ? 'Geen titel' : 'None')}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block space-y-1">
+                    <span className="font-medium text-[var(--sh-text-secondary)]">
+                      {isNl ? 'Plaats / Site' : 'Site / City'}
+                    </span>
+                    <input
+                      type="text"
+                      value={draft.defaultSite}
+                      onChange={(e) => setDraft({ ...draft, defaultSite: e.target.value })}
+                      placeholder="Amsterdam, NL"
+                      className="w-full rounded-[3px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-3 py-1.5 text-xs text-[var(--sh-text-primary)] placeholder:text-[var(--sh-text-muted)] focus:border-[var(--sh-accent-text)] focus:outline-none"
+                    />
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="font-medium text-[var(--sh-text-secondary)]">
+                      {isNl ? 'Club / Bond' : 'Club / Federation'}
+                    </span>
+                    <input
+                      type="text"
+                      value={draft.club}
+                      onChange={(e) => setDraft({ ...draft, club: e.target.value })}
+                      placeholder={isNl ? 'bijv. KNSB' : 'e.g. Local Club'}
+                      className="w-full rounded-[3px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-3 py-1.5 text-xs text-[var(--sh-text-primary)] placeholder:text-[var(--sh-text-muted)] focus:border-[var(--sh-accent-text)] focus:outline-none"
+                    />
+                  </label>
+                </div>
+
+                <label className="flex cursor-pointer items-center gap-2 text-[11px] text-[var(--sh-text-secondary)]">
+                  <input
+                    type="checkbox"
+                    checked={draft.autoApplyToPgn}
+                    onChange={(e) => setDraft({ ...draft, autoApplyToPgn: e.target.checked })}
+                  />
+                  <span>
+                    {isNl
+                      ? 'Automatisch invullen bij nieuwe partijen, sparren en PGN-exports.'
+                      : 'Automatically apply to new games, sparring, and PGN exports.'}
                   </span>
-                  <select
-                    value={draft.title}
-                    onChange={(e) => setDraft({ ...draft, title: e.target.value as FideTitleId })}
-                    className="w-full rounded-lg border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-3 py-2 text-xs text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
-                  >
-                    {FIDE_TITLES.map((title) => (
-                      <option key={title || 'none'} value={title}>
-                        {title || (isNl ? 'Geen titel' : 'None')}
-                      </option>
-                    ))}
-                  </select>
                 </label>
+
+                <div className="flex justify-end pt-1">
+                  <Button type="submit" variant="primary" size="sm">
+                    <span>{isNl ? 'Profiel opslaan & starten' : 'Save profile & start'}</span>
+                  </Button>
+                </div>
               </div>
+            )}
+          </form>
+        </div>
 
-              <label className="block space-y-1">
-                <span className="font-medium text-[var(--sh-text-secondary)]">
-                  {isNl ? 'Standaard plaats / Site' : 'Default Site / City'}
-                </span>
-                <input
-                  type="text"
-                  value={draft.defaultSite}
-                  onChange={(e) => setDraft({ ...draft, defaultSite: e.target.value })}
-                  placeholder={isNl ? 'bijv. Amsterdam, NL' : 'e.g. Amsterdam, NL'}
-                  className="w-full rounded-lg border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-3 py-2 text-xs text-[var(--sh-text-primary)] placeholder:text-[var(--sh-text-muted)] focus:border-sh-accent focus:outline-none"
-                />
-              </label>
-
-              <label className="block space-y-1">
-                <span className="font-medium text-[var(--sh-text-secondary)]">
-                  {isNl ? 'Schaakclub / Federatie (optioneel)' : 'Club / Federation (optional)'}
-                </span>
-                <input
-                  type="text"
-                  value={draft.club}
-                  onChange={(e) => setDraft({ ...draft, club: e.target.value })}
-                  placeholder={isNl ? 'bijv. SV Amsterdam / KNSB' : 'e.g. Local Chess Club'}
-                  className="w-full rounded-lg border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-3 py-2 text-xs text-[var(--sh-text-primary)] placeholder:text-[var(--sh-text-muted)] focus:border-sh-accent focus:outline-none"
-                />
-              </label>
-
-              <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-3 py-2.5 text-[11px] text-[var(--sh-text-secondary)]">
-                <input
-                  type="checkbox"
-                  checked={draft.autoApplyToPgn}
-                  onChange={(e) => setDraft({ ...draft, autoApplyToPgn: e.target.checked })}
-                  className="mt-0.5 accent-[#C99A5B]"
-                />
-                <span>
-                  {isNl
-                    ? 'Gebruik deze gegevens automatisch in nieuwe partijen, Spar-sessies en PGN-exports.'
-                    : 'Automatically apply these defaults to new games, Spar sessions, and PGN exports.'}
-                </span>
-              </label>
-            </div>
-          </div>
-
-          <div className="mt-6 space-y-2.5 border-t border-[var(--sh-border-subtle)] pt-4">
-            <div className="flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={handleSkip}
-                className="rounded-lg border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-3.5 py-2 text-xs font-medium text-[var(--sh-text-secondary)] transition hover:border-sh-accent hover:text-[var(--sh-text-primary)]"
-              >
-                {profile.completedOnboarding
-                  ? isNl
-                    ? 'Annuleren'
-                    : 'Cancel'
-                  : isNl
-                    ? 'Later invullen'
-                    : 'Skip for now'}
-              </button>
-              <button
-                type="submit"
-                className="flex items-center gap-1.5 rounded-[2px] border border-[#8A6D46]/65 bg-[#C99A5B]/22 px-4 py-2 text-xs font-semibold text-[var(--sh-text-primary)] transition hover:border-[#8A6D46] hover:bg-[#C99A5B]/32"
-              >
-                <Check className="h-3.5 w-3.5" />
-                <span>{isNl ? 'Opslaan & Starten' : 'Save & Start Studio'}</span>
-              </button>
-            </div>
-            <p className="text-center text-[10.5px] text-[var(--sh-text-muted)]">
+        {/* Footer: Offline Privacy & SHA-512 Trust Line */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] px-6 py-3 text-[11px] text-[var(--sh-text-muted)]">
+          <span className="inline-flex items-center gap-1.5">
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[var(--sh-accent-text)]" />
+            <span>
               {isNl
-                ? 'Altijd later te wijzigen via Bestand → Spelersprofiel & Welkomstscherm.'
-                : 'Always editable later via File → Player Profile & Welcome...'}
-            </p>
-          </div>
-        </form>
+                ? '100% lokaal & privé · Open source · Geverifieerde updates'
+                : '100% offline & private · Open source · Verified updates'}
+            </span>
+          </span>
+          <Button variant="secondary" size="xs" onClick={onClose}>
+            <span>{isNl ? 'Open werkbank' : 'Open workbench'}</span>
+          </Button>
+        </div>
       </div>
     </div>
   );

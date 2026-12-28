@@ -242,7 +242,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-4 py-2.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#C99A5B]/45 bg-sh-elevated">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--sh-primary-border)] bg-sh-elevated">
               <Palette className="h-4 w-4 text-sh-accent-text" />
             </div>
             <div>
@@ -356,11 +356,11 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                         {isLegal && (
                           <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
                             {legalMoveStyle === 'ring' ? (
-                              <div className="h-[68%] w-[68%] rounded-full border-2 border-[#221E1A]/50" />
+                              <div className="h-[68%] w-[68%] rounded-full border-2 border-black/50" />
                             ) : legalMoveStyle === 'subtle' ? (
-                              <div className="h-[22%] w-[22%] rounded-full bg-[#221E1A]/26" />
+                              <div className="h-[22%] w-[22%] rounded-full bg-black/25" />
                             ) : (
-                              <div className="h-[28%] w-[28%] rounded-full bg-[#221E1A]/42" />
+                              <div className="h-[28%] w-[28%] rounded-full bg-black/40" />
                             )}
                           </div>
                         )}
@@ -389,7 +389,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                     ? PIECE_SETS.find((p) => p.id === pieceSet)?.nameNl
                     : PIECE_SETS.find((p) => p.id === pieceSet)?.name}
                 </div>
-                <div className="truncate text-[#7D766D]">
+                <div className="truncate text-sh-muted">
                   {isNl
                     ? UI_THEMES.find((u) => u.id === uiTheme)?.nameNl
                     : UI_THEMES.find((u) => u.id === uiTheme)?.name}
@@ -399,7 +399,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
               <div className="flex flex-wrap gap-1.5">
                 <button
                   onClick={handleHarmonizeAccent}
-                  className="flex items-center gap-1 rounded border border-[#C99A5B]/50 bg-sh-elevated px-2 py-1 text-[10.5px] font-medium text-sh-accent-text transition hover:border-sh-accent"
+                  className="flex items-center gap-1 rounded border border-[var(--sh-primary-border)] bg-sh-elevated px-2 py-1 text-[10.5px] font-medium text-sh-accent-text transition hover:border-sh-accent"
                   title={
                     isNl
                       ? 'Stem de accentkleur van de app af op je bord'
@@ -418,7 +418,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                     onChangeCustomTheme({ ...DEFAULT_CUSTOM_THEME, useCustomAccent: false });
                     flashStatus(isNl ? 'Standaardthema hersteld' : 'Restored default theme');
                   }}
-                  className="flex items-center gap-1 rounded border border-sh-border-strong bg-sh-elevated px-2 py-1 text-[10.5px] text-sh-secondary transition hover:border-[#4A433B]"
+                  className="flex items-center gap-1 rounded border border-sh-border-strong bg-sh-elevated px-2 py-1 text-[10.5px] text-sh-secondary transition hover:border-sh-accent-text"
                 >
                   <RotateCcw className="h-3 w-3" />
                   <span>Reset</span>
@@ -426,7 +426,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
               </div>
 
               {statusMsg && (
-                <div className="flex items-center gap-1 text-[10.5px] text-[#7BD39A]">
+                <div className="flex items-center gap-1 text-[10.5px] text-[var(--sh-status-success)]">
                   <Check className="h-3 w-3 shrink-0" />
                   <span className="truncate">{statusMsg}</span>
                 </div>
@@ -481,8 +481,8 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                         }}
                         className={`flex flex-col gap-1.5 rounded-lg border p-2.5 text-left transition ${
                           isActive
-                            ? 'border-sh-accent bg-[#29231B]'
-                            : 'border-sh-border-subtle bg-sh-subtle hover:border-[#423B34]'
+                            ? 'border-sh-accent bg-[var(--sh-bg-elevated)]'
+                            : 'border-sh-border-subtle bg-sh-subtle hover:border-sh-border-strong'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1">
@@ -552,11 +552,11 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                     placeholder={
                       isNl ? 'Naam voor huidig thema...' : 'Name for current theme...'
                     }
-                    className="min-w-0 flex-1 rounded border border-sh-border-strong bg-sh-app px-2.5 py-1.5 text-xs text-sh-primary placeholder-[#736D65] outline-none focus:border-sh-accent"
+                    className="min-w-0 flex-1 rounded border border-sh-border-strong bg-sh-app px-2.5 py-1.5 text-xs text-sh-primary placeholder:text-sh-muted outline-none focus:border-sh-accent"
                   />
                   <button
                     onClick={handleSaveTheme}
-                    className="flex shrink-0 items-center gap-1 rounded bg-[#C99A5B] px-2.5 py-1.5 text-xs font-semibold text-[#161514] hover:opacity-90"
+                    className="flex shrink-0 items-center gap-1 rounded border border-[var(--sh-primary-border)] bg-[var(--sh-primary-bg)] px-2.5 py-1.5 text-xs font-semibold text-sh-primary hover:bg-[var(--sh-primary-bg-hover)]"
                   >
                     <Save className="h-3.5 w-3.5" />
                     <span>{isNl ? 'Bewaar' : 'Save'}</span>
@@ -564,7 +564,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                 </div>
 
                 {savedThemes.length === 0 ? (
-                  <p className="text-[11px] text-[#7D766D]">
+                  <p className="text-[11px] text-sh-muted">
                     {isNl
                       ? 'Nog geen eigen thema’s opgeslagen. Stel je ideale combinatie samen en bewaar hem hier.'
                       : 'No custom themes saved yet. Dial in your ideal look and save it here.'}
@@ -574,7 +574,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                     {savedThemes.map((st) => (
                       <div
                         key={st.id}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-sh-border-subtle bg-[#1C1B19] px-2.5 py-1.5"
+                        className="flex items-center justify-between gap-2 rounded-lg border border-sh-border-subtle bg-[var(--sh-bg-panel)] px-2.5 py-1.5"
                       >
                         <button
                           onClick={() => handleApplySaved(st)}
@@ -626,8 +626,8 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                       onClick={() => handleSelectBoardTheme(bt.id)}
                       className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs transition ${
                         boardTheme === bt.id
-                          ? 'border-sh-accent bg-[#29231B] font-semibold text-sh-primary'
-                          : 'border-sh-border-subtle bg-sh-subtle text-sh-secondary hover:border-[#423B34]'
+                          ? 'border-sh-accent bg-[var(--sh-bg-elevated)] font-semibold text-sh-primary'
+                          : 'border-sh-border-subtle bg-sh-subtle text-sh-secondary hover:border-sh-border-strong'
                       }`}
                     >
                       <span className="grid h-5 w-5 shrink-0 grid-cols-2 overflow-hidden rounded-[3px] border border-black/40">
@@ -654,8 +654,8 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                       onClick={() => updateField('texture', tex.id)}
                       className={`rounded border px-2 py-1.5 text-[11px] font-medium transition ${
                         texture === tex.id
-                          ? 'border-sh-accent bg-[#2A2218] text-[#F2DFC2]'
-                          : 'border-sh-border-subtle bg-sh-subtle text-sh-secondary hover:border-[#423B34]'
+                          ? 'border-sh-accent bg-[var(--sh-bg-elevated)] text-sh-accent-text'
+                          : 'border-sh-border-subtle bg-sh-subtle text-sh-secondary hover:border-sh-border-strong'
                       }`}
                     >
                       {isNl ? tex.nameNl : tex.name}
@@ -675,7 +675,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                       step={5}
                       value={textureIntensity}
                       onChange={(e) => updateField('textureIntensity', Number(e.target.value))}
-                      className="w-full accent-[#C99A5B]"
+                      className="w-full"
                     />
                   </label>
                 )}
@@ -694,8 +694,8 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                         onClick={() => updateField('frameStyle', fr.id)}
                         className={`rounded border px-1 py-1.5 text-[10px] font-medium transition ${
                           frameStyle === fr.id
-                            ? 'border-sh-accent bg-[#2A2218] text-[#F2DFC2]'
-                            : 'border-sh-border-subtle bg-sh-subtle text-sh-secondary hover:border-[#423B34]'
+                            ? 'border-sh-accent bg-[var(--sh-bg-elevated)] text-sh-accent-text'
+                            : 'border-sh-border-subtle bg-sh-subtle text-sh-secondary hover:border-sh-border-strong'
                         }`}
                       >
                         {isNl ? fr.nameNl : fr.name}
@@ -722,7 +722,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                           onClick={() => updateField('coordsPlacement', opt.id)}
                           className={`rounded border py-1 text-[10.5px] font-medium transition ${
                             coordsPlacement === opt.id
-                              ? 'border-sh-accent bg-[#2A2218] text-[#F2DFC2]'
+                              ? 'border-sh-accent bg-[var(--sh-bg-elevated)] text-sh-accent-text'
                               : 'border-sh-border-subtle bg-sh-subtle text-sh-secondary'
                           }`}
                         >
@@ -749,7 +749,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                           onClick={() => updateField('legalMoveStyle', opt.id)}
                           className={`rounded border py-1 text-[10.5px] font-medium transition ${
                             legalMoveStyle === opt.id
-                              ? 'border-sh-accent bg-[#2A2218] text-[#F2DFC2]'
+                              ? 'border-sh-accent bg-[var(--sh-bg-elevated)] text-sh-accent-text'
                               : 'border-sh-border-subtle bg-sh-subtle text-sh-secondary'
                           }`}
                         >
@@ -773,7 +773,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                         setCustomBoardImage(null);
                         flashStatus(isNl ? 'Bordafbeelding gewist' : 'Board image cleared');
                       }}
-                      className="rounded border border-sh-border-strong bg-sh-elevated px-2 py-0.5 text-[10px] text-sh-secondary hover:border-[#EA8D87] hover:text-[#EA8D87]"
+                      className="rounded border border-sh-border-strong bg-sh-elevated px-2 py-0.5 text-[10px] text-sh-secondary hover:border-[var(--sh-status-danger-border)] hover:text-[var(--sh-status-danger)]"
                     >
                       {isNl ? 'Wissen' : 'Clear'}
                     </button>
@@ -820,9 +820,9 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                   ).map((item) => (
                     <label
                       key={item.key}
-                      className="flex cursor-pointer items-center justify-between gap-2 rounded border border-sh-border-subtle bg-[#1D1B19] px-2.5 py-1.5"
+                      className="flex cursor-pointer items-center justify-between gap-2 rounded border border-sh-border-subtle bg-[var(--sh-bg-panel)] px-2.5 py-1.5"
                     >
-                      <span className="truncate text-[11px] text-[#D5CEC3]">{item.label}</span>
+                      <span className="truncate text-[11px] text-sh-secondary">{item.label}</span>
                       <input
                         type="color"
                         value={customTheme[item.key] ?? DEFAULT_CUSTOM_THEME[item.key] ?? '#C99A5B'}
@@ -852,8 +852,8 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                       onClick={() => onChangePieceSet(ps.id)}
                       className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition ${
                         pieceSet === ps.id
-                          ? 'border-sh-accent bg-[#29231B]'
-                          : 'border-sh-border-subtle bg-sh-subtle hover:border-[#423B34]'
+                          ? 'border-sh-accent bg-[var(--sh-bg-elevated)]'
+                          : 'border-sh-border-subtle bg-sh-subtle hover:border-sh-border-strong'
                       }`}
                     >
                       <div className="flex shrink-0 items-center">
@@ -887,7 +887,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                     step={1}
                     value={pieceScale}
                     onChange={(e) => updateField('pieceScale', Number(e.target.value))}
-                    className="w-full accent-[#C99A5B]"
+                    className="w-full"
                   />
                 </label>
 
@@ -908,7 +908,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                         onClick={() => updateField('pieceShadow', opt.id)}
                         className={`rounded border py-1.5 text-[11px] font-medium transition ${
                           pieceShadow === opt.id
-                            ? 'border-sh-accent bg-[#2A2218] text-[#F2DFC2]'
+                            ? 'border-sh-accent bg-[var(--sh-bg-elevated)] text-sh-accent-text'
                             : 'border-sh-border-subtle bg-sh-subtle text-sh-secondary'
                         }`}
                       >
@@ -931,7 +931,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                         setCustomPieceImages(null, null);
                         flashStatus(isNl ? 'Eigen stukkenset gewist' : 'Custom piece set cleared');
                       }}
-                      className="rounded border border-sh-border-strong bg-sh-elevated px-2 py-0.5 text-[10px] text-sh-secondary hover:border-[#EA8D87] hover:text-[#EA8D87]"
+                      className="rounded border border-sh-border-strong bg-sh-elevated px-2 py-0.5 text-[10px] text-sh-secondary hover:border-[var(--sh-status-danger-border)] hover:text-[var(--sh-status-danger)]"
                     >
                       {isNl ? 'Wissen' : 'Clear'}
                     </button>
@@ -968,7 +968,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                       : 'Choose folder (wK, wQ, wR, wB, wN, wP, bK...)'}
                   </span>
                 </button>
-                <p className="text-[10px] text-[#7D766D]">
+                <p className="text-[10px] text-sh-muted">
                   {isNl
                     ? 'Tip: Werkt met SVG-, PNG- en WebP-stukkensets (bijv. Lichess / cburnett / merida).'
                     : 'Tip: Works with SVG, PNG & WebP piece folders (e.g. Lichess / cburnett / merida).'}
@@ -992,9 +992,9 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                   ).map((item) => (
                     <label
                       key={item.key}
-                      className="flex cursor-pointer items-center justify-between gap-2 rounded border border-sh-border-subtle bg-[#1D1B19] px-2.5 py-1.5"
+                      className="flex cursor-pointer items-center justify-between gap-2 rounded border border-sh-border-subtle bg-[var(--sh-bg-panel)] px-2.5 py-1.5"
                     >
-                      <span className="truncate text-[11px] text-[#D5CEC3]">{item.label}</span>
+                      <span className="truncate text-[11px] text-sh-secondary">{item.label}</span>
                       <input
                         type="color"
                         value={customTheme[item.key] ?? DEFAULT_CUSTOM_THEME[item.key] ?? '#231F1C'}
@@ -1013,41 +1013,54 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
 
           {activeTab === 'app' && (
             <>
-              <div>
-                <div className="mb-2 text-[10.5px] font-semibold tracking-wider text-sh-muted uppercase">
+              <div className="space-y-3">
+                <div className="text-[10.5px] font-semibold tracking-wider text-sh-muted uppercase">
                   {isNl ? 'Werkbank-omgeving (8 thema’s)' : 'App Environment (8 themes)'}
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {UI_THEMES.map((tOpt) => (
-                    <button
-                      key={tOpt.id}
-                      onClick={() => onChangeUiTheme(tOpt.id)}
-                      className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left transition ${
-                        uiTheme === tOpt.id
-                          ? 'border-sh-accent bg-[#29231B] text-sh-primary'
-                          : 'border-sh-border-subtle bg-sh-subtle text-sh-muted hover:text-sh-primary'
-                      }`}
-                    >
-                      <div className="min-w-0">
-                        <div className="truncate text-[11.5px] font-medium">
-                          {isNl ? tOpt.nameNl : tOpt.name}
-                        </div>
-                        <div className="text-[9.5px] opacity-70">
-                          {tOpt.isLight ? (isNl ? 'Licht' : 'Light') : isNl ? 'Donker' : 'Dark'}
-                        </div>
-                      </div>
-                      <span className="flex shrink-0 items-center -space-x-1">
-                        {tOpt.swatches.map((hex, i) => (
-                          <span
-                            key={i}
-                            className="h-3.5 w-3.5 rounded-full border border-black/35"
-                            style={{ backgroundColor: hex }}
-                          />
-                        ))}
-                      </span>
-                    </button>
-                  ))}
-                </div>
+                {([
+                  {
+                    label: isNl ? 'Donker (5)' : 'Dark (5)',
+                    items: UI_THEMES.filter((u) => !u.isLight),
+                  },
+                  {
+                    label: isNl ? 'Licht (3)' : 'Light (3)',
+                    items: UI_THEMES.filter((u) => u.isLight),
+                  },
+                ] as const).map((group) => (
+                  <div key={group.label} className="space-y-1.5">
+                    <div className="text-[10px] font-medium tracking-wide text-sh-secondary">
+                      {group.label}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {group.items.map((tOpt) => (
+                        <button
+                          key={tOpt.id}
+                          onClick={() => onChangeUiTheme(tOpt.id)}
+                          className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left transition ${
+                            uiTheme === tOpt.id
+                              ? 'border-sh-accent bg-[var(--sh-bg-elevated)] text-sh-primary'
+                              : 'border-sh-border-subtle bg-sh-subtle text-sh-muted hover:text-sh-primary'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate text-[11.5px] font-medium">
+                              {isNl ? tOpt.nameNl : tOpt.name}
+                            </div>
+                          </div>
+                          <span className="flex shrink-0 items-center -space-x-1">
+                            {tOpt.swatches.map((hex, i) => (
+                              <span
+                                key={i}
+                                className="h-3.5 w-3.5 rounded-full border border-black/35"
+                                style={{ backgroundColor: hex }}
+                              />
+                            ))}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
               </div>
 
               {/* Universal Accent Color Control */}
@@ -1061,15 +1074,14 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                       type="checkbox"
                       checked={Boolean(customTheme.useCustomAccent)}
                       onChange={(e) => updateField('useCustomAccent', e.target.checked)}
-                      className="accent-[#C99A5B]"
                     />
                     <span>{isNl ? 'Actief' : 'Active'}</span>
                   </label>
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <label className="flex flex-1 cursor-pointer items-center justify-between rounded border border-sh-border-subtle bg-[#1D1B19] px-2.5 py-1.5">
-                    <span className="text-[11px] text-[#D5CEC3]">
+                  <label className="flex flex-1 cursor-pointer items-center justify-between rounded border border-sh-border-subtle bg-[var(--sh-bg-panel)] px-2.5 py-1.5">
+                    <span className="text-[11px] text-sh-secondary">
                       {isNl ? 'Kies accentkleur' : 'Pick accent color'}
                     </span>
                     <input
@@ -1087,7 +1099,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                   </label>
                   <button
                     onClick={handleHarmonizeAccent}
-                    className="shrink-0 rounded border border-[#C99A5B]/50 bg-sh-elevated px-2.5 py-1.5 text-[11px] font-medium text-sh-accent-text hover:border-sh-accent"
+                    className="shrink-0 rounded border border-[var(--sh-primary-border)] bg-sh-elevated px-2.5 py-1.5 text-[11px] font-medium text-sh-accent-text hover:border-sh-accent"
                   >
                     {isNl ? 'Van bord' : 'From board'}
                   </button>
@@ -1127,8 +1139,8 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                       className={`flex items-center gap-1.5 rounded border px-2 py-1 text-[10px] transition ${
                         customTheme.useCustomAccent &&
                         customTheme.accentColor.toUpperCase() === sw.color.toUpperCase()
-                          ? 'border-sh-accent bg-[#29231B] text-sh-primary'
-                          : 'border-sh-border-subtle bg-[#1C1B19] text-sh-secondary hover:border-[#423B34]'
+                          ? 'border-sh-accent bg-[var(--sh-bg-elevated)] text-sh-primary'
+                          : 'border-sh-border-subtle bg-[var(--sh-bg-panel)] text-sh-secondary hover:border-sh-border-strong'
                       }`}
                     >
                       <span
@@ -1148,7 +1160,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
         <div className="shrink-0 border-t border-sh-border-subtle bg-sh-subtle px-4 py-2.5">
           <button
             onClick={onClose}
-            className="w-full rounded-md bg-[#C99A5B] py-2 text-xs font-semibold text-[#161514] transition hover:opacity-90"
+            className="w-full rounded-[3px] border border-[var(--sh-primary-border)] bg-[var(--sh-primary-bg)] py-2 text-xs font-semibold text-sh-primary transition hover:bg-[var(--sh-primary-bg-hover)]"
           >
             {isNl ? 'Gereed' : 'Done'}
           </button>

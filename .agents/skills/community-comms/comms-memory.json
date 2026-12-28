@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "lastUpdated": "2026-12-20",
+  "lastUpdated": "2026-12-28",
   "channels": ["r/ComputerChess", "r/chess", "GitHub Releases", "GitHub Discussions"],
   "voiceProfile": {
     "authorHandle": "u/Pilgrim_010",
@@ -38,6 +38,12 @@
       "channel": "Local Release Candidate & Doc Parity",
       "url": "https://github.com/Inectha/Shamata-GUI/releases/tag/v1.5.3",
       "lesson": "v1.5.2 (portable x86-64-v2 shamata.exe + accent harmonization) and v1.5.3 (unified 6-preset topbar switcher, 2-column scroll-free Board/Workspace menus, full-height Chessboard + MoveTree topology, compact <410px MoveTree toolbar) shipped locally with 209/209 Vitest across 24 suites. Keep README.md download links, USER_GUIDE.md, EN/NL helpContent.ts, and ROADMAP.md v2.0 North Star synced immediately after each release tag."
+    },
+    {
+      "version": "v2.3.2-strategy",
+      "channel": "2-Stage Launch Plan (/vergadering 2026-12-28)",
+      "url": "https://github.com/Inectha/Shamata-GUI",
+      "lesson": "Break the silence since v1.5.3 with a 2-stage launch instead of a feature dump: Stage 1 immediately after v2.3.2 + SignPath OSS (One-Story post on r/ComputerChess highlighting pure-RL Shamata NNUE 1.0.0 gen13-v2-58m, 15s best-vs-human GIF, Warm Parchment + Dark shots, and E-Board trace call via eboard_trace.yml); Stage 2 mainstream wave (r/chess, Show HN, AlternativeTo, YouTube 60s) after v2.4.0 Standaard/Pro + ObjWDL vs HumanWDL Practical Trap visuals."
     }
   ]
 }

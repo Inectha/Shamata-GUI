@@ -147,6 +147,10 @@ export const EBoardDockPanel: React.FC<EBoardDockPanelProps> = ({
             <option value="virtual">{t(lang, 'eboardAdapterVirtualName')}</option>
             <option value="dgt-livechess">{t(lang, 'eboardAdapterDgtName')}</option>
             <option value="chessnut-hid">{t(lang, 'eboardAdapterChessnutName')}</option>
+            <option value="millennium-chesslink">Millennium ChessLink (Serial)</option>
+            <option value="dgt-serial">DGT Direct Serial</option>
+            <option value="chessnut-ble">Chessnut Air / Pro (BLE)</option>
+            <option value="dgt-pegasus-ble">DGT Pegasus (BLE)</option>
           </select>
           <Badge
             variant={eboard.capabilities.tier === 'simulator' ? 'accent' : 'neutral'}

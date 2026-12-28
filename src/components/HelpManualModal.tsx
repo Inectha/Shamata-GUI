@@ -15,10 +15,13 @@ import {
   type HelpAudience,
   type HelpChapter,
   type HelpChapterGroup,
+  type HelpSectionBlock,
 } from '../core/helpContent';
 import { t } from '../core/i18n';
 import type { LanguageId } from '../types/chess';
 import { HelpDiagram } from './HelpDiagrams';
+
+export const HELP_INITIAL_CHAPTER_KEY = 'shamata.helpInitialChapter';
 
 interface HelpManualModalProps {
   lang: LanguageId;
@@ -34,6 +37,8 @@ const GROUP_ORDER: HelpChapterGroup[] = [
   'play',
   'system',
 ];
+
+const AUDIENCE_ORDER: HelpAudience[] = ['all', 'beginner', 'advanced', 'technical'];
 
 const GROUP_LABELS: Record<LanguageId, Record<HelpChapterGroup, string>> = {
   en: {
@@ -69,39 +74,67 @@ const AUDIENCE_LABELS: Record<LanguageId, Record<HelpAudience, string>> = {
   },
 };
 
-function matchesQuery(ch: HelpChapter, q: string): boolean {
+function blockMatchesQuery(b: HelpSectionBlock, q: string): boolean {
   if (!q) return true;
-  if (ch.title.toLowerCase().includes(q) || ch.subtitle.toLowerCase().includes(q)) return true;
-  return ch.blocks.some((b) => {
-    if (b.heading.toLowerCase().includes(q)) return true;
-    if (b.paragraphs?.some((p) => p.toLowerCase().includes(q))) return true;
-    if (b.bullets?.some((item) => item.lead.toLowerCase().includes(q) || item.detail.toLowerCase().includes(q))) {
-      return true;
-    }
-    if (
-      b.controls?.some(
-        (c) =>
-          c.name.toLowerCase().includes(q) ||
-          c.description.toLowerCase().includes(q) ||
-          (c.shortcut?.toLowerCase().includes(q) ?? false) ||
-          (c.defaultRange?.toLowerCase().includes(q) ?? false) ||
-          (c.bestPractice?.toLowerCase().includes(q) ?? false)
-      )
-    ) {
-      return true;
-    }
-    if (b.steps?.some((s) => s.title.toLowerCase().includes(q) || s.detail.toLowerCase().includes(q))) {
-      return true;
-    }
-    if (b.code?.title.toLowerCase().includes(q) || b.code?.snippet.toLowerCase().includes(q)) {
-      return true;
-    }
-    if (b.tip?.toLowerCase().includes(q)) return true;
-    if (b.warning?.toLowerCase().includes(q)) return true;
-    if (b.technicalNote?.toLowerCase().includes(q)) return true;
-    if (b.table?.rows.some((r) => r.some((cell) => cell.toLowerCase().includes(q)))) return true;
-    return false;
-  });
+  if (b.heading.toLowerCase().includes(q)) return true;
+  if (b.paragraphs?.some((p) => p.toLowerCase().includes(q))) return true;
+  if (b.bullets?.some((item) => item.lead.toLowerCase().includes(q) || item.detail.toLowerCase().includes(q))) {
+    return true;
+  }
+  if (
+    b.controls?.some(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        c.description.toLowerCase().includes(q) ||
+        (c.shortcut?.toLowerCase().includes(q) ?? false) ||
+        (c.defaultRange?.toLowerCase().includes(q) ?? false) ||
+        (c.bestPractice?.toLowerCase().includes(q) ?? false)
+    )
+  ) {
+    return true;
+  }
+  if (b.steps?.some((s) => s.title.toLowerCase().includes(q) || s.detail.toLowerCase().includes(q))) {
+    return true;
+  }
+  if (b.code?.title.toLowerCase().includes(q) || b.code?.snippet.toLowerCase().includes(q)) {
+    return true;
+  }
+  if (b.tip?.toLowerCase().includes(q)) return true;
+  if (b.warning?.toLowerCase().includes(q)) return true;
+  if (b.technicalNote?.toLowerCase().includes(q)) return true;
+  if (b.table?.rows.some((r) => r.some((cell) => cell.toLowerCase().includes(q)))) return true;
+  if (b.table?.headers.some((h) => h.toLowerCase().includes(q))) return true;
+  return false;
+}
+
+function chapterMatchesQuery(ch: HelpChapter, q: string, audience: HelpAudience): boolean {
+  if (!q) return true;
+  if (ch.title.toLowerCase().includes(q) || ch.subtitle.toLowerCase().includes(q)) {
+    return audience === 'all' || ch.blocks.some((b) => (b.audience ?? 'beginner') === audience);
+  }
+  return ch.blocks.some(
+    (b) => (audience === 'all' || (b.audience ?? 'beginner') === audience) && blockMatchesQuery(b, q)
+  );
+}
+
+function highlightText(text: string, q: string): React.ReactNode {
+  if (!q) return text;
+  const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const regex = new RegExp(`(${escaped})`, 'gi');
+  const parts = text.split(regex);
+  if (parts.length <= 1) return text;
+  return parts.map((part, idx) =>
+    idx % 2 === 1 ? (
+      <mark
+        key={idx}
+        className="rounded-[2px] bg-[var(--sh-status-warning-bg)] px-0.5 text-[var(--sh-text-primary)] underline decoration-[var(--sh-accent-text)]"
+      >
+        {part}
+      </mark>
+    ) : (
+      part
+    )
+  );
 }
 
 export const HelpManualModal: React.FC<HelpManualModalProps> = ({
@@ -111,15 +144,55 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
 }) => {
   const isNl = lang === 'nl';
   const chapters = HELP_MANUAL_CHAPTERS[lang];
-  const [selectedId, setSelectedId] = useState<string>(chapters[0].id);
+
+  const [audience, setAudience] = useState<HelpAudience>('beginner');
+  const [selectedId, setSelectedId] = useState<string>(() => {
+    try {
+      const pending = window.sessionStorage.getItem(HELP_INITIAL_CHAPTER_KEY);
+      if (pending) {
+        window.sessionStorage.removeItem(HELP_INITIAL_CHAPTER_KEY);
+        const match = chapters.find((c) => c.id === pending);
+        if (match) {
+          return match.id;
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return chapters[0].id;
+  });
   const [query, setQuery] = useState('');
-  const [audience, setAudience] = useState<HelpAudience>('all');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const articleRef = useRef<HTMLElement | null>(null);
+  const tabRefs = useRef<Partial<Record<HelpAudience, HTMLButtonElement | null>>>({});
+
+  // If jumped to a chapter whose blocks are not in 'beginner', automatically widen to 'all'
+  useEffect(() => {
+    const ch = chapters.find((c) => c.id === selectedId);
+    if (!ch) return;
+    if (
+      audience !== 'all' &&
+      !ch.blocks.some((b) => (b.audience ?? 'beginner') === audience)
+    ) {
+      setAudience('all');
+    }
+    // run only on mount when pending initial chapter is consumed
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const qLower = query.trim().toLowerCase();
 
   useEffect(() => {
-    articleRef.current?.scrollTo({ top: 0 });
-  }, [selectedId, lang]);
+    if (!articleRef.current) return;
+    if (qLower) {
+      const firstMark = articleRef.current.querySelector('mark');
+      if (firstMark instanceof HTMLElement) {
+        firstMark.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+    }
+    articleRef.current.scrollTo({ top: 0 });
+  }, [selectedId, lang, qLower, audience]);
 
   const totalControls = useMemo(
     () =>
@@ -131,24 +204,37 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
   );
 
   const filteredChapters = useMemo(() => {
-    const q = query.trim().toLowerCase();
     return chapters.filter((ch) => {
       const hasAudienceMatch =
         audience === 'all' ||
         ch.blocks.some((b) => (b.audience ?? 'beginner') === audience);
-      return hasAudienceMatch && matchesQuery(ch, q);
+      return hasAudienceMatch && chapterMatchesQuery(ch, qLower, audience);
     });
-  }, [chapters, query, audience]);
+  }, [chapters, qLower, audience]);
+
+  const allLevelMatchesCount = useMemo(() => {
+    if (!qLower) return chapters.length;
+    return chapters.filter((ch) => chapterMatchesQuery(ch, qLower, 'all')).length;
+  }, [chapters, qLower]);
 
   const activeChapter =
     filteredChapters.find((c) => c.id === selectedId) ?? filteredChapters[0] ?? null;
 
   const visibleBlocks = useMemo(() => {
     if (!activeChapter) return [];
-    if (audience === 'all') return activeChapter.blocks;
-    const filtered = activeChapter.blocks.filter((b) => (b.audience ?? 'beginner') === audience);
-    return filtered.length > 0 ? filtered : activeChapter.blocks;
-  }, [activeChapter, audience]);
+    const byAudience =
+      audience === 'all'
+        ? activeChapter.blocks
+        : activeChapter.blocks.filter((b) => (b.audience ?? 'beginner') === audience);
+    const pool = byAudience.length > 0 ? byAudience : activeChapter.blocks;
+    if (!qLower) return pool;
+    const titleMatches =
+      activeChapter.title.toLowerCase().includes(qLower) ||
+      activeChapter.subtitle.toLowerCase().includes(qLower);
+    const matched = pool.filter((b) => blockMatchesQuery(b, qLower));
+    if (matched.length > 0) return matched;
+    return titleMatches ? pool : [];
+  }, [activeChapter, audience, qLower]);
 
   const handleCopySnippet = async (key: string, snippet: string) => {
     try {
@@ -166,6 +252,32 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
+
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const idx = AUDIENCE_ORDER.indexOf(audience);
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      const next = AUDIENCE_ORDER[(idx + 1) % AUDIENCE_ORDER.length];
+      setAudience(next);
+      tabRefs.current[next]?.focus();
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      const next = AUDIENCE_ORDER[(idx - 1 + AUDIENCE_ORDER.length) % AUDIENCE_ORDER.length];
+      setAudience(next);
+      tabRefs.current[next]?.focus();
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      setAudience(AUDIENCE_ORDER[0]);
+      tabRefs.current[AUDIENCE_ORDER[0]]?.focus();
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      const last = AUDIENCE_ORDER[AUDIENCE_ORDER.length - 1];
+      setAudience(last);
+      tabRefs.current[last]?.focus();
+    }
+  };
+
+  const showRightToc = audience !== 'beginner';
 
   return (
     <div
@@ -190,7 +302,9 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
                   {t(lang, 'helpTitle')}
                 </h2>
                 <span className="rounded-[3px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums text-sh-accent-text">
-                  {chapters.length} {isNl ? 'hoofdstukken' : 'chapters'} · {totalControls}+ {isNl ? 'velden/knoppen' : 'controls'}
+                  {audience === 'beginner'
+                    ? `${filteredChapters.length} ${isNl ? 'basisonderwerpen' : 'basics topics'}`
+                    : `${chapters.length} ${isNl ? 'hoofdstukken' : 'chapters'} · ${totalControls}+ ${isNl ? 'velden/knoppen' : 'controls'}`}
                 </span>
               </div>
               <p className="text-[11px] text-[var(--sh-text-muted)]">{t(lang, 'helpSubtitle')}</p>
@@ -248,23 +362,40 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t(lang, 'searchHelpPlaceholder')}
-              className="w-full rounded-[4px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-input)] py-1.5 pr-3 pl-9 text-xs text-[var(--sh-text-primary)] placeholder:text-[var(--sh-text-muted)] focus:border-[var(--sh-accent-text)] focus:outline-none"
+              className="w-full rounded-[4px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-input)] py-1.5 pr-8 pl-9 text-xs text-[var(--sh-text-primary)] placeholder:text-[var(--sh-text-muted)] focus:border-[var(--sh-accent-text)] focus:outline-none"
             />
+            {query && (
+              <button
+                type="button"
+                data-testid="help-search-clear"
+                aria-label={isNl ? 'Zoekopdracht wissen' : 'Clear search'}
+                onClick={() => setQuery('')}
+                className="absolute top-1.5 right-1.5 rounded p-0.5 text-[var(--sh-text-muted)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
 
           <div
             role="tablist"
             aria-label={isNl ? 'Niveaufilter' : 'Audience level filter'}
+            onKeyDown={handleTabKeyDown}
             className="flex shrink-0 items-center gap-0.5 rounded-[3px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] p-0.5 text-[11px]"
           >
-            {(['all', 'beginner', 'advanced', 'technical'] as const).map((lvl) => {
+            {AUDIENCE_ORDER.map((lvl) => {
               const active = audience === lvl;
               return (
                 <button
                   key={lvl}
+                  ref={(el) => {
+                    tabRefs.current[lvl] = el;
+                  }}
                   type="button"
                   role="tab"
+                  tabIndex={active ? 0 : -1}
                   aria-selected={active}
+                  aria-controls="help-manual-tabpanel"
                   data-testid={`help-audience-${lvl}`}
                   onClick={() => setAudience(lvl)}
                   className={`rounded-[2px] border px-2.5 py-1 font-medium transition ${
@@ -278,10 +409,22 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
               );
             })}
           </div>
+
+          <span className="sr-only" aria-live="polite">
+            {isNl
+              ? `${filteredChapters.length} hoofdstukken gevonden`
+              : `${filteredChapters.length} chapters found`}
+          </span>
         </div>
 
-        {/* 3-Column Technical Manual Body */}
-        <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[276px_1fr] xl:grid-cols-[276px_1fr_205px]">
+        {/* Body (2 columns in Basics, 3 columns with mini-TOC in Advanced/Technical/All) */}
+        <div
+          id="help-manual-tabpanel"
+          role="tabpanel"
+          className={`grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[276px_1fr] ${
+            showRightToc ? 'xl:grid-cols-[276px_1fr_205px]' : ''
+          }`}
+        >
           {/* Left Chapter Sidebar (Grouped) */}
           <aside className="overflow-y-auto border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-2.5 md:border-r md:border-b-0">
             <div className="space-y-3">
@@ -306,7 +449,7 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
                               : 'border-transparent text-[var(--sh-text-secondary)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]'
                           }`}
                         >
-                          <span className="min-w-0 flex-1 break-words">{ch.title}</span>
+                          <span className="min-w-0 flex-1 break-words">{highlightText(ch.title, qLower)}</span>
                           {ch.badge && (
                             <span className="mt-0.5 shrink-0 rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] px-1 py-0.2 font-mono text-[8.5px] text-[var(--sh-text-muted)]">
                               {ch.badge}
@@ -324,8 +467,26 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
           {/* Center Chapter Reader */}
           <article ref={articleRef} className="min-w-0 overflow-y-auto bg-[var(--sh-bg-panel)] p-5 md:p-6">
             {!activeChapter ? (
-              <div className="py-12 text-center text-xs text-[var(--sh-text-muted)]">
-                {t(lang, 'noCommandsFound')}
+              <div className="mx-auto max-w-md space-y-3 py-12 text-center text-xs text-[var(--sh-text-muted)]">
+                <p>
+                  {isNl
+                    ? `Geen resultaten gevonden binnen "${AUDIENCE_LABELS[lang][audience]}".`
+                    : `No results found inside "${AUDIENCE_LABELS[lang][audience]}".`}
+                </p>
+                {audience !== 'all' && allLevelMatchesCount > 0 && (
+                  <button
+                    type="button"
+                    data-testid="help-show-all-levels"
+                    onClick={() => setAudience('all')}
+                    className="inline-flex items-center gap-1.5 rounded-[3px] border border-[var(--sh-accent-text)] bg-[var(--sh-bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--sh-text-primary)] transition hover:brightness-110"
+                  >
+                    <span>
+                      {isNl
+                        ? `Toon ${allLevelMatchesCount} resultaten in Alle Niveaus`
+                        : `Show ${allLevelMatchesCount} results in All Levels`}
+                    </span>
+                  </button>
+                )}
               </div>
             ) : (
               <div className="mx-auto max-w-[780px] space-y-7">
@@ -341,10 +502,10 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
                     )}
                   </div>
                   <h3 className="mt-2 font-display text-2xl font-semibold tracking-wide text-[var(--sh-text-primary)]">
-                    {activeChapter.title}
+                    {highlightText(activeChapter.title, qLower)}
                   </h3>
                   <p className="mt-1 text-xs leading-relaxed text-[var(--sh-text-muted)]">
-                    {activeChapter.subtitle}
+                    {highlightText(activeChapter.subtitle, qLower)}
                   </p>
                 </div>
 
@@ -355,7 +516,7 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
                     <section key={sectionKey} data-help-section={sectionKey} className="space-y-3 scroll-mt-4">
                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--sh-border-subtle)]/60 pb-1.5">
                         <h4 className="text-[11.5px] font-semibold tracking-wider text-sh-accent-text uppercase">
-                          {block.heading}
+                          {highlightText(block.heading, qLower)}
                         </h4>
                         <span className="rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--sh-text-muted)] uppercase">
                           {AUDIENCE_LABELS[lang][blockAudience]}
@@ -364,7 +525,7 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
 
                       {block.paragraphs?.map((para, pIdx) => (
                         <p key={pIdx} className="text-[13px] leading-relaxed text-[var(--sh-text-secondary)]">
-                          {para}
+                          {highlightText(para, qLower)}
                         </p>
                       ))}
 
@@ -373,12 +534,12 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
                         <figure className="overflow-hidden rounded-[6px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-3">
                           <HelpDiagram id={block.diagram.id} lang={lang} />
                           <figcaption className="mt-2 border-t border-[var(--sh-border-subtle)] pt-1.5 text-[10.5px] text-[var(--sh-text-muted)]">
-                            {block.diagram.caption}
+                            {highlightText(block.diagram.caption, qLower)}
                           </figcaption>
                         </figure>
                       )}
 
-                      {/* Exhaustive Button & Field Reference Table */}
+                      {/* Button & Field Reference Table */}
                       {block.controls && block.controls.length > 0 && (
                         <div className="overflow-x-auto rounded-[6px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)]">
                           <table className="w-full text-left text-[11.5px]">
@@ -399,23 +560,23 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
                               {block.controls.map((ctrl, cIdx) => (
                                 <tr key={cIdx} className="align-top hover:bg-[var(--sh-bg-elevated)]/60">
                                   <td className="px-3 py-2 font-semibold text-[var(--sh-text-primary)]">
-                                    {ctrl.name}
+                                    {highlightText(ctrl.name, qLower)}
                                   </td>
                                   <td className="px-3 py-2 font-mono text-[10.5px] text-[var(--sh-text-muted)]">
                                     {ctrl.shortcut && (
                                       <div className="mb-0.5 inline-block rounded-[2px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-panel)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--sh-text-primary)]">
-                                        {ctrl.shortcut}
+                                        {highlightText(ctrl.shortcut, qLower)}
                                       </div>
                                     )}
-                                    {ctrl.defaultRange && <div>{ctrl.defaultRange}</div>}
+                                    {ctrl.defaultRange && <div>{highlightText(ctrl.defaultRange, qLower)}</div>}
                                     {!ctrl.shortcut && !ctrl.defaultRange && <span>—</span>}
                                   </td>
                                   <td className="space-y-1 px-3 py-2 leading-relaxed text-[var(--sh-text-secondary)]">
-                                    <div>{ctrl.description}</div>
+                                    <div>{highlightText(ctrl.description, qLower)}</div>
                                     {ctrl.bestPractice && (
                                       <div className="text-[10.5px] text-sh-accent-text">
                                         <strong>{isNl ? 'Advies: ' : 'Best practice: '}</strong>
-                                        {ctrl.bestPractice}
+                                        {highlightText(ctrl.bestPractice, qLower)}
                                       </div>
                                     )}
                                   </td>
@@ -435,7 +596,7 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
                               className="rounded-[5px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-3 py-2.5 text-[11.5px]"
                             >
                               <div className="flex items-center justify-between gap-2 font-semibold text-[var(--sh-text-primary)]">
-                                <span>{st.title}</span>
+                                <span>{highlightText(st.title, qLower)}</span>
                                 {st.shortcut && (
                                   <kbd className="rounded-[2px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-panel)] px-1.5 py-0.5 font-mono text-[9.5px] text-sh-accent-text">
                                     {st.shortcut}
@@ -443,7 +604,7 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
                                 )}
                               </div>
                               <p className="mt-1 leading-relaxed text-[var(--sh-text-secondary)]">
-                                {st.detail}
+                                {highlightText(st.detail, qLower)}
                               </p>
                             </div>
                           ))}
@@ -457,8 +618,10 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
                               key={bIdx}
                               className="rounded-[5px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[var(--sh-text-secondary)]"
                             >
-                              <strong className="font-semibold text-[var(--sh-text-primary)]">{b.lead}: </strong>
-                              <span>{b.detail}</span>
+                              <strong className="font-semibold text-[var(--sh-text-primary)]">
+                                {highlightText(b.lead, qLower)}:{' '}
+                              </strong>
+                              <span>{highlightText(b.detail, qLower)}</span>
                             </li>
                           ))}
                         </ul>
@@ -471,7 +634,7 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
                               <tr>
                                 {block.table.headers.map((h, hIdx) => (
                                   <th key={hIdx} className="px-3.5 py-2 font-semibold">
-                                    {h}
+                                    {highlightText(h, qLower)}
                                   </th>
                                 ))}
                               </tr>
@@ -488,7 +651,7 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
                                           : 'text-[var(--sh-text-secondary)]'
                                       }`}
                                     >
-                                      {cell}
+                                      {highlightText(cell, qLower)}
                                     </td>
                                   ))}
                                 </tr>
@@ -503,7 +666,7 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
                         <div className="overflow-hidden rounded-[6px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)]">
                           <div className="flex items-center justify-between border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-3 py-1.5 text-[10.5px]">
                             <span className="font-medium text-[var(--sh-text-primary)]">
-                              {block.code.title}
+                              {highlightText(block.code.title, qLower)}
                             </span>
                             <button
                               type="button"
@@ -532,14 +695,14 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
                       {block.tip && (
                         <div className="flex items-start gap-2.5 rounded-[5px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-3.5 py-2.5 text-xs text-[var(--sh-text-primary)]">
                           <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-sh-accent-text" />
-                          <span>{block.tip}</span>
+                          <span>{highlightText(block.tip, qLower)}</span>
                         </div>
                       )}
 
                       {block.warning && (
                         <div className="flex items-start gap-2.5 rounded-[5px] border border-[var(--sh-status-warning-border)] bg-[var(--sh-status-warning-bg)] px-3.5 py-2.5 text-xs text-[var(--sh-status-warning)]">
                           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                          <span>{block.warning}</span>
+                          <span>{highlightText(block.warning, qLower)}</span>
                         </div>
                       )}
 
@@ -548,7 +711,7 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
                           <Terminal className="mt-0.5 h-4 w-4 shrink-0" />
                           <span>
                             <strong>{isNl ? 'Technisch: ' : 'Technical: '}</strong>
-                            {block.technicalNote}
+                            {highlightText(block.technicalNote, qLower)}
                           </span>
                         </div>
                       )}
@@ -559,27 +722,29 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
             )}
           </article>
 
-          {/* Right Sticky "On This Page" Mini-TOC */}
-          <aside className="hidden overflow-y-auto border-l border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-3 xl:flex xl:flex-col">
-            <div className="mb-2 text-[9.5px] font-semibold tracking-wider text-[var(--sh-text-muted)] uppercase">
-              {isNl ? 'Op deze pagina' : 'On this page'}
-            </div>
-            <div className="space-y-1">
-              {visibleBlocks.map((block, idx) => {
-                const sectionKey = `${activeChapter?.id}-${idx}`;
-                return (
-                  <button
-                    key={sectionKey}
-                    type="button"
-                    onClick={() => scrollToSection(sectionKey)}
-                    className="w-full rounded-[3px] px-2 py-1 text-left text-[11px] leading-snug text-[var(--sh-text-secondary)] transition hover:bg-[var(--sh-bg-elevated)] hover:text-sh-accent-text"
-                  >
-                    {block.heading}
-                  </button>
-                );
-              })}
-            </div>
-          </aside>
+          {/* Right Sticky "On This Page" Mini-TOC (hidden in Basics for calmer 2-column reading) */}
+          {showRightToc && (
+            <aside className="hidden overflow-y-auto border-l border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-3 xl:flex xl:flex-col">
+              <div className="mb-2 text-[9.5px] font-semibold tracking-wider text-[var(--sh-text-muted)] uppercase">
+                {isNl ? 'Op deze pagina' : 'On this page'}
+              </div>
+              <div className="space-y-1">
+                {visibleBlocks.map((block, idx) => {
+                  const sectionKey = `${activeChapter?.id}-${idx}`;
+                  return (
+                    <button
+                      key={sectionKey}
+                      type="button"
+                      onClick={() => scrollToSection(sectionKey)}
+                      className="w-full rounded-[3px] px-2 py-1 text-left text-[11px] leading-snug text-[var(--sh-text-secondary)] transition hover:bg-[var(--sh-bg-elevated)] hover:text-sh-accent-text"
+                    >
+                      {block.heading}
+                    </button>
+                  );
+                })}
+              </div>
+            </aside>
+          )}
         </div>
       </div>
     </div>

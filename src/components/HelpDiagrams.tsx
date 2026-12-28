@@ -47,7 +47,7 @@ export const HelpDiagram: React.FC<HelpDiagramProps> = ({ id, lang }) => {
           {/* Center Dynamic Area */}
           <rect x="235" y="56" width="290" height="106" rx="4" className={BOX_ACCENT} strokeWidth="1.2" />
           <text x="249" y="75" fontSize="10.5" fontWeight="700" className={TXT_ACCENT}>{nl ? 'Middenpaneel (Pijler-specifiek)' : 'Center Pane (Pillar-scoped)'}</text>
-          <text x="249" y="95" fontSize="9.5" className={TXT_MAIN}>Alt+1 Analysis: UnifiedInsightPanel (Story / PV)</text>
+          <text x="249" y="95" fontSize="9.5" className={TXT_MAIN}>{nl ? 'Alt+1 Analyse: Inzichtpaneel (Verhaal / PV)' : 'Alt+1 Analysis: Insight Panel (Story / PV)'}</text>
           <text x="249" y="111" fontSize="9.5" className={TXT_MAIN}>Alt+2 Prep: DB Explorer / Repertoire Studio</text>
           <text x="249" y="127" fontSize="9.5" className={TXT_MAIN}>Alt+3 Arena: Play &amp; Spar / Engine Match (SPRT)</text>
           <text x="249" y="143" fontSize="9.5" className={TXT_MAIN}>Alt+4 Live &amp; Bot: Lichess Bot + Broadcast Strip</text>
@@ -117,7 +117,7 @@ export const HelpDiagram: React.FC<HelpDiagramProps> = ({ id, lang }) => {
           <text x="80" y="114" fontSize="9" className={TXT_SEC}>4. null-move Threat [T] &amp; X-Ray [X]</text>
           {/* 40px FirstYourPlan bar */}
           <rect x="24" y="138" width="252" height="32" rx="3" className={BOX_ACCENT} strokeWidth="1" />
-          <text x="150" y="158" textAnchor="middle" fontSize="9" fontWeight="600" className={TXT_ACCENT}>FirstYourPlanBar (40px) · extraBottomBarHeight</text>
+          <text x="150" y="158" textAnchor="middle" fontSize="9" fontWeight="600" className={TXT_ACCENT}>{nl ? 'Eerst jouw plan balk (compact)' : 'First Your Plan bar (compact)'}</text>
 
           {/* Right legend: Board Bar Modes */}
           <rect x="300" y="24" width="436" height="146" rx="4" className={BOX} strokeWidth="1" />
@@ -181,7 +181,7 @@ export const HelpDiagram: React.FC<HelpDiagramProps> = ({ id, lang }) => {
           {/* Step 3 */}
           <rect x="374" y="24" width="174" height="58" rx="4" className={BOX} strokeWidth="1" />
           <text x="461" y="43" textAnchor="middle" fontSize="9.5" fontWeight="700" className={TXT_MAIN}>3. Active Think Timer</text>
-          <text x="461" y="58" textAnchor="middle" fontSize="8" className={TXT_SEC}>AFK_CAP_MS = 35,000</text>
+          <text x="461" y="58" textAnchor="middle" fontSize="8" className={TXT_SEC}>{nl ? 'Max. 35s per zet' : 'Capped at 35s/move'}</text>
           <text x="461" y="71" textAnchor="middle" fontSize="8" className={TXT_MUTED}>Good alt = free retry</text>
 
           <line x1="548" y1="53" x2="574" y2="53" stroke="var(--sh-accent-text)" strokeWidth="1.5" />
@@ -285,7 +285,7 @@ export const HelpDiagram: React.FC<HelpDiagramProps> = ({ id, lang }) => {
           </text>
           <rect x="26" y="44" width="530" height="32" rx="4" className={BOX_ACCENT} strokeWidth="1.2" />
           <text x="291" y="64" textAnchor="middle" fontSize="10" fontWeight="700" className={TXT_ACCENT}>
-            ~75% Blunder Preventer (2-choice · EPD-hash A/B · !isTrivialOnePlyHangingDrop)
+            {nl ? '~75% Blunderpreventie (2 keuzes · A/B willekeurig)' : '~75% Blunder Preventer (2 choices · shuffled A/B)'}
           </text>
           <rect x="564" y="44" width="170" height="32" rx="4" className={BOX} strokeWidth="1" />
           <text x="649" y="64" textAnchor="middle" fontSize="9.5" fontWeight="600" className={TXT_MAIN}>
@@ -293,8 +293,8 @@ export const HelpDiagram: React.FC<HelpDiagramProps> = ({ id, lang }) => {
           </text>
           <text x="26" y="96" fontSize="8.8" className={TXT_SEC}>
             {nl
-              ? 'Verwijdert triviale 1-ply weggevers · Accepteert bij rustige stellingen elke zet binnen ΔWin% <= 2.5pp'
-              : 'Filters out trivial 1-ply hanging drops · Quiet controls accept any solid move within ΔWin% <= 2.5pp'}
+              ? 'Filtert voor de hand liggende weggevers · Rustige stellingen accepteren elke degelijke zet'
+              : 'Filters obvious hanging drops · Quiet positions accept any solid continuation'}
           </text>
         </svg>
       );

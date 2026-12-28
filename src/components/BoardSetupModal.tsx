@@ -8,6 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
+import { generateChess960Fen, identifyChess960Sp, randomChess960Sp } from '../core/chess960';
 import {
   INITIAL_FEN,
   buildFenFromBoardMap,
@@ -72,6 +73,22 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
   const [castling, setCastling] = useState(() => parseCastlingFromFen(initialFen));
   const [brush, setBrush] = useState<BrushTool>({ kind: 'piece', color: 'w', role: 'queen' });
   const [fenDraft, setFenDraft] = useState<string | null>(null);
+  const [chess960Mode, setChess960Mode] = useState<boolean>(() => {
+    const sp = identifyChess960Sp(initialFen);
+    return sp !== null && sp !== 518;
+  });
+  const [chess960Sp, setChess960Sp] = useState<number>(() => identifyChess960Sp(initialFen) ?? 518);
+
+  const loadChess960Sp = (sp: number) => {
+    const clamped = Math.max(0, Math.min(959, Math.floor(sp)));
+    const nextFen = generateChess960Fen(clamped);
+    setChess960Mode(true);
+    setChess960Sp(clamped);
+    setFenDraft(nextFen);
+    setPieceMap(fenToMap(nextFen));
+    setTurn('w');
+    setCastling(parseCastlingFromFen(nextFen));
+  };
 
   const theme = BOARD_THEMES[boardTheme] ?? BOARD_THEMES.walnut;
 
@@ -125,7 +142,7 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--sh-bg-app)]/75 p-4 backdrop-blur-[2px]"
       onClick={onClose}
     >
       <div
@@ -215,6 +232,7 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
             <div className="mt-2.5 flex w-[384px] items-center justify-between gap-2">
               <button
                 onClick={() => {
+                  setChess960Mode(false);
                   setFenDraft(null);
                   setPieceMap(fenToMap(INITIAL_FEN));
                   setTurn('w');
@@ -227,6 +245,7 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
               </button>
               <button
                 onClick={() => {
+                  setChess960Mode(false);
                   setFenDraft(null);
                   setPieceMap({
                     e1: { color: 'w', role: 'king' },
@@ -239,6 +258,58 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
                 <Trash2 className="h-3.5 w-3.5 text-[var(--sh-text-muted)]" />
                 <span>{t(lang, 'kingsOnlyBtn')}</span>
               </button>
+            </div>
+            <div className="mt-2 flex w-[384px] flex-wrap items-center justify-between gap-1.5 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2 py-1.5 text-[11px]">
+              <div className="inline-flex overflow-hidden rounded border border-[var(--sh-border-subtle)]">
+                <button
+                  type="button"
+                  data-testid="board-setup-standard-toggle"
+                  aria-pressed={!chess960Mode}
+                  onClick={() => {
+                    setChess960Mode(false);
+                    setFenDraft(null);
+                    setPieceMap(fenToMap(INITIAL_FEN));
+                    setTurn('w');
+                    setCastling({ K: true, Q: true, k: true, q: true });
+                  }}
+                  className={`px-2 py-0.5 font-medium ${!chess960Mode ? 'bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text)]' : 'text-[var(--sh-text-muted)]'}`}
+                >
+                  Standard
+                </button>
+                <button
+                  type="button"
+                  data-testid="board-setup-chess960-toggle"
+                  aria-pressed={chess960Mode}
+                  onClick={() => loadChess960Sp(chess960Sp)}
+                  className={`px-2 py-0.5 font-medium ${chess960Mode ? 'bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text)]' : 'text-[var(--sh-text-muted)]'}`}
+                >
+                  Chess960
+                </button>
+              </div>
+              {chess960Mode && (
+                <div className="flex items-center gap-1.5">
+                  <label className="flex items-center gap-1 text-[var(--sh-text-secondary)]">
+                    <span className="font-mono text-[10px]">#</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={959}
+                      data-testid="board-setup-sp-input"
+                      value={chess960Sp}
+                      onChange={(e) => loadChess960Sp(Number(e.target.value) || 0)}
+                      className="w-14 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-[var(--sh-text-primary)]"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    data-testid="board-setup-random-960-btn"
+                    onClick={() => loadChess960Sp(randomChess960Sp())}
+                    className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--sh-accent-text)] hover:border-[var(--sh-accent-text)]"
+                  >
+                    {lang === 'nl' ? 'Willekeurig' : 'Random'}
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
@@ -261,7 +332,7 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
                           onClick={() => setBrush({ kind: 'piece', color, role })}
                           className={`flex h-11 items-center justify-center rounded-md border transition ${
                             active
-                              ? 'border-sh-accent bg-[var(--sh-bg-elevated)] ring-1 ring-[#C99A5B]/50'
+                              ? 'border-sh-accent bg-[var(--sh-bg-elevated)] ring-1 ring-[var(--sh-border-strong)]'
                               : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] hover:border-[var(--sh-border-strong)]'
                           }`}
                         >
@@ -304,7 +375,7 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
                       }}
                       className={`flex-1 rounded py-1 text-xs font-medium ${
                         turn === 'w'
-                          ? 'bg-[#E6DDD0] text-[#161514]'
+                          ? 'border border-[var(--sh-accent-text)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-primary)]'
                           : 'bg-[var(--sh-bg-elevated)] text-[var(--sh-text-muted)]'
                       }`}
                     >
@@ -317,7 +388,7 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
                       }}
                       className={`flex-1 rounded py-1 text-xs font-medium ${
                         turn === 'b'
-                          ? 'bg-[#C99A5B] text-[#161514]'
+                          ? 'bg-[var(--sh-primary-bg)] text-[var(--sh-primary-fg)]'
                           : 'bg-[var(--sh-bg-elevated)] text-[var(--sh-text-muted)]'
                       }`}
                     >
@@ -347,7 +418,7 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
                             setFenDraft(null);
                             setCastling((prev) => ({ ...prev, [key]: e.target.checked }));
                           }}
-                          className="accent-[#C99A5B]"
+                          className="accent-[var(--sh-accent-text)]"
                         />
                         <span className="text-[var(--sh-text-secondary)]">{lbl}</span>
                       </label>
@@ -368,12 +439,12 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
                   className="w-full rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
                 />
                 {validation.valid ? (
-                  <div className="mt-1 flex items-center gap-1 text-[11px] text-[#84BE92]">
+                  <div className="mt-1 flex items-center gap-1 text-[11px] text-[var(--sh-status-success)]">
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     <span>{t(lang, 'validPosition')}</span>
                   </div>
                 ) : (
-                  <div className="mt-1 text-[11px] text-[#EB8F89]">{validation.error}</div>
+                  <div className="mt-1 text-[11px] text-[var(--sh-status-danger)]">{validation.error}</div>
                 )}
               </div>
             </div>
@@ -386,7 +457,7 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
                   onApplyToAnalysis(activeFen.trim());
                   onClose();
                 }}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-md bg-[#C99A5B] px-3 py-2 text-xs font-semibold text-[#161514] transition hover:bg-[#D7A96C] disabled:opacity-40"
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-md bg-[var(--sh-primary-bg)] px-3 py-2 text-xs font-semibold text-[var(--sh-primary-fg)] transition hover:bg-[var(--sh-primary-bg-hover)] disabled:opacity-40"
               >
                 <Microscope className="h-3.5 w-3.5" />
                 <span>{t(lang, 'openInAnalysisBtn')}</span>
@@ -397,7 +468,7 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
                   onApplyToSparring(activeFen.trim());
                   onClose();
                 }}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-[#C99A5B]/60 bg-sh-elevated px-3 py-2 text-xs font-medium text-sh-accent-text transition hover:bg-[#352C20] disabled:opacity-40"
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--sh-accent-text)] transition hover:bg-[var(--sh-bg-surface)] disabled:opacity-40"
               >
                 <Swords className="h-3.5 w-3.5" />
                 <span>{t(lang, 'playFromSetupBtn')}</span>

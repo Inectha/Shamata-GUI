@@ -180,7 +180,7 @@ describe('Workspace Tabs, Menus & MoveTree Ergonomics Contracts', () => {
     expect(moveTreeSrc).toContain('const isCompactToolbar = panelWidth < 410;');
     expect(moveTreeSrc).toContain("window.addEventListener('keydown', onKeyDown, true);");
     expect(moveTreeSrc).toContain('ev.stopImmediatePropagation();');
-    expect(moveTreeSrc).toContain('overflow-x-auto whitespace-nowrap');
+    expect(moveTreeSrc).toContain('flex flex-wrap items-center justify-between gap-0.5 border-b');
     expect(moveTreeSrc).toContain('relative flex min-h-0 flex-1 flex-col');
     expect(moveTreeSrc).toContain('absolute inset-x-2 top-2 z-30 max-h-[calc(100%-16px)] overflow-y-auto');
 
@@ -428,6 +428,7 @@ describe('Workspace Tabs, Menus & MoveTree Ergonomics Contracts', () => {
     const dockWorkspaceSrc = readSrc('hooks/useDockviewWorkspace.ts');
     const topBarSrc = readSrc('components/StudioTopBar.tsx');
     const boardPanelSrc = readSrc('components/ChessBoardPanel.tsx');
+    const boardChromeSrc = readSrc('components/board/BoardChrome.tsx');
 
     // 1. Focus Mode hides board group Dockview header only when board is solo, and restores it cleanly on exit
     expect(dockWorkspaceSrc).toContain('syncFocusBoardHeaderVisibility(');
@@ -435,9 +436,10 @@ describe('Workspace Tabs, Menus & MoveTree Ergonomics Contracts', () => {
       "g.header.hidden = isFocusActive && g.panels.length === 1 && g.panels[0]?.id === 'board';"
     );
 
-    // 2. Exit Focus pill with aria-label in ChessBoardPanel.tsx + App.tsx strictly < 2,000 lines
-    expect(boardPanelSrc).toContain('data-testid="exit-focus-pill"');
-    expect(boardPanelSrc).toContain("aria-label={t(lang, 'exitFocusAriaLabel')}");
+    // 2. Exit Focus pill with aria-label in ChessBoardPanel/BoardChrome + App.tsx strictly < 2,000 lines
+    const boardCombinedSrc = `${boardPanelSrc}\n${boardChromeSrc}`;
+    expect(boardCombinedSrc).toContain('data-testid="exit-focus-pill"');
+    expect(boardCombinedSrc).toContain("aria-label={t(lang, 'exitFocusAriaLabel')}");
     const appLineCount = appSrc.replace(/\r\n/g, '\n').split('\n').length;
     expect(appLineCount).toBeLessThan(2000);
 
@@ -461,10 +463,10 @@ describe('Workspace Tabs, Menus & MoveTree Ergonomics Contracts', () => {
       'topbar-broadcast-presentation-btn',
     ]);
 
-    // 4. Player strips in ChessBoardPanel.tsx have zero drag handlers (no free-dragging detached bars)
-    const playerStripBlock = boardPanelSrc
+    // 4. Player strips in BoardChrome.tsx have zero drag handlers (no free-dragging detached bars)
+    const playerStripBlock = boardChromeSrc
       .replace(/\r\n/g, '\n')
-      .match(/const renderPlayerStrip =[\s\S]*?const renderExitFocusPill =/)?.[0];
+      .match(/export const BoardPlayerStrip[\s\S]*?interface FloatingClocksProps/)?.[0];
     expect(playerStripBlock).toBeDefined();
     expect(playerStripBlock).not.toContain('draggable');
     expect(playerStripBlock).not.toContain('onDragStart');

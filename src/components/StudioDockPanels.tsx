@@ -12,6 +12,9 @@ import {
   type BroadcastAnalysisReport,
   type TimeTroubleRiskInput,
 } from '../core/broadcastAnalysis';
+import { identifyChess960Sp, isChess960Game } from '../core/chess960';
+import { downloadCoachWorksheetHtml } from '../core/coachWorksheetExport';
+import { downloadMuseumGameCardPng } from '../core/museumCardExport';
 import { getPositionFromFen, getTurnFromFen } from '../core/chessRules';
 import type { EngineMatchConfig, EngineMatchGameRecord, EngineMatchState } from '../core/engineMatch';
 import { extractPgnCommentMeta, getPathNodes, type GameReviewSummary } from '../core/gameTree';
@@ -479,6 +482,45 @@ const DockBoardPanel: React.FC = () => {
         ? 36
         : 0;
 
+  const rootFen = s.tree.nodes[s.tree.rootId]?.fen;
+  const isChess960 = useMemo(() => isChess960Game(s.tree.headers, rootFen), [s.tree.headers, rootFen]);
+  const chess960Sp = useMemo(
+    () => (isChess960 && rootFen ? identifyChess960Sp(rootFen) : null),
+    [isChess960, rootFen]
+  );
+
+  // Offline PNG Museum Card & Spoiler-Free Coach Worksheet event handlers (keeps App.tsx < 2,000 lines)
+  useEffect(() => {
+    const onExportMuseum = () => {
+      void downloadMuseumGameCardPng({
+        fen: s.currentFen,
+        lang: s.lang,
+        whiteName: s.tree.headers.White || (s.lang === 'nl' ? 'Wit' : 'White'),
+        blackName: s.tree.headers.Black || (s.lang === 'nl' ? 'Zwart' : 'Black'),
+        event: s.tree.headers.Event,
+        darkTheme: !s.uiTheme.startsWith('light'),
+        includeSignature: true,
+      });
+    };
+    const onExportWorksheet = () => {
+      downloadCoachWorksheetHtml(s.tree, s.lang);
+    };
+    window.addEventListener('shamata:export-museum-png', onExportMuseum);
+    window.addEventListener('shamata:export-coach-worksheet', onExportWorksheet);
+    return () => {
+      window.removeEventListener('shamata:export-museum-png', onExportMuseum);
+      window.removeEventListener('shamata:export-coach-worksheet', onExportWorksheet);
+    };
+  }, [s.currentFen, s.lang, s.tree, s.uiTheme]);
+
+  const primaryShamataReport = useMemo(() => {
+    const shamataCfg = s.engineConfigs.find((c) => c.enabled && isShamataEngineConfig(c));
+    if (!shamataCfg) return null;
+    const st = s.engineStates.find((stItem) => stItem.engineId === shamataCfg.id);
+    if (!st || st.fen !== s.currentFen || st.isThreatSearch) return null;
+    return st.studioReport ?? null;
+  }, [s.engineConfigs, s.engineStates, s.currentFen]);
+
   const pendingOppUci = s.eboard.fsmContext.pendingOpponentUci;
   const eboardEngineMove =
     s.eboard.isActive &&
@@ -489,11 +531,23 @@ const DockBoardPanel: React.FC = () => {
       : null;
 
   return (
-    <>
+    <div className="flex h-full min-h-0 flex-col overflow-hidden">
       <EBoardLiveAnnouncer
         announcement={s.eboard.lastAnnouncement}
         lastSpokenMoveId={s.eboard.lastSpokenMoveId}
       />
+      {isChess960 && s.eboard.isActive && (
+        <div
+          data-testid="eboard-chess960-ready-pill"
+          role="status"
+          className="shrink-0 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-3 py-0.5 text-center text-[10.5px] font-medium text-[var(--sh-accent-text)]"
+        >
+          {s.lang === 'nl'
+            ? 'Chess960 E-Board actief — fysieke 4-velds rokade & LED-begeleiding ingeschakeld.'
+            : 'Chess960 E-Board active — 4-square physical castling & LED guidance enabled.'}
+        </div>
+      )}
+      <div className="min-h-0 flex-1 overflow-hidden">
       <ChessBoardPanel
         lang={s.lang}
         fen={s.currentFen}
@@ -520,6 +574,11 @@ const DockBoardPanel: React.FC = () => {
         showXRay={s.showXRay && !isActivelyPlaying && !isSpoilerLocked}
         blindCalcMode={s.blindCalcMode && !isActivelyPlaying}
         telemetry={s.telemetry}
+        shamataReport={
+          !isActivelyPlaying && !spoilerLock.hideAnalysisInsights ? primaryShamataReport : null
+        }
+        isChess960={isChess960}
+        chess960Sp={chess960Sp}
         showEvalBar={!isActivelyPlaying}
         evalSpoilerLocked={isSpoilerLocked}
         evalSpoilerBadgeText={spoilerBadgeText}
@@ -584,7 +643,8 @@ const DockBoardPanel: React.FC = () => {
         onSparFromCurrentPosition={s.handleSparFromCurrentPosition}
         onOpenThemeStudio={s.handleOpenThemeStudio}
       />
-    </>
+      </div>
+    </div>
   );
 };
 

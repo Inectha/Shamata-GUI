@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import stauntyRaw from '../../node_modules/cm-chessboard/assets/pieces/staunty.svg?raw';
 import standardRaw from '../../node_modules/cm-chessboard/assets/pieces/standard.svg?raw';
+import { MINIMAL_PIECES_SVG } from '../core/minimalPiecesSvg';
 import {
   applyCustomThemeCssVars,
   DEFAULT_CUSTOM_THEME,
@@ -92,6 +93,13 @@ export const PIECE_SETS: PieceSetMeta[] = [
     nameNl: 'Inktgravure',
     subtitle: 'High-contrast archival book print',
     subtitleNl: 'Hoog contrast klassieke boekdruk',
+  },
+  {
+    id: 'minimal',
+    name: 'Atelier Minimal',
+    nameNl: 'Atelier Minimaal',
+    subtitle: 'Clean geometric Staunton silhouettes',
+    subtitleNl: 'Strakke geometrische Staunton-silhouetten',
   },
   {
     id: 'custom_tint',
@@ -806,6 +814,7 @@ function getPieceMarkupTable(): Record<PieceSetId, ExtractedGroups> {
     obsidian_gold: obsidianGoldGroups,
     nordic_frost: nordicFrostGroups,
     ink_print: inkPrintGroups,
+    minimal: extractPieceGroups(MINIMAL_PIECES_SVG),
     custom_tint: customTintGroups,
   };
   return cachedSets;
@@ -872,6 +881,14 @@ export const PieceMaterialDefs: React.FC<{ customTheme?: CustomThemeConfig }> = 
       <linearGradient id="shamata-ink-b-grad" x1="0%" y1="0%" x2="100%" y2="100%">
         <stop offset="0%" stopColor="#2A2622" />
         <stop offset="100%" stopColor="#141210" />
+      </linearGradient>
+      <linearGradient id="shamata-minimal-w-grad" x1="15%" y1="8%" x2="85%" y2="92%">
+        <stop offset="0%" stopColor="#FAF7F1" />
+        <stop offset="100%" stopColor="#E4DAC9" />
+      </linearGradient>
+      <linearGradient id="shamata-minimal-b-grad" x1="15%" y1="8%" x2="85%" y2="92%">
+        <stop offset="0%" stopColor="#46403A" />
+        <stop offset="100%" stopColor="#221E1A" />
       </linearGradient>
       <linearGradient id="shamata-custom-w-grad" x1="18%" y1="8%" x2="84%" y2="92%">
         <stop offset="0%" stopColor={customTheme.whitePieceTop} />

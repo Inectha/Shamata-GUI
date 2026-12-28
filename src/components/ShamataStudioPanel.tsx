@@ -1,8 +1,6 @@
 import {
   Activity,
   AlertTriangle,
-  ChevronDown,
-  ChevronRight,
   Cpu,
   Flame,
   MessageSquareText,
@@ -14,7 +12,8 @@ import {
 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { playUciOnFen } from '../core/chessRules';
-import { formatEval } from '../core/gmMetrics';
+import { formatCanonicalEval, formatCanonicalWdl } from '../core/evalFormat';
+import { DisclosureAdvanced } from './ui/DisclosureAdvanced';
 import {
   applyShamataProfile,
   isShamataEngineConfig,
@@ -42,25 +41,17 @@ export interface ShamataStudioPanelProps {
 }
 
 function formatStudioCp(cp: number): string {
-  if (Math.abs(cp) >= 28000) {
-    const mateIn = Math.max(1, 29000 - Math.abs(cp));
-    return formatEval(null, cp >= 0 ? mateIn : -mateIn);
-  }
-  return formatEval(cp, null);
+  return formatCanonicalEval(cp, null);
 }
 
 function formatWdlPct(wdl: [number, number, number]): [string, string, string] {
-  const total = Math.max(1, wdl[0] + wdl[1] + wdl[2]);
-  return [
-    ((wdl[0] / total) * 100).toFixed(1),
-    ((wdl[1] / total) * 100).toFixed(1),
-    ((wdl[2] / total) * 100).toFixed(1),
-  ];
+  const res = formatCanonicalWdl(wdl);
+  return [res.winPct, res.drawPct, res.lossPct];
 }
 
 function sharpnessColor(sharpness: number): string {
   if (sharpness >= 75) return 'var(--sh-status-danger)';
-  if (sharpness >= 45) return 'var(--sh-accent-text, var(--shamata-accent, #C99A5B))';
+  if (sharpness >= 45) return 'var(--sh-accent-text)';
   return 'var(--sh-text-muted)';
 }
 
@@ -304,7 +295,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
             <label className="flex flex-col gap-1">
               <span className="flex justify-between text-sh-muted">
                 <span>UCI_Elo (800-3000)</span>
-                <span className="font-mono text-[#EBC288]">{uciElo}</span>
+                <span className="font-mono text-[var(--sh-accent-text)]">{uciElo}</span>
               </span>
               <input
                 type="range"
@@ -313,13 +304,12 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                 step={25}
                 value={uciElo}
                 onChange={(e) => setOpt('UCI_Elo', Number(e.target.value))}
-                className="accent-[#C99A5B]"
               />
             </label>
             <label className="flex flex-col gap-1">
               <span className="flex justify-between text-sh-muted">
                 <span>TimePressure (0-100%)</span>
-                <span className="font-mono text-[#EBC288]">{timePressureVal}%</span>
+                <span className="font-mono text-[var(--sh-accent-text)]">{timePressureVal}%</span>
               </span>
               <input
                 type="range"
@@ -328,7 +318,6 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                 step={5}
                 value={timePressureVal}
                 onChange={(e) => setOpt('TimePressure', Number(e.target.value))}
-                className="accent-[#C99A5B]"
               />
             </label>
           </div>
@@ -356,12 +345,11 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                 ['UCI_LimitStrength', limitStrengthOn],
               ] as const
             ).map(([label, checked]) => (
-              <label key={label} className="flex cursor-pointer items-center gap-1.5 text-[#D8D1C7]">
+              <label key={label} className="flex cursor-pointer items-center gap-1.5 text-sh-secondary">
                 <input
                   type="checkbox"
                   checked={checked}
                   onChange={(e) => setOpt(label, e.target.checked)}
-                  className="accent-[#C99A5B]"
                 />
                 <span>{label}</span>
               </label>
@@ -453,7 +441,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                 </div>
                 <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[10px] text-sh-muted">
                   <span>
-                    Style: <strong className="text-[#D8D1C7]">{report.style ?? styleVal}</strong>
+                    Style: <strong className="text-sh-secondary">{report.style ?? styleVal}</strong>
                   </span>
                   {report.eval_net && (
                     <span
@@ -464,7 +452,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                     </span>
                   )}
                   <span>
-                    Depth: <strong className="font-mono tabular-nums text-[#D8D1C7]">{report.depth ?? shamataState?.depth ?? 0}</strong>
+                    Depth: <strong className="font-mono tabular-nums text-sh-secondary">{report.depth ?? shamataState?.depth ?? 0}</strong>
                   </span>
                 </div>
               </div>
@@ -595,15 +583,15 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                     ).map(({ label, pct: [wPct, dPct, lPct] }) => (
                       <div key={label} className="space-y-1">
                         <div className="flex items-center justify-between text-[10.5px]">
-                          <span className="font-medium text-[#D8D1C7]">{label}</span>
+                          <span className="font-medium text-sh-secondary">{label}</span>
                           <span className="font-mono tabular-nums text-sh-muted">
                             W {wPct}% · D {dPct}% · L {lPct}%
                           </span>
                         </div>
-                        <div className="flex h-2 w-full overflow-hidden rounded-full border border-[#5C554C]/55 bg-sh-elevated">
-                          <div style={{ width: `${wPct}%` }} className="border-r border-[#8E877E]/60 bg-[#F5F2EC]" />
-                          <div style={{ width: `${dPct}%` }} className="bg-[#8E877E]" />
-                          <div style={{ width: `${lPct}%` }} className="bg-[#2F2B26]" />
+                        <div className="flex h-2 w-full overflow-hidden rounded-full border border-[var(--sh-wdl-border)] bg-sh-elevated">
+                          <div style={{ width: `${wPct}%`, backgroundColor: 'var(--sh-wdl-win)', borderRight: '1px solid var(--sh-wdl-border)' }} />
+                          <div style={{ width: `${dPct}%`, backgroundColor: 'var(--sh-wdl-draw)' }} />
+                          <div style={{ width: `${lPct}%`, backgroundColor: 'var(--sh-wdl-loss)' }} />
                         </div>
                       </div>
                     ))}
@@ -673,13 +661,11 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
 
         {/* Collapsible Raw info string Log (collapsed by default to keep Studio clean) */}
         {!hideRawLog && infoStrings.length > 0 && (
-          <div className="rounded-[4px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)]">
-            <button
-              type="button"
-              onClick={() => setShowRawLog((v) => !v)}
-              className="flex w-full items-center justify-between px-2.5 py-1.5 text-[10.5px] font-medium text-sh-muted transition hover:text-[#D8D1C7]"
-            >
-              <span className="flex items-center gap-1.5">
+          <DisclosureAdvanced
+            open={showRawLog}
+            onOpenChange={setShowRawLog}
+            label={
+              <span className="inline-flex items-center gap-1.5">
                 <MessageSquareText className="h-3 w-3 text-sh-accent-text" />
                 <span>
                   {isNl
@@ -687,22 +673,15 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                     : `Raw engine log (${infoStrings.length})`}
                 </span>
               </span>
-              {showRawLog ? (
-                <ChevronDown className="h-3.5 w-3.5" />
-              ) : (
-                <ChevronRight className="h-3.5 w-3.5" />
-              )}
-            </button>
-            {showRawLog && (
-              <div className="max-h-28 space-y-1 overflow-y-auto border-t border-[#262320] px-2.5 py-2 font-mono text-[10px] text-sh-muted">
-                {infoStrings.map((line, i) => (
-                  <div key={i} className="leading-snug">
-                    {line}
-                  </div>
-                ))}
+            }
+            contentClassName="max-h-28 space-y-1 overflow-y-auto font-mono text-[10px] text-sh-muted"
+          >
+            {infoStrings.map((line, i) => (
+              <div key={i} className="leading-snug">
+                {line}
               </div>
-            )}
-          </div>
+            ))}
+          </DisclosureAdvanced>
         )}
       </div>
     </div>

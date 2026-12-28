@@ -41,6 +41,11 @@ jobs:
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: shamata-engine
+
       - name: Build latest Shamata NNUE engine release binary
         working-directory: shamata-engine
         env:
@@ -92,12 +97,47 @@ jobs:
             Write-Output "Synced NNUE network: $($bestNet.Name)"
           }
 
+          $licenseSrc = "..\shamata-engine\LICENSE"
+          if (Test-Path $licenseSrc) {
+            Copy-Item $licenseSrc "resources\engines\LICENSE-NNUE.md" -Force
+            Write-Output "Synced LICENSE-NNUE.md"
+          }
+
           $exeHash = (Get-FileHash $destExe -Algorithm SHA256).Hash.ToLower()
           Write-Output "Engine SHA-256: $exeHash"
           if ($bestNet) {
             $netHash = (Get-FileHash (Join-Path $netsDst $bestNet.Name) -Algorithm SHA256).Hash.ToLower()
             Write-Output "NNUE SHA-256 ($($bestNet.Name)): $netHash"
           }
+          $manifestPath = "resources\engines\engine-manifest.json"
+          $manifestObj = [ordered]@{
+            schema_version = 1
+            name = "Shamata NNUE 1.0.0"
+            version = "1.0.0"
+            binary = "shamata.exe"
+            sha256 = $exeHash
+            size_bytes = (Get-Item $destExe).Length
+            embedded_nnue = ($null -eq $bestNet)
+            eval_net = if ($bestNet) { $bestNet.BaseName } else { "gen13-v2-58m" }
+            uci_schema_version = 2
+            simd = "avx2"
+            chess960 = $true
+            platform = "win32-x64"
+            license_file = "LICENSE-NNUE.md"
+            provenance = [ordered]@{
+              training_games = "58.3M"
+              method = "pure-rl-zero-external-eval"
+              original = $true
+            }
+            variants = [ordered]@{
+              avx2 = [ordered]@{ binary = "shamata.exe"; simd = "avx2" }
+              "x86-64-v2" = [ordered]@{ binary = "shamata-v2.exe"; simd = "x86-64-v2" }
+              avx512 = [ordered]@{ binary = "shamata-avx512.exe"; simd = "avx512" }
+              "arm64-neon" = [ordered]@{ binary = "shamata-arm64"; simd = "neon" }
+            }
+          }
+          $manifestObj | ConvertTo-Json -Depth 4 | Set-Content -Path $manifestPath -Encoding utf8NoBOM
+          Write-Output "Updated $manifestPath"
 
           $psi = [System.Diagnostics.ProcessStartInfo]::new((Resolve-Path $destExe).Path)
           $psi.RedirectStandardInput = $true
@@ -185,6 +225,11 @@ jobs:
           if (Test-Path README.md) {
             $readme = Get-Content README.md -Raw -Encoding utf8
             $readme = $readme -replace 'img\.shields\.io/badge/version-[0-9]+\.[0-9]+\.[0-9]+-', "img.shields.io/badge/version-$newVersion-"
+            $engineIdLine = ($smokeLines | Where-Object { $_ -like 'id name *' } | Select-Object -First 1)
+            if ($engineIdLine) {
+              $engLabel = $engineIdLine.Substring('id name '.Length).Trim() -replace ' ', '%20'
+              $readme = $readme -replace 'img\.shields\.io/badge/engine-Shamata%20NNUE%20[^-]+-', "img.shields.io/badge/engine-$engLabel-"
+            }
             Set-Content README.md $readme -NoNewline -Encoding utf8
           }
 

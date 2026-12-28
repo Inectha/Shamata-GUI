@@ -38,6 +38,8 @@ export interface Drill360SessionState {
   items: Drill360Item[];
   index: number;
   solvedCount: number;
+  trapCount?: number;
+  completed?: boolean;
   revealed: boolean;
   lastAttempt: {
     correct: boolean;
@@ -284,6 +286,8 @@ export function useTrainingSession(deps: UseTrainingSessionDeps): UseTrainingSes
           items,
           index: 0,
           solvedCount: 0,
+          trapCount: 0,
+          completed: false,
           revealed: false,
           lastAttempt: null,
         });
@@ -328,6 +332,7 @@ export function useTrainingSession(deps: UseTrainingSessionDeps): UseTrainingSes
         return {
           ...prev,
           solvedCount: prev.solvedCount + (res.correct ? 1 : 0),
+          trapCount: (prev.trapCount ?? 0) + (res.pickedBlunderTrap ? 1 : 0),
           revealed: true,
           lastAttempt: {
             correct: res.correct,
@@ -344,10 +349,16 @@ export function useTrainingSession(deps: UseTrainingSessionDeps): UseTrainingSes
   const handleNext360Card = useCallback(() => {
     setDrill360Session((prev) => {
       if (!prev) return null;
+      if (prev.completed) return null;
       const nextIdx = prev.index + 1;
       if (nextIdx >= prev.items.length) {
         playChessSound('gameEnd', soundEnabled);
-        return null;
+        return {
+          ...prev,
+          completed: true,
+          revealed: true,
+          lastAttempt: prev.lastAttempt,
+        };
       }
       const nextCard = prev.items[nextIdx];
       loadDrill360CardOnBoard(nextCard, nextIdx, prev.items.length);
@@ -392,7 +403,7 @@ export function useTrainingSession(deps: UseTrainingSessionDeps): UseTrainingSes
       }
 
       // 2. Intercept board move during active 360 Decision Drill / Blunder Preventer
-      if (drill360Session && !drill360Session.revealed) {
+      if (drill360Session && !drill360Session.completed && !drill360Session.revealed) {
         const curCard = drill360Session.items[drill360Session.index];
         if (!curCard) return true;
         const played = playMoveOnFen(curCard.fen, from, to, promotion);

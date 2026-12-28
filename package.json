@@ -1,8 +1,12 @@
 {
   "name": "shamata",
-  "version": "2.3.1",
+  "version": "3.0.0",
   "author": "Shamata Contributors",
-  "description": "Shamata Chess Studio — Free, offline-first UCI chess analysis, preparation, sparring & E-Board workbench",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Inectha/Shamata-GUI.git"
+  },
+  "description": "Shamata — Free, offline-first UCI chess analysis, preparation, sparring & E-Board studio",
   "main": "dist-electron/main.js",
   "scripts": {
     "dev:vite": "vite --port 5173 --strictPort",
@@ -52,6 +56,15 @@
         "zip"
       ],
       "artifactName": "${productName}-${version}-win-x64.${ext}"
+    },
+    "linux": {
+      "icon": "resources/icon.png",
+      "category": "Game",
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "artifactName": "${productName}-${version}-linux-x64.${ext}"
     },
     "nsis": {
       "oneClick": false,

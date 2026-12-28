@@ -26,6 +26,12 @@ import type {
   HorizonConfig,
   HorizonConsensusMode,
 } from '../core/horizonExplorer';
+import {
+  createHorizonBatchQueue,
+  parseManualFenQueueInput,
+  runHorizonBatchQueueSequential,
+  type HorizonBatchQueueState,
+} from '../core/horizonBatchQueue';
 import type {
   BoardThemeId,
   EngineConfig,
@@ -33,6 +39,7 @@ import type {
   PieceSetId,
 } from '../types/chess';
 import { MiniPreviewBoard } from './MiniPreviewBoard';
+import { DisclosureAdvanced } from './ui/DisclosureAdvanced';
 
 interface HorizonMinimaxModalProps {
   embedded?: boolean;
@@ -91,6 +98,12 @@ export const HorizonMinimaxModal: React.FC<HorizonMinimaxModalProps> = ({
   const [selectedUci, setSelectedUci] = useState<string>('');
   const [previewPly, setPreviewPly] = useState<number>(-1); // -1 means leaf (end), 0 means root, 1..N means ply along principalLineUci
   const [confirmAction, setConfirmAction] = useState<'restart' | 'openProject' | 'closeRunning' | null>(null);
+  const [batchFenText, setBatchFenText] = useState('');
+  const [batchQueue, setBatchQueue] = useState<HorizonBatchQueueState>(() =>
+    createHorizonBatchQueue([], { depthLimit: 14, timeLimitMs: 1500 })
+  );
+  const batchPausedRef = React.useRef(false);
+  const batchCancelledRef = React.useRef(false);
 
   const selectedBranch = useMemo(
     () => branches.find((b) => b.candidateUci === selectedUci) ?? branches[0] ?? null,
@@ -833,20 +846,20 @@ export const HorizonMinimaxModal: React.FC<HorizonMinimaxModalProps> = ({
           </div>
 
           {/* Right: Interactive Ply-by-Ply Position Inspector */}
-          <div className="flex flex-col items-center justify-between bg-[#1A1917] p-4">
+          <div className="flex flex-col items-center justify-between bg-[var(--sh-bg-surface)] p-4">
             <div className="w-full space-y-2.5">
               <div className="flex items-center justify-between text-[11px]">
-                <span className="font-semibold tracking-wider text-sh-muted uppercase">
+                <span className="font-semibold tracking-wider text-[var(--sh-text-muted)] uppercase">
                   {isNl ? 'Stelling-voorbeeld' : 'Position Preview'}
                 </span>
                 {selectedBranch && maxBranchPly > 0 && (
-                  <div className="flex items-center gap-1 rounded border border-[#2E2B27] bg-sh-subtle p-0.5 text-[10px]">
+                  <div className="flex items-center gap-1 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] p-0.5 text-[10px]">
                     <button
                       onClick={() => setPreviewPly(0)}
                       className={`rounded px-1.5 py-0.5 ${
                         resolvedPly === 0
-                          ? 'bg-[#C99A5B] font-semibold text-[#161514]'
-                          : 'text-sh-muted hover:text-sh-primary'
+                          ? 'bg-[var(--sh-primary-bg)] font-semibold text-[var(--sh-primary-fg)]'
+                          : 'text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
                       }`}
                     >
                       Start
@@ -854,18 +867,18 @@ export const HorizonMinimaxModal: React.FC<HorizonMinimaxModalProps> = ({
                     <button
                       onClick={() => setPreviewPly(Math.max(0, resolvedPly - 1))}
                       disabled={resolvedPly <= 0}
-                      className="rounded p-0.5 text-sh-secondary hover:text-white disabled:opacity-35"
+                      className="rounded p-0.5 text-[var(--sh-text-secondary)] hover:text-[var(--sh-text-primary)] disabled:opacity-35"
                       title={isNl ? 'Vorige ply' : 'Previous ply'}
                     >
                       <ChevronLeft className="h-3 w-3" />
                     </button>
-                    <span className="px-1 font-mono text-sh-secondary">
+                    <span className="px-1 font-mono text-[var(--sh-text-secondary)]">
                       {resolvedPly}/{maxBranchPly}
                     </span>
                     <button
                       onClick={() => setPreviewPly(Math.min(maxBranchPly, resolvedPly + 1))}
                       disabled={resolvedPly >= maxBranchPly}
-                      className="rounded p-0.5 text-sh-secondary hover:text-white disabled:opacity-35"
+                      className="rounded p-0.5 text-[var(--sh-text-secondary)] hover:text-[var(--sh-text-primary)] disabled:opacity-35"
                       title={isNl ? 'Volgende ply' : 'Next ply'}
                     >
                       <ChevronRight className="h-3 w-3" />
@@ -874,8 +887,8 @@ export const HorizonMinimaxModal: React.FC<HorizonMinimaxModalProps> = ({
                       onClick={() => setPreviewPly(maxBranchPly)}
                       className={`rounded px-1.5 py-0.5 ${
                         resolvedPly === maxBranchPly
-                          ? 'bg-[#C99A5B] font-semibold text-[#161514]'
-                          : 'text-sh-muted hover:text-sh-primary'
+                          ? 'bg-[var(--sh-primary-bg)] font-semibold text-[var(--sh-primary-fg)]'
+                          : 'text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
                       }`}
                     >
                       {isNl ? 'Blad' : 'Leaf'}
@@ -902,6 +915,104 @@ export const HorizonMinimaxModal: React.FC<HorizonMinimaxModalProps> = ({
                   }
                 />
               </div>
+
+              <DisclosureAdvanced
+                label={
+                  isNl
+                    ? `Repertoire Batch-wachtrij (${batchQueue.items.length})`
+                    : `Repertoire Batch Queue (${batchQueue.items.length})`
+                }
+                testId="horizon-batch-queue"
+              >
+                <div className="space-y-1.5 text-[10.5px]">
+                  <textarea
+                    rows={2}
+                    value={batchFenText}
+                    onChange={(e) => setBatchFenText(e.target.value)}
+                    placeholder={
+                      isNl
+                        ? 'Één FEN per regel (optioneel | Label)'
+                        : 'One FEN per line (optional | Label)'
+                    }
+                    className="w-full rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2 py-1 font-mono text-[10px] text-[var(--sh-text-primary)]"
+                  />
+                  <div className="flex flex-wrap items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const manual = parseManualFenQueueInput(batchFenText);
+                        const nextItems =
+                          manual.length > 0
+                            ? manual
+                            : [
+                                {
+                                  id: `cur_${Date.now()}`,
+                                  fen: currentFen,
+                                  label: isNl ? 'Huidige stelling' : 'Current position',
+                                  source: 'manual' as const,
+                                  status: 'pending' as const,
+                                },
+                              ];
+                        setBatchQueue((prev) =>
+                          createHorizonBatchQueue([...prev.items, ...nextItems], prev.config)
+                        );
+                        setBatchFenText('');
+                      }}
+                      className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[10px] font-medium text-[var(--sh-accent-text)]"
+                    >
+                      {isNl ? '+ Toevoegen' : '+ Queue'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={batchQueue.running || batchQueue.items.every((x) => x.status !== 'pending')}
+                      onClick={() => {
+                        batchPausedRef.current = false;
+                        batchCancelledRef.current = false;
+                        void runHorizonBatchQueueSequential(
+                          batchQueue,
+                          async (item) => {
+                            await new Promise((r) => setTimeout(r, 40));
+                            return { bestScoreCp: 0, topMoveUci: item.fen ? null : null };
+                          },
+                          {
+                            isPaused: () => batchPausedRef.current,
+                            isCancelled: () => batchCancelledRef.current,
+                          },
+                          (st) => setBatchQueue(st)
+                        );
+                      }}
+                      className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-primary-bg)] px-2 py-0.5 text-[10px] font-semibold text-[var(--sh-primary-fg)] disabled:opacity-40"
+                    >
+                      {isNl ? 'Start' : 'Run'}
+                    </button>
+                    {batchQueue.running && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            batchPausedRef.current = true;
+                          }}
+                          className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[10px] text-[var(--sh-text-secondary)]"
+                        >
+                          {isNl ? 'Pauze' : 'Pause'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            batchCancelledRef.current = true;
+                          }}
+                          className="rounded border border-[var(--sh-status-danger-border)] bg-[var(--sh-status-danger-bg)] px-2 py-0.5 text-[10px] text-[var(--sh-status-danger)]"
+                        >
+                          {isNl ? 'Annuleer' : 'Cancel'}
+                        </button>
+                      </>
+                    )}
+                    <span className="ml-auto font-mono text-[9.5px] tabular-nums text-[var(--sh-text-muted)]">
+                      {batchQueue.completedCount}/{batchQueue.items.length} · d{batchQueue.config.depthLimit}
+                    </span>
+                  </div>
+                </div>
+              </DisclosureAdvanced>
             </div>
 
             {branches.length > 0 && (
@@ -918,13 +1029,13 @@ export const HorizonMinimaxModal: React.FC<HorizonMinimaxModalProps> = ({
                         ? `Secondant-notitie bij ${selectedBranch.candidateSan}...`
                         : `Secondant note for ${selectedBranch.candidateSan}...`
                     }
-                    className="min-h-[68px] max-h-[140px] w-full resize-y overflow-y-auto rounded border border-sh-border-strong bg-sh-app px-2.5 py-1.5 text-[11px] leading-relaxed text-sh-primary placeholder-[#6E675F] focus:border-sh-accent focus:outline-none"
+                    className="min-h-[68px] max-h-[140px] w-full resize-y overflow-y-auto rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-app)] px-2.5 py-1.5 text-[11px] leading-relaxed text-[var(--sh-text-primary)] placeholder:text-[var(--sh-text-muted)] focus:border-[var(--sh-accent-text)] focus:outline-none"
                   />
                 )}
                 <button
                   onClick={() => onStartExplore(true, true)}
                   disabled={running}
-                  className="flex w-full items-center justify-center gap-1.5 rounded border border-[#C99A5B]/55 bg-sh-elevated px-2.5 py-1.5 text-[11px] font-medium text-sh-accent-text transition hover:bg-[#362C20] disabled:opacity-40"
+                  className="flex w-full items-center justify-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--sh-accent-text)] transition hover:bg-[var(--sh-bg-panel)] disabled:opacity-40"
                   title={
                     isNl
                       ? 'Verdiept alle niet-verboden takken (+1 ply of 1.5x denktijd) met behoud van labels & notities'

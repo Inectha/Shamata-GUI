@@ -12,12 +12,17 @@ test.describe('01 — Board Interaction & Post-Sparring Variation Flow', () => {
       const modal = page.locator('div.fixed.inset-0.z-50').first();
       await expect(modal).toBeVisible();
 
+      const profileToggle = modal.getByTestId('welcome-profile-toggle');
+      if (await profileToggle.isVisible().catch(() => false)) {
+        await profileToggle.click();
+      }
+
       const nameInput = modal.locator('input').first();
       await nameInput.fill('Magnus Tester');
       const eloInput = modal.locator('input[inputmode="numeric"]').first();
       await eloInput.fill('2150');
 
-      const saveBtn = modal.locator('button:has-text("Opslaan & Starten"), button:has-text("Save & Start Studio")').first();
+      const saveBtn = modal.locator('button[type="submit"]').first();
       await saveBtn.click();
       await expect(modal).toBeHidden();
 

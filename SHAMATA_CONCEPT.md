@@ -1,7 +1,7 @@
-# Shamata Chess App — Conceptcharter & Architectuurdefinitie (`v1.5.4 → v2.0`)
+# Shamata Chess App — Conceptcharter & Architectuurdefinitie (`v2.3 → v3.0`)
 
-> **Status:** Canoniek conceptdocument (samengesteld door het volledige 15-koppige Shamata-team onder leiding van `shamata-app-pm`, met kernbijdragen van `shamata-design-lead`, `shamata-product-designer`, `shamata-chess-domain-expert`, `shamata-community-comms` en `shamata-github-lead`).  
-> **Doel:** De identiteit, informatie-architectuur, designfilosofie, schaakdomein-invarianten, het `v1.5.3 → v2.0` migratiepad en de meetbare `v2.0` Noordster-exitcriteria vastleggen.
+> **Status:** Canoniek conceptdocument (bijgewerkt na **`v3.0.0` Release `/vergadering`** `2026-12-28`; actuele app **`v3.0.0`** + gebundelde `Shamata NNUE 1.0.0`).  
+> **Doel:** De identiteit, informatie-architectuur, designfilosofie, schaakdomein-invarianten, harde UX-/architectuurwetten en de gedeelde **Engine × GUI Release- & Signaalmatrix** (`Shamata NNUE 1.0.0` ↔ GUI `v2.3.2 → v2.4.5 → v2.5.0 → v2.6+/v3.0`) vastleggen naast [Docs/CONCEPT.md](../Shamata-NNUE/Docs/CONCEPT.md).
 
 ---
 
@@ -12,7 +12,7 @@ Bestaande schaakinterfaces vallen grofweg uiteen in twee uitersten:
 - **Traditionele power-user kluizen** (ChessBase, Arena): krachtig maar visueel gedateerd, overladen met zwevende vensters, modal-dialogen en ongeleide evaluatiedumps.
 - **Lichte webeditors en viewers** (Lichess-analysebord, En Croissant): strak en toegankelijk, maar primair gebouwd rond één objectieve engine-PV naast een databaseboom.
 
-**Shamata** kiest bewust voor een derde weg: **de Mensgerichte Grootmeester-Werkbank** — een offline-first desktopapplicatie die objectieve enginekracht verbindt met menselijke schaakduiding, tactiel atelier-vakmanschap en een gesloten trainingsloop.
+**Shamata** kiest bewust voor een derde weg: **de Mensgerichte Grootmeester-Werkbank** — één homogeen wereldproduct samen met `Shamata-NNUE` onder één gedeelde merkbelofte (**"See the best move and the human move" / "Zie de beste zet én de menselijke zet"**), uitgevoerd met de iconische, kleurblind-veilige vormsignatuur (**volle pijl/ruit** *Beste zet* vs. **open omlijnde/gestippelde pijl/cirkel** *Menselijke zet*).
 
 ### 1.2 De drie pijlers van het Shamata-DNA
 1. **Mens-vs-Engine Cognitieve Vertaling (`SHAMATA_JSON`):**  
@@ -37,8 +37,8 @@ Uit de product- en UX-audit van `v1.4.0` (`src/App.tsx`, `StudioTopBar.tsx`, `Pr
 - **Versnipperde inzichtspanelen:** `ShamataStudioPanel`, `ShamataStoryPanel` en `MultiEnginePanel` leven als drie losse tabs voor dezelfde vraag (*"Wat gebeurt er in deze stelling?"*) en herberekenen deels overlappende metrieken (`computeEngineDisagreement`).
 - **15 Modals met hybride presentatie:** Vier modals (`showDatabaseBrowser`, `showHorizonModal`, `showOpponentPrepModal`, `showRepertoireStudioModal`) worden via `useEffect` in `App.tsx` stilletjes omgezet naar embedded Dockview-panelen, terwijl de modale paden blijven bestaan. Daarnaast zit `EngineMatchPanel` verstopt in het `lichess-bot`-preset in plaats van onder *Spelen / Arena*.
 
-### 2.2 Het doelmodel: 4 Taakgerichte Werkruimtes + Orthogonale Focus-modus
-In de herdefinitie richting `v1.5.0 → v2.0` worden de 6 presets teruggebracht naar **4 heldere werkruimtes (Pillars)** in de topbar. **Focus** (`F11` / Zen-toggle) wordt een orthogonale layout-modifier boven op de actieve werkruimte, geen aparte werkruimte.
+### 2.2 Gerealiseerd doelmodel: 4 Taakgerichte Werkruimtes + Orthogonale Focus-modus (`v2.0–v2.3.1`)
+Sinds `v2.0` zijn de 6 presets teruggebracht naar **4 heldere werkruimtes (Pillars)** in de topbar (**Analysis**, **Prep**, **Arena**, **Live & Bot**), met **Focus** (`F11` / `Esc`) als orthogonale layout-modifier boven op de actieve werkruimte (incl. *Broadcast Presentatiemodus* als variant). Daarbovenop zijn in `v2.1–v2.3.1` **FSRS-6 repertoiretraining**, *Eerst Jouw Plan* + **360° Decision Drill**, clean-room `motifTagger`, Drama-Triage, **redactionele A4 FAN-PDF**, **offline `SHDB v3` diagnostiek**, Online Games Import, Move-by-Move Badges en volledige **E-Board ondersteuning** (13-staten FSM, `Calm LEDs ≤2Hz`, `Move Speech`, loopback bridge) opgeleverd.
 
 | Pijler | Gebruikersdoel | Primaire Paneeleigenaren | Secundair (on-demand tab / strip) |
 | :--- | :--- | :--- | :--- |
@@ -67,15 +67,19 @@ De visuele identiteit van Shamata is verankerd in het **Warm Studio**-ateliercon
    - **Schaakdata & Notatie (`JetBrains Mono` / `tabular-nums`):** Vaste cijferbreedte voor evaluaties (`+0.34`), klokken, centipawns en symmetrische 2-koloms zetlijsten.
 3. **"Zero Wall of Data" & Rustige Hiërarchie:**  
    Geen rauwe `[%eval]`/`[%clk]`-tags in de leesbare scoresheet of PDF-export; badges, sparklines en inline annotaties krijgen ademruimte en worden nooit op elkaar gepropt.
-4. **8-Thema Tokenpariteit & Custom Accent:**  
-   Alle 8 studio-omgevingen (Warm Light/Dark, Cool, Forest, Burgundy, OLED, Sage) delen exacte `--shamata-*` en `--sh-bg-*` / `--sh-border-*` / `--sh-text-*` tokens (met geplande `--sh-status-*` tokens voor `v2.0`-signaleringen) in `src/lightTheme.css` en `src/index.css`, inclusief universele specificiteitsregels voor `html[data-theme][data-tone][data-custom-accent="true"]`.
+4. **8-Thema Tokenpariteit, APCA & Custom Accent:**  
+   Alle 8 studio-omgevingen (Warm Light/Dark, Cool, Forest, Burgundy, OLED, Sage) delen exacte `--shamata-*`, `--sh-bg-*`, `--sh-border-*`, `--sh-text-*`, `--sh-status-*` en `--sh-accent-text` tokens in `src/lightTheme.css` en `src/index.css` (gevalideerd met WCAG AA + APCA-W3 `|Lc|`), inclusief universele specificiteitsregels voor `html[data-theme][data-tone][data-custom-accent="true"]`, lokale `.woff2`-fonts en `@media (prefers-reduced-motion: reduce)`.
 5. **1280×720-Baseline & Design GO-Contract:**  
    Elke wijziging aan UI, layout of thema moet op `1280×720` en `1400×900` vrij zijn van horizontale overflow (`scrollWidth <= clientWidth + 2`), geneste scrollbars en afgeknipte Dockview-tabs, en wordt afgetekend via `shamata-design-qa` met daadwerkelijke PNG-inspectie.
 6. **Executive Desktop Workbench & Tactile Depth (`v2.0` Vormgevingsfilosofie):**  
    - **Twee hoofdthema's:** **Warm Parchment (`light`)** als flash-vrije lichte standaard (met bijpassend walnootbord, atelier-stukken en licht Warm Parchment app-icoon) en **Espresso Dark (`dark`)** als donkere tegenhanger, aangevuld met `Grandmaster Salon (Light)` en 6 overige studio-omgevingen.
-   - **Strakke desktop-geometrie:** `2px` op knoppen/tabs/inputs, `3px` op kaarten/dropdowns, `4px` op modals — **geen** ronde web-pills of bonte kleurblokken.
+   - **Strakke desktop-geometrie:** `3px` op knoppen (`2px` op tabs/inputs), `3px` op kaarten/dropdowns, `4px` op modals — **geen** ronde web-pills of bonte kleurblokken.
    - **Machined diepte & `invert` bij indrukken:** Subtiele bovenrand-bevel in rust en verdiepte `inset`-schaduw op ingedrukte/geselecteerde knoppen en tabs.
-   - **Kleurdiscipline & monochrome iconen:** Geen schreeuwende oranje, blauwe, groene of rode ruststaat-knoppen/badges (`UCI Engine Manager`, `Download Hub`, `Ctrl+K` Command Palette), gedempte `2px` eigen desktop-checkboxes en uitsluitend monochrome vectoriconen (geen emoji's in UI-knoppen).
+   - **Kleurdiscipline & monochrome iconen:** Geen schreeuwende oranje, blauwe, groene of rode ruststaat-knoppen/badges (`UCI Engine Manager`, `Download Hub`, `Ctrl+K` Command Palette), gedempte eigen desktop-checkboxes en uitsluitend monochrome vectoriconen (geen emoji's in UI-knoppen).
+7. **Permanente Vakmanschapswetten *(Design-vergadering `2026-12-27`)*:**
+   - **Tactiele control- & motion-pariteit:** Eén vaste `3px`-radius + `1px` boven-bevel op `.sh-btn`, thema-/accent-gestuurd via `color-mix` (nul `!important` hex-pleisters), met één centraal motion-contract (`90 ms` hover, `60 ms` `scale(0.985)` press, `140 ms` tab/toggle, `160 ms` thema-fade — nooit `transition: all`, instant bij `prefers-reduced-motion`).
+   - **8-thema bord- & WCAG/APCA-contrastwet:** Per thema sterker *stuk↔veld*-contrast dan *licht↔donker veld*, matte middentonen, `--sh-border-strong >= 3:1` (WCAG 1.4.11), inactieve tabs `>= 4.5:1`, `inset` focusring binnen Dockview, immuun Z/W eval-balk & `Move Badges`, en kleurvrije `SHAMATA_JSON` (`sharpness_tier`/`risk_tier`).
+   - **Kalm, haakjesloos lexicon & gedeeld merkzegel:** Themanamen en knoppen fluisteren in 1–2 woorden zonder haakjes (details in tooltip), en `Shamata-GUI` + `Shamata-NNUE` delen één SVG-kroonzegel, Warm Studio badge-palet (`#C99A5B`/`#8B6F47`/`#4E7A5B`/`#2C2824`) en `BRAND_KIT`.
 
 ---
 
@@ -100,24 +104,34 @@ Vanuit het IM/GM-domein (`shamata-chess-domain-expert`) gelden vier harde invari
 
 - **Stack:** Electron + React + TypeScript + Vite (`manualChunks` en lazy-loaded modals voor snelle startup en een schone renderer-bundle), Dockview voor flexibele paneelindeling, lokale SQLite/PGN-indexering en een multi-engine `uciManager.ts`.
 - **Modularisatie-doel (`App.tsx`):** De historische concentratie van state en effecten in `src/App.tsx` wordt stapsgewijs ontvlochten naar domeinhooks (analyse/engine, repertoire/DB, sparring/match, broadcast/live, layout/modals), zodat modusswitches en paneel-lifecycles voorspelbaar en testbaar blijven via `transitionStudioMode` en `computeBoardInteractionState`.
-- **Veilige Engine- & Update-Contracten:**
-  - Elke release bundelt een geverifieerde `resources/engines/shamata.exe` + het actuele niet-bootstrap `.nnue`-netwerk in `resources/engines/nets/` (met cross-team SHA-256 en `SHAMATA_JSON`-audit tegen `..\Shamata-NNUE`).
-  - Auto-updater publiceert zowel NSIS-installer (`Shamata-Setup-<ver>-win-x64.exe`) als portable ZIP (`Shamata-<ver>-win-x64.zip`) met SHA-512 verificatie.
+- **Harde UX- & Architectuurinvarianten (`v2.3 → v3.0`):**
+  1. **Calm Default & `Standaard ↔ Pro`:** Eerste indruk toont alleen de stille hoofdrol (bord + 3 taakgerichte startdoelen, nul jargon-acroniemen in `Basis`-views of hero-koppen); expertpanelen en techniek zitten verliesvrij achter `Standaard ↔ Pro` (`<DisclosureAdvanced>`, `<InfoPopover>`, `<FeatureIntroCard>` in `src/components/ui/`).
+  2. **Exclusieve `P1 > P2 > P3` onderbalk:** `EBoardActionBar` > `FirstYourPlanBar` > `FsrsOverrideBar` — nooit gestapeld.
+  3. **`computeSpoilerLockState()`:** Nul live `Swindle`-, eval- of LED-spoilers tijdens actieve *Arena*-, *E-Board*- of trainingssessies.
+  4. **`1280×720` zero-overflow & `src/App.tsx < 2.000` regels:** State blijft ondergebracht in modulaire domeinhooks (`useTrainingSession`, `useDockviewWorkspace`, `useLiveBroadcast`) en `StudioContext`.
+- **Veilige Engine-, Multi-OS & Update-Contracten (`Embedded-First` + `GPLv3 §6`):**
+  - Elke release bundelt `shamata` via **`engine-manifest.json`** (SHA-256 + dynamische versie, geen binary-commits meer) met **embedded-first** `.nnue`-resolutie, GPLv3-`LICENSE` + broncodeverwijzing naast de MIT-GUI, volledige UCI-profielsnapshot per partijstart (zero `PersistentUciPlayWorker`-lekkage) en absolute paden voor read-only AppImage/`.app`-bundels.
+  - Multi-OS-pad: Windows **SignPath OSS** (NSIS + ZIP, SHA-512), **Linux AppImage/deb (`v2.4`)** en **macOS Apple Silicon `ARM64` + notarization (`v2.5`)** met OS-aware chrome en persistente `v2`-fallback bij `SIGILL`.
 - **Verplichte Kwaliteitspoort (`AGENTS.md` §2):**  
   `tsc --noEmit`, `tsc -p tsconfig.electron.json --noEmit`, `tsc -p tsconfig.e2e.json --noEmit`, `npm run build`, `npm test`, `pm_status.ps1` (`0` warnings) en Playwright E2E-regressietests (`test:e2e:unpacked`).
 
 ---
 
-## 6. Community, Open-Source Positionering & `v1.5.3 → v2.0` Noordster
+## 6. Community, Open-Source Positionering & Gedeelde `v2.3 → v3.0` Noordster
 
 - **Open-Source Authenticiteit (`shamata-community-comms` & `shamata-github-lead`):**  
   Shamata communiceert in het **Engels** (de primaire voertaal voor de app-standaardtaal, GitHub en community) als een eerlijk, door een schaker gebouwd open-source atelierproject (`Inectha/Shamata-GUI`) — geen marketinghype, maar concrete voorbeelden, transparante engine-beperkingen en visuele Light/Dark-vergelijkingen op `r/ComputerChess`, `r/chess`, GitHub Releases en Lichess.
-- **Feedback-Loop:** Community-feedback (zoals "wall of data", broadcast-clipping of wensen voor openingsboeken/downloadbare PGN's) wordt via `shamata-community-comms` direct getrieerd naar het 15-koppige Shamata-team en vastgelegd in `ROADMAP.md`.
-- **Migratiebrug (`v1.5.4 → v2.0`, na Design Team Grill `2026-12-20`):**
-  - **Bereikt in `v1.5.0`–`v1.5.4` (Fundament):** 100% PGN round-trip, Syzygy 3-4-5 + Repertoire SRS, geünificeerde 6-preset topbar switcher, scrollvrije 2-koloms menu's, full-height Bord + MoveTree (`CUSTOM_LAYOUT_SCHEMA_VERSION = 3`), **`src/App.tsx = 1.842` regels** (`< 2.000`), `11` neutrale `--sh-bg-*` tokens, `Shamata NNUE 0.2.1` en `design-memory 01`–`08` op `L3`.
-  - **Korte EN-first 4-Pijler Canon (`v2.0 Alpha`):** **Analysis** / **Analyse**, **Prep** / **Prep**, **Arena** / **Arena**, **Live & Bot** / **Live & Bot** + blijvende orthogonale **Focus-icoonknop** (`F11` / `Esc`, incl. *Broadcast Presentatiemodus* als variant).
-  - **Scope-Guard (`v2.0` vs. `v2.1+`):** `v2.0 Beta` levert *"Why not X?"* (exclusieve SVG-laag, max. `3–4` ply, gestippeld/genummerd), discreet 3-standensignaal *Time-Trouble Risk* (`increment` + `opp_gap`-guard), *Compacte Openingsexplorer* (incl. `Perf` + `N < 10`) en `Last Book Move`-lijn in `EvalGraphPanel`. *Remote/Cloud-UCI*, *Horizon Batch Queue*, *Multi-board Live Strip* en *Anti-Prep filter* schuiven bewust naar `v2.1+`.
-- **Meetbare `v2.0` Exit-Criteria (Release Gate):**
-  - **Architectuur:** `src/App.tsx < 2.000` regels (**behaald in `v1.5.4`: `1.842`** — behouden in `v2.0`); 4 pijlers + orthogonale Focus zonder dubbele modal-/panel-paden; deterministische `migrateLayoutV3ToV4()`-test.
-  - **Design & Toegankelijkheid:** `--sh-bg-*` / `--sh-border-*` / `--sh-text-*` / `--sh-status-*` tokens + `@media (prefers-reduced-motion: reduce)` actief in alle 8 studio-omgevingen × EN/NL + Custom Accent (`0` WCAG-schendingen, `0` overflows op `1280×720` en `1400×900`).
-  - **Kwaliteit & Domein:** `tsc --noEmit`, `tsc -p tsconfig.electron.json --noEmit`, `tsc -p tsconfig.e2e.json --noEmit`, `npm run build`, `npm test`, `pm_status.ps1` (`0` waarschuwingen), `test:e2e:unpacked`, `100%` van `/bug-hunter` (incl. `07-auto-updater` `L2 → L3`) & `design-memory` domeinen op `L3`.
+- **Feedback-Loop:** Community-feedback (zoals *"wall of data"*, Help-vindbaarheid, broadcast-clipping of wensen voor openingsboeken/downloadbare PGN's) wordt via `shamata-community-comms` direct getrieerd naar het 26-koppige Shamata Unified Team en vastgelegd in `ROADMAP.md`.
+- **Gedeelde Engine × GUI Release- & Signaalmatrix (Herzien na Design Team Grill `2026-12-28`):**
+
+  | Engine (`Shamata-NNUE`) | GUI (`Shamata`) | Kernwaarde & Contract |
+  | :--- | :--- | :--- |
+  | **`1.0.0` *(reeds gebundeld)*** (`gen13-v2-58m` embedded, `avx2`, `schema_version=2`, `chess960=true`) | **`v2.3.2`** (`P0` — Feature-Freeze) | Engine `1.0.0`-contract (`Capabilities`, embedded-first, `MoveOverhead`-fix, v2-parser + stille play-worker capture), live bugfixes (`tablebase.ts`, `pointercancel`/`rightDrag`, `soundEffects`), Minuut-1 Rust, CI `0xC000001D` hard-fail + SignPath OSS + `README` `1.0.0`-sync → **Trap 1 (`r/ComputerChess`)** |
+  | **`1.0.0` *(volledig benut)*** (`piece_eval`, `threat_move`, tiers/themes, `DynamicContempt`, `HumanPacing`) | **`v2.4.0`** (`P1`) | Primitieven (`<ModalShell>`, `<Input>`, `<Select>`, `<DisclosureAdvanced>`, `<BipolarSlider>`), splitsing top-3 monolieten (`ChessBoardPanel < 1.200`), `Standaard ↔ Pro`, `piece_eval` Surplus X-Ray + live `threat_move` + *Best vs. Human*, Mind-Replay, E-Board `v2.4` & `@axe-core/playwright` → **Trap 2 (mainstream)** |
+  | **`1.0.0`** | **`v2.4.5`** (`P1/P2` — Platform & Maintenance) | `engine-manifest.json`, **Linux AppImage/deb**, geïsoleerde **Dependabot major upgrades** (`electron` `36→45+`, `dockview-core` `4→8+`) & Windows `125%`/`150%` DPI-scaling gate |
+  | **`1.0.0` + `UCI_Chess960`** | **`v2.5.0`** (`P2`) | **Desktop `UCI_Chess960`** (`#0–959`, `X-FEN`, native `K×R` UCI, PGN round-trip; E-Board geblokkeerd tot `v3.0`), **macOS ARM64** + POSIX-updater + `SIGILL`-fallback, E-Board WebSerial & fair-play *Online op hout*, **Museumdruk-Partijkaart PNG**, pionstructuur-groepering & spoilervrije coach-opgave |
+  | **`1.x` / multi-OS bundeling** (`AVX-512`/`NEON`, SPSA, CCRL/CEGT) | **`v2.6+ / v3.0`** (`P3`) | 1-klik `repository_dispatch` release-trein, **`Web Bluetooth`-spike & gated Chess960-op-hout (4-velds rokade)**, `Community-Verified` hardware-promotie, multi-OS/arch bundeling, CCRL/Originality-badge, GitHub Pages Hub (*10-sec Proefrit → 60-sec Install*) |
+
+- **3 Synchronisatie-Ankers (Asynchrone cadans, synchrone flagships):** (1) **Contract-First** (`SHAMATA_JSON` `schema_version=2` + golden CI-fixtures), (2) **Single-Owner grenzen** (engine levert snelle TT/NNUE-signalen & native `HumanPacing`; GUI normaliseert `piece_eval` naar positionele surplus, bezit enum-gedreven EN/NL *Move Story* en rematch-geheugen), (3) **Flagship-trein** (`v2.3.2` → `v2.4.0` → `v2.5.0` → `v2.6+/v3.0` via `engine-manifest.json`).
+- **Scope-Guard (Bewust Geschrapt):** Geen nieuwe zichtbare knop/badge/feature-kaart op het startscherm, geen 5e GUI-pijler, geen live *Human Telemetry*-zijbalk, geen feedback-popups, geen acroniemen in hero-koppen/release-highlights, geen rauwe Engelse `headline`/`reason`-strings in NL-modus, geen live spoilers (`computeSpoilerLockState()`), geen stateful *Plan-continuïteit* in de UCI-engine, en voor E-Boards: **geen** native C++ addons, Rust BLE sidecars, *"Certified"*-labels, `Square Off`, `DGT Centaur`, `Chessnut Evo/Move`, `ChessUp` of `Certabo`.
+- **Kwaliteitspoort (`AGENTS.md` §2):** `tsc --noEmit`, `tsc -p tsconfig.electron.json --noEmit`, `tsc -p tsconfig.e2e.json --noEmit`, `npm run build`, `npm test`, `pm_status.ps1` (`0` waarschuwingen) en Playwright E2E-regressietests (`test:e2e:unpacked`).

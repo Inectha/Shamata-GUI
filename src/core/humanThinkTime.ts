@@ -8,6 +8,8 @@ export interface HumanThinkTimeInput {
   incrementMs?: number;
   elapsedMs: number;
   enabled?: boolean;
+  /** When true, native UCI HumanPacing owns pacing — return extraDelayMs: 0. */
+  nativeHumanPacing?: boolean;
   /** Optional RNG returning [0, 1) for deterministic testing. */
   rng?: () => number;
 }
@@ -87,7 +89,7 @@ export function computeHumanThinkTimeMs(
   const incMs = Math.max(0, Math.round(input.incrementMs || 0));
   const enabled = input.enabled !== false;
 
-  if (!enabled) {
+  if (!enabled || input.nativeHumanPacing) {
     return {
       targetThinkMs: elapsedMs,
       extraDelayMs: 0,

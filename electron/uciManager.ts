@@ -2,109 +2,66 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as readline from 'readline';
+import {
+  computeWarmWorkerSyzygyOptionUpdate,
+  hasValidCustomEvalFile,
+  isChess960Fen,
+  isCpuInstructionCrash,
+  parseShamataCapabilities,
+  parseShamataStudioJson,
+  parseUciInfoLine,
+  resolveEffectivePlaySyzygyPath,
+  resolveValidSyzygyPath,
+  SHAMATA_CAPABILITIES_PREFIX,
+  SHAMATA_JSON_PREFIX,
+  type BatchEvalRequestItem,
+  type BatchEvalResultItem,
+  type DiscoveredEngine,
+  type EngineConfig,
+  type EngineLiveState,
+  type ProbedUciEngine,
+  type PvLine,
+  type ShamataCapabilities,
+  type ShamataPieceEval,
+  type ShamataRiskTier,
+  type ShamataSharpnessTier,
+  type ShamataStudioCandidate,
+  type ShamataStudioReport,
+  type UciOptionDescriptor,
+} from './uci/uciParsers';
+import { PersistentHorizonWorker } from './uci/uciHorizonWorker';
 
-export interface UciOptionDescriptor {
-  name: string;
-  type: 'check' | 'spin' | 'combo' | 'string' | 'button';
-  defaultValue?: string | number | boolean;
-  min?: number;
-  max?: number;
-  vars?: string[];
-}
-
-export interface ProbedUciEngine {
-  ok: boolean;
-  path: string;
-  detectedName?: string;
-  detectedAuthor?: string;
-  options: UciOptionDescriptor[];
-  error?: string;
-}
-
-export interface EngineConfig {
-  id: string;
-  name: string;
-  path: string;
-  enabled: boolean;
-  color: string;
-  threads: number;
-  hash: number;
-  multiPv: number;
-  syzygyPath?: string;
-  customOptions?: Record<string, string | number | boolean>;
-}
-
-export interface PvLine {
-  multipv: number;
-  depth: number;
-  seldepth?: number;
-  scoreCp: number | null;
-  scoreMate: number | null;
-  wdl?: [number, number, number];
-  nodes: number;
-  nps: number;
-  tbhits?: number;
-  timeMs: number;
-  uciMoves: string[];
-}
-
-export interface ShamataStudioCandidate {
-  move: string;
-  obj_cp: number;
-  practical_cp: number;
-  risk: number;
-  fragility?: number;
-  volatility_cp?: number;
-  depth_jump: number;
-  own_gap?: number;
-  opp_gap: number;
-  root_nodes?: number;
-  computer_move: boolean;
-  trades_queen?: boolean;
-  pv?: string[];
-  reason?: string;
-}
-
-export interface ShamataStudioReport {
-  live?: boolean;
-  depth?: number;
-  sharpness: number;
-  sharpness_label: string;
-  obj_wdl: [number, number, number];
-  human_wdl: [number, number, number];
-  engine_move: string;
-  human_move: string;
-  human_mode?: boolean;
-  style?: string;
-  time_pressure?: number;
-  eval_net?: string;
-  tb_hit?: boolean;
-  move_budget_ms?: number;
-  ponder_hit?: boolean;
-  headline?: string;
-  candidates: ShamataStudioCandidate[];
-}
-
-export interface EngineLiveState {
-  engineId: string;
-  name: string;
-  color: string;
-  status: 'idle' | 'starting' | 'ready' | 'analyzing' | 'error';
-  error?: string;
-  fen: string;
-  isThreatSearch?: boolean;
-  depth: number;
-  nodes: number;
-  nps: number;
-  hashfull?: number;
-  lines: PvLine[];
-  detectedName?: string;
-  detectedAuthor?: string;
-  studioReport?: ShamataStudioReport | null;
-  infoStrings?: string[];
-}
-
-const SHAMATA_JSON_PREFIX = 'info string SHAMATA_JSON ';
+export {
+  computeWarmWorkerSyzygyOptionUpdate,
+  parseShamataCapabilities,
+  parseShamataStudioJson,
+  parseUciInfoLine,
+  parseUciOptionLine,
+  prettifyEngineName,
+  resolveEffectivePlaySyzygyPath,
+  resolveValidSyzygyPath,
+  type BatchEvalRequestItem,
+  type BatchEvalResultItem,
+  type DiscoveredEngine,
+  type EngineConfig,
+  type EngineLiveState,
+  type ProbedUciEngine,
+  type PvLine,
+  type ShamataCapabilities,
+  type ShamataPieceEval,
+  type ShamataRiskTier,
+  type ShamataSharpnessTier,
+  type ShamataStudioCandidate,
+  type ShamataStudioReport,
+  type UciOptionDescriptor,
+} from './uci/uciParsers';
+export {
+  detectHostSimdTier,
+  probeUciEngine,
+  resolveBestBundledEngineBinary,
+  scanDirectoryForUciEngines,
+  type CpuSimdTier,
+} from './uci/uciDiscovery';
 
 export function resolveBundledNnueEvalFile(engineExePath: string): string | null {
   if (!engineExePath) return null;
@@ -141,288 +98,11 @@ export function resolveBundledNnueEvalFile(engineExePath: string): string | null
   }
 }
 
-function hasValidCustomEvalFile(customOptions?: Record<string, string | number | boolean>): boolean {
-  if (!customOptions) return false;
-  for (const [k, v] of Object.entries(customOptions)) {
-    if (k.toLowerCase() === 'evalfile' && typeof v === 'string') {
-      const trimmed = v.trim();
-      if (trimmed && trimmed !== '<embedded>' && fs.existsSync(trimmed)) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
-export function parseShamataStudioJson(line: string): ShamataStudioReport | null {
-  if (!line.startsWith(SHAMATA_JSON_PREFIX)) return null;
-  const raw = line.slice(SHAMATA_JSON_PREFIX.length).trim();
-  if (!raw.startsWith('{')) return null;
-  try {
-    const parsed = JSON.parse(raw) as Partial<ShamataStudioReport>;
-    if (
-      typeof parsed.sharpness !== 'number' ||
-      !Array.isArray(parsed.obj_wdl) ||
-      !Array.isArray(parsed.human_wdl)
-    ) {
-      return null;
-    }
-    return {
-      live: Boolean(parsed.live),
-      depth: typeof parsed.depth === 'number' ? parsed.depth : undefined,
-      sharpness: Math.max(0, Math.min(100, Math.round(parsed.sharpness))),
-      sharpness_label: String(parsed.sharpness_label || 'Balanced'),
-      obj_wdl: [
-        Number(parsed.obj_wdl[0] ?? 0),
-        Number(parsed.obj_wdl[1] ?? 0),
-        Number(parsed.obj_wdl[2] ?? 0),
-      ],
-      human_wdl: [
-        Number(parsed.human_wdl[0] ?? 0),
-        Number(parsed.human_wdl[1] ?? 0),
-        Number(parsed.human_wdl[2] ?? 0),
-      ],
-      engine_move: String(parsed.engine_move || ''),
-      human_move: String(parsed.human_move || ''),
-      human_mode: typeof parsed.human_mode === 'boolean' ? parsed.human_mode : undefined,
-      style: parsed.style ? String(parsed.style) : undefined,
-      time_pressure: typeof parsed.time_pressure === 'number' ? parsed.time_pressure : undefined,
-      eval_net: parsed.eval_net ? String(parsed.eval_net) : undefined,
-      tb_hit: typeof parsed.tb_hit === 'boolean' ? parsed.tb_hit : undefined,
-      move_budget_ms:
-        typeof parsed.move_budget_ms === 'number' && Number.isFinite(parsed.move_budget_ms)
-          ? parsed.move_budget_ms
-          : undefined,
-      ponder_hit: typeof parsed.ponder_hit === 'boolean' ? parsed.ponder_hit : undefined,
-      headline:
-        typeof parsed.headline === 'string' && parsed.headline.length > 0
-          ? parsed.headline
-          : undefined,
-      candidates: Array.isArray(parsed.candidates)
-        ? parsed.candidates.slice(0, 5).map((c) => ({
-            move: String(c.move || ''),
-            obj_cp: Number(c.obj_cp ?? 0),
-            practical_cp: Number(c.practical_cp ?? 0),
-            risk: Math.max(0, Math.min(100, Number(c.risk ?? 0))),
-            fragility: typeof c.fragility === 'number' ? Math.max(0, Math.min(100, c.fragility)) : undefined,
-            volatility_cp: typeof c.volatility_cp === 'number' ? c.volatility_cp : undefined,
-            depth_jump: Number(c.depth_jump ?? 0),
-            own_gap: typeof c.own_gap === 'number' ? c.own_gap : undefined,
-            opp_gap: Number(c.opp_gap ?? 0),
-            root_nodes: typeof c.root_nodes === 'number' ? c.root_nodes : undefined,
-            computer_move: Boolean(c.computer_move),
-            trades_queen: typeof c.trades_queen === 'boolean' ? c.trades_queen : undefined,
-            pv: Array.isArray(c.pv)
-              ? c.pv.filter((m): m is string => typeof m === 'string' && m.length > 0)
-              : undefined,
-            reason: c.reason ? String(c.reason) : undefined,
-          }))
-        : [],
-    };
-  } catch {
-    return null;
-  }
-}
-
-export interface DiscoveredEngine {
-  name: string;
-  path: string;
-}
-
-export interface BatchEvalRequestItem {
-  nodeId: string;
-  fen: string;
-}
-
-export interface BatchEvalResultItem {
-  nodeId: string;
-  fen: string;
-  scoreCp: number | null;
-  scoreMate: number | null;
-  bestMoveUci: string | null;
-  wdl?: [number, number, number];
-  pvUci?: string[];
-}
-
-export function parseUciInfoLine(
-  line: string,
-  turn: 'w' | 'b'
-): {
-  depth?: number;
-  seldepth?: number;
-  multipv?: number;
-  scoreCp?: number | null;
-  scoreMate?: number | null;
-  isBound?: boolean;
-  wdl?: [number, number, number];
-  nodes?: number;
-  nps?: number;
-  tbhits?: number;
-  hashfull?: number;
-  timeMs?: number;
-  uciMoves?: string[];
-} | null {
-  if (!line.startsWith('info ')) return null;
-  // Ignore pure string info lines
-  if (line.startsWith('info string ')) return null;
-
-  const tokens = line.trim().split(/\s+/);
-  let depth: number | undefined;
-  let seldepth: number | undefined;
-  let multipv: number | undefined;
-  let scoreCp: number | null | undefined;
-  let scoreMate: number | null | undefined;
-  let isBound = false;
-  let wdl: [number, number, number] | undefined;
-  let nodes: number | undefined;
-  let nps: number | undefined;
-  let tbhits: number | undefined;
-  let hashfull: number | undefined;
-  let timeMs: number | undefined;
-  let uciMoves: string[] | undefined;
-
-  const sign = turn === 'w' ? 1 : -1;
-
-  for (let i = 1; i < tokens.length; i++) {
-    const t = tokens[i];
-    switch (t) {
-      case 'depth':
-        depth = Number(tokens[++i]);
-        break;
-      case 'seldepth':
-        seldepth = Number(tokens[++i]);
-        break;
-      case 'multipv':
-        multipv = Number(tokens[++i]);
-        break;
-      case 'score': {
-        const kind = tokens[++i];
-        const rawVal = Number(tokens[++i]);
-        if (kind === 'cp' && Number.isFinite(rawVal)) {
-          scoreCp = rawVal * sign;
-          scoreMate = null;
-        } else if (kind === 'mate' && Number.isFinite(rawVal)) {
-          scoreMate = rawVal * sign;
-          scoreCp = null;
-        }
-        if (tokens[i + 1] === 'lowerbound' || tokens[i + 1] === 'upperbound') {
-          isBound = true;
-          i += 1;
-        }
-        break;
-      }
-      case 'wdl': {
-        const w = Number(tokens[++i]);
-        const d = Number(tokens[++i]);
-        const l = Number(tokens[++i]);
-        if (Number.isFinite(w) && Number.isFinite(d) && Number.isFinite(l)) {
-          wdl = turn === 'w' ? [w, d, l] : [l, d, w];
-        }
-        break;
-      }
-      case 'nodes':
-        nodes = Number(tokens[++i]);
-        break;
-      case 'nps':
-        nps = Number(tokens[++i]);
-        break;
-      case 'tbhits':
-        tbhits = Number(tokens[++i]);
-        break;
-      case 'hashfull':
-        hashfull = Number(tokens[++i]);
-        break;
-      case 'time':
-        timeMs = Number(tokens[++i]);
-        break;
-      case 'pv':
-        uciMoves = tokens.slice(i + 1);
-        i = tokens.length;
-        break;
-      default:
-        break;
-    }
-  }
-
-  return {
-    depth,
-    seldepth,
-    multipv,
-    scoreCp,
-    scoreMate,
-    isBound,
-    wdl,
-    nodes,
-    nps,
-    tbhits,
-    hashfull,
-    timeMs,
-    uciMoves,
-  };
-}
-
-export function resolveValidSyzygyPath(rawPath?: string): string | null {
-  if (!rawPath || !rawPath.trim()) return null;
-  const validDirs = rawPath
-    .split(path.delimiter)
-    .map((d) => d.trim())
-    .filter((d) => Boolean(d) && fs.existsSync(d));
-  if (validDirs.length === 0) return null;
-  return validDirs.join(path.delimiter);
-}
-
-export function resolveEffectivePlaySyzygyPath(
-  explicitSyzygyPath: string | undefined,
-  enginePath: string,
-  configuredEngines: Array<Pick<EngineConfig, 'path' | 'syzygyPath' | 'enabled' | 'name'>>
-): string | undefined {
-  const trimmedExplicit = typeof explicitSyzygyPath === 'string' ? explicitSyzygyPath.trim() : '';
-  if (trimmedExplicit) return trimmedExplicit;
-
-  const normalizedTarget = enginePath ? path.resolve(enginePath).toLowerCase() : '';
-  if (normalizedTarget) {
-    const byPath = configuredEngines.find(
-      (cfg) =>
-        Boolean(cfg.path) &&
-        path.resolve(cfg.path).toLowerCase() === normalizedTarget &&
-        Boolean(cfg.syzygyPath?.trim())
-    );
-    if (byPath?.syzygyPath?.trim()) return byPath.syzygyPath.trim();
-  }
-
-  const enabledFallback = configuredEngines.find(
-    (cfg) => cfg.enabled && Boolean(cfg.syzygyPath?.trim())
-  );
-  if (enabledFallback?.syzygyPath?.trim()) return enabledFallback.syzygyPath.trim();
-
-  const shamataFallback = configuredEngines.find(
-    (cfg) => /shamata/i.test(cfg.name || cfg.path || '') && Boolean(cfg.syzygyPath?.trim())
-  );
-  return shamataFallback?.syzygyPath?.trim() || undefined;
-}
-
-export function computeWarmWorkerSyzygyOptionUpdate(
-  rawSyzygyPath: string | undefined,
-  lastApplied: string | null
-): { shouldSendOption: boolean; optionValue: string; nextLastApplied: string | null } {
-  const desiredSyzygy = typeof rawSyzygyPath === 'string' ? rawSyzygyPath.trim() : '';
-  const validSyz = desiredSyzygy ? resolveValidSyzygyPath(desiredSyzygy) : null;
-  if (validSyz) {
-    if (lastApplied !== validSyz) {
-      return { shouldSendOption: true, optionValue: validSyz, nextLastApplied: validSyz };
-    }
-    return { shouldSendOption: false, optionValue: validSyz, nextLastApplied: lastApplied };
-  }
-  if (lastApplied) {
-    return { shouldSendOption: true, optionValue: '', nextLastApplied: '' };
-  }
-  return { shouldSendOption: false, optionValue: '', nextLastApplied: lastApplied };
-}
-
 class SingleUciProcess {
   public config: EngineConfig;
   private proc: ChildProcessWithoutNullStreams | null = null;
   private supportedOptions = new Map<string, string>(); // lowerCaseName -> exactOptionName
+  private evalFileDefaultIsEmbedded = false;
   private isUciInitialized = false;
   private isSearching = false;
   private isStopping = false;
@@ -492,11 +172,14 @@ class SingleUciProcess {
         this.onDirty();
       });
 
-      this.proc.on('exit', (code) => {
+      this.proc.on('exit', (code, signal) => {
         if (!this.disposed && this.config.enabled) {
           this.state.status = code === 0 ? 'idle' : 'error';
-          if (code !== 0 && code !== null) {
-            this.state.error = `Engine gestopt (code ${code})`;
+          if (isCpuInstructionCrash(code, signal)) {
+            this.state.error =
+              'Engine CPU incompatibility (SIGILL / 0xC000001D). Use a portable x86-64-v2 engine build without AVX2.';
+          } else if (code !== 0 && code !== null) {
+            this.state.error = `Engine stopped (code ${code})`;
           }
         }
         this.proc = null;
@@ -708,7 +391,11 @@ class SingleUciProcess {
         this.setOptionIfSupported(optName, typeof optVal === 'boolean' ? String(optVal) : optVal);
       }
     }
-    if (this.supportedOptions.has('evalfile') && !hasValidCustomEvalFile(this.config.customOptions)) {
+    if (
+      this.supportedOptions.has('evalfile') &&
+      !this.evalFileDefaultIsEmbedded &&
+      !hasValidCustomEvalFile(this.config.customOptions)
+    ) {
       const bundledNet = resolveBundledNnueEvalFile(this.config.path);
       if (bundledNet) {
         this.setOptionIfSupported('EvalFile', bundledNet);
@@ -761,11 +448,24 @@ class SingleUciProcess {
       return;
     }
 
+    if (line.startsWith(SHAMATA_CAPABILITIES_PREFIX)) {
+      const caps = parseShamataCapabilities(line);
+      if (caps) {
+        this.state.capabilities = caps;
+        if (caps.evalNet) this.evalFileDefaultIsEmbedded = true;
+        this.onDirty();
+      }
+      return;
+    }
+
     if (line.startsWith('option name ')) {
       const match = /^option name (.+?) type /.exec(line);
       if (match) {
         const optName = match[1].trim();
         this.supportedOptions.set(optName.toLowerCase(), optName);
+        if (optName.toLowerCase() === 'evalfile' && /default\s+<embedded>/i.test(line)) {
+          this.evalFileDefaultIsEmbedded = true;
+        }
       }
       return;
     }
@@ -898,6 +598,7 @@ class SingleUciProcess {
     this.onDirty();
 
     this.applyStudioAnalysisOptions();
+    this.send(`setoption name UCI_Chess960 value ${isChess960Fen(fen) ? 'true' : 'false'}`);
     this.send(`position fen ${fen}`);
     this.send(`go depth ${maxDepth}`);
   }
@@ -924,6 +625,7 @@ interface ActivePlayRequest {
   lastNps: number;
   lastPvUci: string[];
   lastPvBestMove: string | null;
+  lastStudioReport: ShamataStudioReport | null;
   canceled: boolean;
   softTimer: NodeJS.Timeout | null;
   hardTimer: NodeJS.Timeout | null;
@@ -937,6 +639,7 @@ interface ActivePlayRequest {
     pvUci?: string[];
     elapsedMs?: number;
     appliedElo?: number | null;
+    studioReport?: ShamataStudioReport | null;
     canceled?: boolean;
     error?: string;
   }) => void;
@@ -952,6 +655,7 @@ class PersistentUciPlayWorker {
   private enginePath = '';
   private uciReady = false;
   private supportedOptions = new Map<string, { exact: string; min?: number; max?: number }>();
+  private evalFileDefaultIsEmbedded = false;
   private lastEloApplied: number | null | undefined = undefined;
   private lastResolvedAppliedElo: number | null = null;
   private lastThreadsApplied: number | undefined = undefined;
@@ -987,6 +691,7 @@ class PersistentUciPlayWorker {
     pvUci?: string[];
     elapsedMs?: number;
     appliedElo?: number | null;
+    studioReport?: ShamataStudioReport | null;
     canceled?: boolean;
     error?: string;
   }> {
@@ -1041,7 +746,11 @@ class PersistentUciPlayWorker {
         this.setOption(lower, typeof v === 'boolean' ? String(v) : v);
       }
     }
-    if (this.supportedOptions.has('evalfile') && !hasValidCustomEvalFile(payload.customOptions)) {
+    if (
+      this.supportedOptions.has('evalfile') &&
+      !this.evalFileDefaultIsEmbedded &&
+      !hasValidCustomEvalFile(payload.customOptions)
+    ) {
       const bundledNet = resolveBundledNnueEvalFile(payload.enginePath);
       if (bundledNet) {
         this.setOption('evalfile', bundledNet);
@@ -1079,8 +788,12 @@ class PersistentUciPlayWorker {
       typeof payload.moveOverheadMs === 'number' && Number.isFinite(payload.moveOverheadMs)
         ? Math.max(0, Math.min(2000, Math.round(payload.moveOverheadMs)))
         : 0;
-    if (overheadMs > 0 && this.supportedOptions.has('move overhead')) {
-      this.setOption('move overhead', overheadMs);
+    if (overheadMs > 0) {
+      if (this.supportedOptions.has('moveoverhead')) {
+        this.setOption('moveoverhead', overheadMs);
+      } else if (this.supportedOptions.has('move overhead')) {
+        this.setOption('move overhead', overheadMs);
+      }
     }
     if (typeof payload.ponder === 'boolean' && this.supportedOptions.has('ponder')) {
       this.setOption('ponder', String(payload.ponder));
@@ -1133,6 +846,7 @@ class PersistentUciPlayWorker {
         lastNps: 0,
         lastPvUci: [],
         lastPvBestMove: null,
+        lastStudioReport: null,
         canceled: false,
         softTimer: null,
         hardTimer: null,
@@ -1163,6 +877,11 @@ class PersistentUciPlayWorker {
       const isInitial =
         payload.startFen.trim() ===
         'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+      const is960 = isChess960Fen(payload.startFen);
+      this.setOption('uci_chess960', is960 ? 'true' : 'false');
+      if (is960) {
+        this.setOption('ownbook', 'false');
+      }
       const posPrefix = isInitial ? 'position startpos' : `position fen ${payload.startFen}`;
       const movesPart =
         payload.uciMoves && payload.uciMoves.length > 0
@@ -1211,6 +930,7 @@ class PersistentUciPlayWorker {
     this.lastThreadsApplied = undefined;
     this.lastHashApplied = undefined;
     this.lastSyzygyPathApplied = null;
+    this.evalFileDefaultIsEmbedded = false;
     this.supportedOptions.clear();
     if (this.proc) {
       const p = this.proc;
@@ -1301,6 +1021,12 @@ class PersistentUciPlayWorker {
         const line = raw.trim();
         if (!line) return;
 
+        if (line.startsWith(SHAMATA_CAPABILITIES_PREFIX)) {
+          const caps = parseShamataCapabilities(line);
+          if (caps?.evalNet) this.evalFileDefaultIsEmbedded = true;
+          return;
+        }
+
         if (line.startsWith('option name ')) {
           const nameMatch = /^option name (.+?) type /.exec(line);
           if (nameMatch) {
@@ -1312,6 +1038,9 @@ class PersistentUciPlayWorker {
               min: minMatch ? Number(minMatch[1]) : undefined,
               max: maxMatch ? Number(maxMatch[1]) : undefined,
             });
+            if (exact.toLowerCase() === 'evalfile' && /default\s+<embedded>/i.test(line)) {
+              this.evalFileDefaultIsEmbedded = true;
+            }
           }
           return;
         }
@@ -1331,6 +1060,14 @@ class PersistentUciPlayWorker {
         if (line === 'readyok') {
           const waiters = this.readyWaiters.splice(0, this.readyWaiters.length);
           waiters.forEach((fn) => fn());
+          return;
+        }
+
+        if (line.startsWith(SHAMATA_JSON_PREFIX) && this.activeRequest) {
+          const parsedReport = parseShamataStudioJson(line);
+          if (parsedReport) {
+            this.activeRequest.lastStudioReport = parsedReport;
+          }
           return;
         }
 
@@ -1451,6 +1188,7 @@ class PersistentUciPlayWorker {
       pvUci: req.lastPvUci.length > 0 ? req.lastPvUci : undefined,
       elapsedMs,
       appliedElo: req.appliedElo,
+      studioReport: req.canceled ? null : req.lastStudioReport,
       canceled: req.canceled,
       error,
     });
@@ -1475,359 +1213,6 @@ class PersistentUciPlayWorker {
   }
 }
 
-class PersistentHorizonWorker {
-  private proc: ChildProcessWithoutNullStreams | null = null;
-  private enginePath = '';
-  private uciReady = false;
-  private options = new Map<string, string>();
-  private initPromise: Promise<void> | null = null;
-  private readyWaiters: Array<() => void> = [];
-  private idleTimer: NodeJS.Timeout | null = null;
-  private activeEval: {
-    turn: 'w' | 'b';
-    multiPv: number;
-    pvMap: Map<
-      number,
-      { uciMove: string; scoreCp: number | null; scoreMate: number | null; pvUci: string[] }
-    >;
-    softTimer: NodeJS.Timeout | null;
-    hardTimer: NodeJS.Timeout | null;
-    resolve: (
-      lines: Array<{
-        uciMove: string;
-        scoreCp: number | null;
-        scoreMate: number | null;
-        pvUci: string[];
-      }>
-    ) => void;
-  } | null = null;
-
-  public async evaluate(payload: {
-    enginePath: string;
-    fen: string;
-    multiPv: number;
-    movetimeMs: number;
-    threads?: number;
-    hash?: number;
-    syzygyPath?: string;
-    customOptions?: Record<string, string | number | boolean>;
-  }): Promise<
-    Array<{
-      uciMove: string;
-      scoreCp: number | null;
-      scoreMate: number | null;
-      pvUci: string[];
-    }>
-  > {
-    if (!fs.existsSync(payload.enginePath)) return [];
-    this.cancelCurrent();
-    if (this.idleTimer) {
-      clearTimeout(this.idleTimer);
-      this.idleTimer = null;
-    }
-
-    try {
-      await this.ensureStarted(payload.enginePath);
-    } catch {
-      return [];
-    }
-
-    if (payload.customOptions) {
-      for (const [k, v] of Object.entries(payload.customOptions)) {
-        if (v === undefined || v === null) continue;
-        const lower = k.toLowerCase();
-        if (
-          lower === 'uci_limitstrength' ||
-          lower === 'uci_elo' ||
-          lower === 'skill level' ||
-          lower === 'ownbook' ||
-          lower === 'multipv'
-        ) {
-          continue;
-        }
-        if (
-          lower === 'bookfile' &&
-          typeof v === 'string' &&
-          v.trim() &&
-          !fs.existsSync(v.trim())
-        ) {
-          continue;
-        }
-        if (
-          lower === 'evalfile' &&
-          typeof v === 'string' &&
-          v.trim() &&
-          v.trim() !== '<embedded>' &&
-          !fs.existsSync(v.trim())
-        ) {
-          continue;
-        }
-        this.setOption(lower, typeof v === 'boolean' ? String(v) : v);
-      }
-    }
-
-    if (this.options.has('evalfile') && !hasValidCustomEvalFile(payload.customOptions)) {
-      const bundledNet = resolveBundledNnueEvalFile(payload.enginePath);
-      if (bundledNet) {
-        this.setOption('evalfile', bundledNet);
-      }
-    }
-    this.setOption('ownbook', 'false');
-    this.setOption('uci_limitstrength', 'false');
-    this.setOption('threads', Math.max(1, Math.min(32, Math.round(payload.threads ?? 2))));
-    this.setOption('hash', Math.max(16, Math.min(1024, Math.round(payload.hash ?? 128))));
-    const clampedMpv = Math.max(1, Math.min(40, Math.round(payload.multiPv || 3)));
-    this.setOption('multipv', clampedMpv);
-    const validHorizonSyz = resolveValidSyzygyPath(payload.syzygyPath);
-    if (validHorizonSyz) {
-      this.setOption('syzygypath', validHorizonSyz);
-    }
-
-    const readyOk = await this.waitForReady(7000);
-    if (!readyOk) {
-      this.dispose();
-      return [];
-    }
-
-    const turn: 'w' | 'b' = payload.fen.trim().split(/\s+/)[1] === 'b' ? 'b' : 'w';
-    const movetime = Math.max(100, Math.min(15000, Math.round(payload.movetimeMs || 280)));
-
-    return new Promise((resolve) => {
-      const job: NonNullable<PersistentHorizonWorker['activeEval']> = {
-        turn,
-        multiPv: clampedMpv,
-        pvMap: new Map(),
-        softTimer: null,
-        hardTimer: null,
-        resolve: (lines) => {
-          this.armIdleRelease();
-          resolve(lines);
-        },
-      };
-      this.activeEval = job;
-
-      job.softTimer = setTimeout(() => {
-        if (this.activeEval === job) {
-          this.send('stop');
-        }
-      }, movetime + 1600);
-
-      job.hardTimer = setTimeout(() => {
-        if (this.activeEval === job) {
-          this.finishActiveEval();
-          this.dispose();
-        }
-      }, movetime + 4800);
-
-      this.send(`position fen ${payload.fen}`);
-      this.send(`go movetime ${movetime}`);
-    });
-  }
-
-  public cancelCurrent(): void {
-    if (!this.activeEval) return;
-    const job = this.activeEval;
-    this.activeEval = null;
-    if (job.softTimer) clearTimeout(job.softTimer);
-    if (job.hardTimer) clearTimeout(job.hardTimer);
-    this.send('stop');
-    job.resolve([]);
-  }
-
-  public dispose(): void {
-    if (this.idleTimer) {
-      clearTimeout(this.idleTimer);
-      this.idleTimer = null;
-    }
-    this.cancelCurrent();
-    this.readyWaiters.forEach((fn) => fn());
-    this.readyWaiters = [];
-    this.uciReady = false;
-    this.initPromise = null;
-    this.options.clear();
-    if (this.proc) {
-      const p = this.proc;
-      this.proc = null;
-      try {
-        p.stdin.write('quit\n');
-      } catch {
-        // ignore
-      }
-      setTimeout(() => {
-        try {
-          p.kill();
-        } catch {
-          // ignore
-        }
-      }, 120);
-    }
-    this.enginePath = '';
-  }
-
-  private armIdleRelease(): void {
-    if (this.idleTimer) clearTimeout(this.idleTimer);
-    this.idleTimer = setTimeout(() => {
-      this.idleTimer = null;
-      if (!this.activeEval) {
-        this.dispose();
-      }
-    }, 20000);
-  }
-
-  private finishActiveEval(): void {
-    const job = this.activeEval;
-    if (!job) return;
-    this.activeEval = null;
-    if (job.softTimer) clearTimeout(job.softTimer);
-    if (job.hardTimer) clearTimeout(job.hardTimer);
-    const list = Array.from(job.pvMap.entries())
-      .sort((a, b) => a[0] - b[0])
-      .map(([, v]) => v);
-    job.resolve(list);
-  }
-
-  private async ensureStarted(targetPath: string): Promise<void> {
-    if (this.proc && this.uciReady && this.enginePath.toLowerCase() === targetPath.toLowerCase()) {
-      return;
-    }
-    if (this.proc && this.enginePath.toLowerCase() !== targetPath.toLowerCase()) {
-      this.dispose();
-    }
-    if (this.initPromise && this.enginePath.toLowerCase() === targetPath.toLowerCase()) {
-      return this.initPromise;
-    }
-
-    this.enginePath = targetPath;
-    this.uciReady = false;
-    this.options.clear();
-
-    this.initPromise = new Promise<void>((resolve, reject) => {
-      const proc = spawn(targetPath, [], {
-        cwd: path.dirname(targetPath),
-        windowsHide: true,
-        stdio: ['pipe', 'pipe', 'pipe'],
-      });
-      this.proc = proc;
-
-      let settled = false;
-      const initTimeout = setTimeout(() => {
-        if (!settled) {
-          settled = true;
-          this.dispose();
-          reject(new Error('Horizon UCI init timed out.'));
-        }
-      }, 8000);
-
-      proc.on('error', (err) => {
-        clearTimeout(initTimeout);
-        if (!settled) {
-          settled = true;
-          this.dispose();
-          reject(err);
-        } else {
-          this.finishActiveEval();
-        }
-      });
-
-      proc.on('exit', () => {
-        clearTimeout(initTimeout);
-        if (this.proc === proc) {
-          this.proc = null;
-          this.uciReady = false;
-          this.initPromise = null;
-        }
-        if (this.activeEval) {
-          this.finishActiveEval();
-        }
-      });
-
-      const rl = readline.createInterface({ input: proc.stdout });
-      rl.on('line', (raw) => {
-        const line = raw.trim();
-        if (!line) return;
-        if (line.startsWith('option name ')) {
-          const m = /^option name (.+?) type /.exec(line);
-          if (m) this.options.set(m[1].trim().toLowerCase(), m[1].trim());
-          return;
-        }
-        if (line === 'uciok') {
-          clearTimeout(initTimeout);
-          this.uciReady = true;
-          if (!settled) {
-            settled = true;
-            resolve();
-          }
-          return;
-        }
-        if (line === 'readyok') {
-          const waiters = this.readyWaiters.splice(0, this.readyWaiters.length);
-          waiters.forEach((fn) => fn());
-          return;
-        }
-        if (line.startsWith('info ') && this.activeEval) {
-          const info = parseUciInfoLine(line, this.activeEval.turn);
-          if (info && !info.isBound && info.uciMoves && info.uciMoves.length > 0) {
-            const mpv = info.multipv ?? 1;
-            if (mpv <= this.activeEval.multiPv) {
-              this.activeEval.pvMap.set(mpv, {
-                uciMove: info.uciMoves[0],
-                scoreCp: info.scoreCp !== undefined ? info.scoreCp : null,
-                scoreMate: info.scoreMate !== undefined ? info.scoreMate : null,
-                pvUci: info.uciMoves.slice(0, 6),
-              });
-            }
-          }
-          return;
-        }
-        if (line.startsWith('bestmove ')) {
-          this.finishActiveEval();
-        }
-      });
-
-      this.send('uci');
-    });
-
-    return this.initPromise;
-  }
-
-  private setOption(lowerKey: string, value: string | number): void {
-    const exact = this.options.get(lowerKey);
-    if (!exact) return;
-    this.send(`setoption name ${exact} value ${value}`);
-  }
-
-  private waitForReady(timeoutMs: number): Promise<boolean> {
-    if (!this.proc) return Promise.resolve(false);
-    return new Promise((resolve) => {
-      let done = false;
-      const timer = setTimeout(() => {
-        if (!done) {
-          done = true;
-          resolve(false);
-        }
-      }, timeoutMs);
-      this.readyWaiters.push(() => {
-        if (!done) {
-          done = true;
-          clearTimeout(timer);
-          resolve(true);
-        }
-      });
-      this.send('isready');
-    });
-  }
-
-  private send(cmd: string): void {
-    if (!this.proc || !this.proc.stdin.writable) return;
-    const sanitized = cmd.replace(/[\r\n]+/g, ' ').trim();
-    if (!sanitized) return;
-    try {
-      this.proc.stdin.write(`${sanitized}\n`);
-    } catch {
-      // ignore
-    }
-  }
-}
 
 export class UciMultiEngineManager {
   private engines = new Map<string, SingleUciProcess>();
@@ -1977,6 +1362,7 @@ export class UciMultiEngineManager {
     pvUci?: string[];
     elapsedMs?: number;
     appliedElo?: number | null;
+    studioReport?: ShamataStudioReport | null;
     canceled?: boolean;
     error?: string;
   }> {
@@ -2086,7 +1472,7 @@ export class UciMultiEngineManager {
     const key = (payload.engineId || payload.enginePath).toLowerCase();
     let worker = this.horizonWorkers.get(key);
     if (!worker) {
-      worker = new PersistentHorizonWorker();
+      worker = new PersistentHorizonWorker(resolveBundledNnueEvalFile);
       this.horizonWorkers.set(key, worker);
     }
     return worker.evaluate(payload);
@@ -2121,6 +1507,7 @@ export class UciMultiEngineManager {
       this.activeBatchProc = proc;
 
       const options = new Map<string, string>();
+      let evalFileDefaultIsEmbedded = false;
       const results: BatchEvalResultItem[] = [];
       let index = 0;
       let currentTurn: 'w' | 'b' = 'w';
@@ -2158,6 +1545,7 @@ export class UciMultiEngineManager {
         currentWdl = undefined;
         currentPvUci = [];
 
+        proc.stdin.write(`setoption name UCI_Chess960 value ${isChess960Fen(item.fen) ? 'true' : 'false'}\n`);
         proc.stdin.write(`position fen ${item.fen}\n`);
         proc.stdin.write(`go movetime ${Math.max(80, movetimeMs)}\n`);
       };
@@ -2170,13 +1558,24 @@ export class UciMultiEngineManager {
       const rl = readline.createInterface({ input: proc.stdout });
       rl.on('line', (raw) => {
         const line = raw.trim();
+        if (line.startsWith(SHAMATA_CAPABILITIES_PREFIX)) {
+          const caps = parseShamataCapabilities(line);
+          if (caps?.evalNet) evalFileDefaultIsEmbedded = true;
+          return;
+        }
         if (line.startsWith('option name ')) {
           const m = /^option name (.+?) type /.exec(line);
-          if (m) options.set(m[1].trim().toLowerCase(), m[1].trim());
+          if (m) {
+            const lower = m[1].trim().toLowerCase();
+            options.set(lower, m[1].trim());
+            if (lower === 'evalfile' && /default\s+<embedded>/i.test(line)) {
+              evalFileDefaultIsEmbedded = true;
+            }
+          }
           return;
         }
         if (line === 'uciok') {
-          if (options.has('evalfile')) {
+          if (options.has('evalfile') && !evalFileDefaultIsEmbedded) {
             const bundledNet = resolveBundledNnueEvalFile(enginePath);
             if (bundledNet) {
               proc.stdin.write(`setoption name ${options.get('evalfile')} value ${bundledNet}\n`);
@@ -2280,250 +1679,3 @@ export class UciMultiEngineManager {
   }
 }
 
-export function scanDirectoryForUciEngines(rootDir: string): DiscoveredEngine[] {
-  if (!rootDir || !fs.existsSync(rootDir)) return [];
-
-  const found: DiscoveredEngine[] = [];
-  const skipDirNames = new Set(['winboard', 'observer', 'w32']);
-
-  function walk(dir: string, depth: number): void {
-    if (depth > 4) return;
-    let entries: fs.Dirent[];
-    try {
-      entries = fs.readdirSync(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-
-    for (const entry of entries) {
-      const fullPath = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
-        if (!skipDirNames.has(entry.name.toLowerCase())) {
-          walk(fullPath, depth + 1);
-        }
-      } else if (entry.isFile() && entry.name.toLowerCase().endsWith('.exe')) {
-        const lower = entry.name.toLowerCase();
-        if (
-          lower.includes('unins') ||
-          lower.includes('setup') ||
-          lower.includes('wcrafty') ||
-          lower.includes('w32')
-        ) {
-          continue;
-        }
-        found.push({
-          name: prettifyEngineName(entry.name),
-          path: fullPath,
-        });
-      }
-    }
-  }
-
-  walk(rootDir, 0);
-
-  // Prioritize Stockfish & Lc0 at the top
-  found.sort((a, b) => {
-    const score = (n: string) => {
-      const l = n.toLowerCase();
-      if (l.includes('stockfish')) return 0;
-      if (l.includes('lc0') || l.includes('leela')) return 1;
-      if (l.includes('deep')) return 2;
-      return 3;
-    };
-    return score(a.name) - score(b.name);
-  });
-
-  return found;
-}
-
-export function prettifyEngineName(fileName: string): string {
-  const base = fileName.replace(/\.exe$/i, '');
-  const lower = base.toLowerCase();
-  if (lower === 'shamata' || lower.startsWith('shamata-') || lower.startsWith('shamata_')) {
-    return 'Shamata';
-  }
-  if (lower.startsWith('stockfish')) {
-    return 'Stockfish (x64 NNUE)';
-  }
-  if (lower === 'lc0' || lower.startsWith('lc0')) {
-    return 'Leela Chess Zero (Lc0)';
-  }
-  return base.replace(/[-_]+/g, ' ');
-}
-
-/**
- * Parses a standard UCI `option name ... type ...` line into a typed descriptor.
- * Supports spin, check, combo (multiple var entries), string, and button options.
- */
-export function parseUciOptionLine(line: string): UciOptionDescriptor | null {
-  if (!line.startsWith('option name ')) return null;
-  const headerMatch = /^option name (.+?)\s+type\s+(check|spin|combo|string|button)(.*)$/.exec(
-    line.trim()
-  );
-  if (!headerMatch) return null;
-
-  const name = headerMatch[1].trim();
-  const type = headerMatch[2] as UciOptionDescriptor['type'];
-  const rest = headerMatch[3].trim();
-
-  if (type === 'button') {
-    return { name, type };
-  }
-
-  if (type === 'check') {
-    const defMatch = /\bdefault\s+(true|false)\b/i.exec(rest);
-    return {
-      name,
-      type,
-      defaultValue: defMatch ? defMatch[1].toLowerCase() === 'true' : false,
-    };
-  }
-
-  if (type === 'spin') {
-    const defMatch = /\bdefault\s+(-?\d+)/.exec(rest);
-    const minMatch = /\bmin\s+(-?\d+)/.exec(rest);
-    const maxMatch = /\bmax\s+(-?\d+)/.exec(rest);
-    return {
-      name,
-      type,
-      defaultValue: defMatch ? Number(defMatch[1]) : 0,
-      min: minMatch ? Number(minMatch[1]) : undefined,
-      max: maxMatch ? Number(maxMatch[1]) : undefined,
-    };
-  }
-
-  if (type === 'string') {
-    const defMatch = /\bdefault\s*(.*)$/.exec(rest);
-    const rawDef = defMatch ? defMatch[1].trim() : '';
-    return {
-      name,
-      type,
-      defaultValue: rawDef === '<empty>' ? '' : rawDef,
-    };
-  }
-
-  if (type === 'combo') {
-    const vars: string[] = [];
-    let defaultValue = '';
-    const parts = rest.split(/\s+\bvar\b\s+/);
-    if (parts.length > 0) {
-      const defMatch = /\bdefault\s+(.+)$/.exec(parts[0].trim());
-      if (defMatch) defaultValue = defMatch[1].trim();
-      for (let i = 1; i < parts.length; i++) {
-        const v = parts[i].trim();
-        if (v) vars.push(v);
-      }
-    }
-    return {
-      name,
-      type,
-      defaultValue,
-      vars,
-    };
-  }
-
-  return null;
-}
-
-/**
- * Probes any local UCI executable by running `uci` and collecting `id name`, `id author`, and all options.
- */
-export async function probeUciEngine(exePath: string): Promise<ProbedUciEngine> {
-  if (!exePath || !fs.existsSync(exePath)) {
-    return {
-      ok: false,
-      path: exePath,
-      options: [],
-      error: `Executable not found: ${exePath}`,
-    };
-  }
-
-  return new Promise((resolve) => {
-    let settled = false;
-    let detectedName: string | undefined;
-    let detectedAuthor: string | undefined;
-    const options: UciOptionDescriptor[] = [];
-
-    let proc: ChildProcessWithoutNullStreams;
-    try {
-      proc = spawn(exePath, [], {
-        cwd: path.dirname(exePath),
-        windowsHide: true,
-        stdio: ['pipe', 'pipe', 'pipe'],
-      });
-    } catch (err) {
-      resolve({
-        ok: false,
-        path: exePath,
-        options: [],
-        error: err instanceof Error ? err.message : String(err),
-      });
-      return;
-    }
-
-    const done = (ok: boolean, error?: string) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      try {
-        proc.stdin.write('quit\n');
-      } catch {
-        // ignore
-      }
-      setTimeout(() => {
-        try {
-          proc.kill();
-        } catch {
-          // ignore
-        }
-      }, 150);
-      resolve({
-        ok,
-        path: exePath,
-        detectedName,
-        detectedAuthor,
-        options,
-        error,
-      });
-    };
-
-    const timer = setTimeout(() => {
-      done(false, 'Engine did not respond with uciok within 6 seconds (not a UCI engine?).');
-    }, 6000);
-
-    proc.on('error', (err) => done(false, err.message));
-    proc.on('exit', (code) => {
-      if (!settled) {
-        done(false, `Engine exited early with code ${code ?? 'unknown'}.`);
-      }
-    });
-
-    const rl = readline.createInterface({ input: proc.stdout });
-    rl.on('line', (raw) => {
-      const line = raw.trim();
-      if (!line) return;
-      if (line.startsWith('id name ')) {
-        detectedName = line.slice('id name '.length).trim();
-        return;
-      }
-      if (line.startsWith('id author ')) {
-        detectedAuthor = line.slice('id author '.length).trim();
-        return;
-      }
-      if (line.startsWith('option name ')) {
-        const parsed = parseUciOptionLine(line);
-        if (parsed) options.push(parsed);
-        return;
-      }
-      if (line === 'uciok') {
-        done(true);
-      }
-    });
-
-    try {
-      proc.stdin.write('uci\n');
-    } catch (err) {
-      done(false, err instanceof Error ? err.message : String(err));
-    }
-  });
-}

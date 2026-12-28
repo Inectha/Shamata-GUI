@@ -13,6 +13,9 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   verify:
     name: Typecheck, Build, Tests & Release Guards
@@ -100,8 +103,7 @@ jobs:
             $p.Dispose()
           }
           if ($exitCode -eq -1073741795 -or $exitCode -eq 3221225501) {
-            Write-Warning "::warning::Bundled shamata.exe hit 0xC000001D (STATUS_ILLEGAL_INSTRUCTION) on CI runner CPU. Rebuild with RUSTFLAGS='-C target-cpu=x86-64-v2'."
-            exit 0
+            throw "Bundled shamata.exe hit 0xC000001D (STATUS_ILLEGAL_INSTRUCTION) on CI runner CPU. Rebuild with RUSTFLAGS='-C target-cpu=x86-64-v2'."
           }
           if ($timedOut) {
             throw "Timed out waiting for bestmove from bundled engine (stderr: $($stderrTask.Result))"
@@ -119,6 +121,9 @@ jobs:
             throw "Bundled engine SHAMATA_JSON missing v2 fields"
           }
           Write-Output "OK: SHAMATA_JSON 2.0 verified ($bestMove)"
+
+      - name: Playwright E2E Smoke & Theme Contrast
+        run: npx playwright test --timeout=180000 --retries=1 tests/e2e/specs/01-board-and-sparring.spec.ts tests/e2e/specs/09-visual-themes-and-contrast.spec.ts
 
       - name: PM Status & Bundled Engine Audit
         shell: pwsh

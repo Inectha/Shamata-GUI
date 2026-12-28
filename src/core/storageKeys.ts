@@ -23,6 +23,7 @@ export const STORAGE_KEYS = {
   EBOARD_SETTINGS: 'shamata.eboard.settings.v1',
   ONLINE_IMPORT_PREFS: 'shamata.onlineImportPrefs.v1',
   SHOW_BOARD_MOVE_BADGE: 'shamata.showBoardMoveBadge.v1',
+  EXPERIENCE_MODE: 'shamata.experienceMode.v1',
 } as const;
 
 export type StudioTargetMode =

@@ -443,6 +443,33 @@ export const StyleErrorReportPanel: React.FC<StyleErrorReportPanelProps> = ({
             );
           })}
         </div>
+
+        {/* Multi-game recurring error-pattern summary strip (phase x clock-bucket) */}
+        <div
+          data-testid="style-report-error-patterns"
+          className="mt-2 rounded-[var(--sh-radius-btn,3px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-2 py-1.5 text-[10.5px] text-[var(--sh-text-secondary)]"
+        >
+          {(() => {
+            const troubleCells = report.phaseClockGrid.filter(
+              (c) => c.clockBucket === 'trouble' && c.accuracy !== null
+            );
+            const worst = troubleCells.sort((a, b) => (a.accuracy ?? 100) - (b.accuracy ?? 100))[0];
+            if (!worst) {
+              return lang === 'nl'
+                ? `Geen kritiek tijdnood-lek gedetecteerd over ${report.totalGames} partijen.`
+                : `No recurring scramble spike detected across ${report.totalGames} games.`;
+            }
+            const phaseText =
+              worst.phase === 'opening'
+                ? t(lang, 'diagPhaseOpening')
+                : worst.phase === 'middlegame'
+                  ? t(lang, 'diagPhaseMiddlegame')
+                  : t(lang, 'diagPhaseEndgame');
+            return lang === 'nl'
+              ? `Terugkerend patroon (${report.totalGames} partijen): ${phaseText} in tijdnood (${Math.round(worst.accuracy ?? 0)}% nauwkeurigheid).`
+              : `Recurring pattern (${report.totalGames} games): ${phaseText} under time trouble (${Math.round(worst.accuracy ?? 0)}% accuracy).`;
+          })()}
+        </div>
       </div>
 
       {/* Footer Action Bar (40px) */}

@@ -1,9 +1,16 @@
-/** Strictly limited to rc.1 supported adapters (Millennium/DGT Serial are rc.2 Out-of-Scope). */
-export type EBoardAdapterId = 'virtual' | 'dgt-livechess' | 'chessnut-hid';
+/** Supported E-Board adapters (WebSerial & WebBluetooth adapters are Experimental). */
+export type EBoardAdapterId =
+  | 'virtual'
+  | 'dgt-livechess'
+  | 'chessnut-hid'
+  | 'millennium-chesslink'
+  | 'dgt-serial'
+  | 'chessnut-ble'
+  | 'dgt-pegasus-ble';
 
 export type EBoardTier = 'simulator' | 'experimental' | 'community-verified';
 
-export type EBoardTransport = 'virtual' | 'ws-bridge' | 'webhid';
+export type EBoardTransport = 'virtual' | 'ws-bridge' | 'webhid' | 'webserial' | 'webbluetooth';
 
 export type EBoardConnectionState =
   | 'DISCONNECTED'
@@ -168,6 +175,14 @@ export interface EBoardSquareDiff {
   actualPiece?: string;
 }
 
+export interface EBoardCastleMetadata {
+  kingFrom: string;
+  rookFrom: string;
+  kingTo: string;
+  rookTo: string;
+  side: 'king' | 'queen';
+}
+
 export interface EBoardResolvedMove {
   from: string;
   to: string;
@@ -177,6 +192,7 @@ export interface EBoardResolvedMove {
   isCapture: boolean;
   isCastle: boolean;
   isEnPassant: boolean;
+  castleMeta?: EBoardCastleMetadata;
   nextFen: string;
 }
 

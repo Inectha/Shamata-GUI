@@ -32,6 +32,8 @@ export interface SpoilerLockState {
   hideRefutationArrows: boolean;
   hideAnalysisInsights: boolean;
   hideRawTelemetry: boolean;
+  hidePieceEval: boolean;
+  suppressLiveRegion: boolean;
   allowedLedIntents: ReadonlyArray<EBoardLedIntent>;
 }
 
@@ -76,6 +78,8 @@ export function computeSpoilerLockState(input: SpoilerLockInput): SpoilerLockSta
     hideRefutationArrows: evalSpoilerLocked,
     hideAnalysisInsights: evalSpoilerLocked,
     hideRawTelemetry: evalSpoilerLocked,
+    hidePieceEval: evalSpoilerLocked,
+    suppressLiveRegion: evalSpoilerLocked,
     allowedLedIntents: evalSpoilerLocked ? SPOILER_LOCKED_LED_INTENTS : UNLOCKED_LED_INTENTS,
   };
 }

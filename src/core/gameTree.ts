@@ -26,6 +26,7 @@ import {
   playSanOnFen,
   playUciOnFen,
 } from './chessRules';
+import { isChess960Game } from './chess960';
 import { isOpeningBookFen } from './openings';
 
 export interface NagDefinition {
@@ -118,7 +119,10 @@ export function addMoveAtNode(
   const target = tree.nodes[targetNodeId];
   if (!target) return null;
 
-  const played = playMoveOnFen(target.fen, from, to, promotion);
+  const variant960 = isChess960Game(tree.headers, tree.nodes[tree.rootId]?.fen)
+    ? 'chess960'
+    : 'standard';
+  const played = playMoveOnFen(target.fen, from, to, promotion, variant960);
   if (!played) return null;
 
   const existingChildId = target.children.find(
@@ -834,9 +838,13 @@ export function exportTreeToPgn(tree: GameTree): string {
   }
 
   const root = tree.nodes[tree.rootId];
+  const is960 = isChess960Game(tree.headers, root?.fen);
   if (root && root.fen !== INITIAL_FEN) {
     headersMap.set('SetUp', '1');
     headersMap.set('FEN', root.fen);
+  }
+  if (is960) {
+    headersMap.set('Variant', 'Chess960');
   }
 
   const pgnRoot = new PgnTreeNode<PgnNodeData>();
@@ -1049,11 +1057,14 @@ export function classifyGameEvaluations(
         const nonMoveQualityNags = node.nags.filter((c) => c < 1 || c > 6);
         const withoutErrorNags = () => node.nags.filter((c) => c !== 2 && c !== 4 && c !== 6);
 
+        const is960Review = isChess960Game(tree.headers, tree.nodes[tree.rootId]?.fen);
         const isKnownBook =
-          isOpeningBookFen(node.fen) ||
-          Boolean(options?.bookFens?.has(normalizeEpd(node.fen)));
+          !is960Review &&
+          (isOpeningBookFen(node.fen) ||
+            Boolean(options?.bookFens?.has(normalizeEpd(node.fen))));
 
         const isBookMove =
+          !is960Review &&
           (node.ply <= 6 || (isKnownBook && moverWinBefore <= 68)) &&
           moverWinAfter >= 42 &&
           winLoss < 14;
