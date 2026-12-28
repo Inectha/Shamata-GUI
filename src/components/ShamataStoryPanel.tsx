@@ -2,8 +2,18 @@ import { AlertTriangle, BookOpenText, CheckCircle2, Cpu, Sparkles } from 'lucide
 import React, { useMemo } from 'react';
 import { computeEngineDisagreement } from '../core/gmMetrics';
 import { isShamataEngineConfig } from '../core/shamataProfiles';
-import { buildShamataMoveStory } from '../core/shamataStory';
+import { buildShamataMoveStory, type CandidateBadgeKind } from '../core/shamataStory';
 import type { EngineConfig, EngineLiveState, LanguageId } from '../types/chess';
+
+function candidateBadgeClasses(kind: CandidateBadgeKind): string {
+  if (kind === 'human') {
+    return 'border-2 border-dashed border-[var(--sh-status-info)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-primary)]';
+  }
+  if (kind === 'engine' || kind === 'both') {
+    return 'border-2 border-[var(--sh-accent-text)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-primary)]';
+  }
+  return 'border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] text-[var(--sh-text-muted)]';
+}
 
 export interface ShamataStoryPanelProps {
   lang: LanguageId;
@@ -36,10 +46,29 @@ export const ShamataStoryPanel: React.FC<ShamataStoryPanelProps> = ({
     );
   }, [engineConfigs, engineStates, fen, lang]);
 
+  const shamataLinesForFen = useMemo(() => {
+    if (!shamataState || shamataState.fen !== fen || shamataState.isThreatSearch) return undefined;
+    return shamataState.lines;
+  }, [shamataState, fen]);
+
+  const boardNumberedLines = useMemo(() => {
+    const primaryCfg = engineConfigs.find((c) => c.enabled);
+    if (primaryCfg) {
+      const primarySt = engineStates.find(
+        (s) => s.engineId === primaryCfg.id && s.fen === fen && !s.isThreatSearch && s.lines.length > 0
+      );
+      if (primarySt) return primarySt.lines;
+    }
+    return shamataLinesForFen;
+  }, [engineConfigs, engineStates, fen, shamataLinesForFen]);
+
   const report = shamataState?.studioReport ?? null;
   const story = useMemo(
-    () => (report ? buildShamataMoveStory(report, fen, lang, shamataState?.lines) : null),
-    [report, fen, lang, shamataState?.lines]
+    () =>
+      report
+        ? buildShamataMoveStory(report, fen, lang, shamataLinesForFen, boardNumberedLines)
+        : null,
+    [report, fen, lang, shamataLinesForFen, boardNumberedLines]
   );
 
   if (!story) {
@@ -110,8 +139,29 @@ export const ShamataStoryPanel: React.FC<ShamataStoryPanelProps> = ({
                 onClick={() => cs.moveUci && onPlayUciMove?.(cs.moveUci)}
                 className="flex w-full items-start gap-2 rounded-[var(--sh-radius-card,4px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-3 py-2 text-left transition hover:border-[var(--sh-border-strong)] hover:bg-[var(--sh-bg-elevated)]"
               >
-                <span className="mt-0.5 shrink-0 font-mono text-xs font-bold tabular-nums text-[var(--sh-accent-text)]">
-                  {idx + 1}.
+                <span
+                  data-testid={`story-candidate-badge-${idx}`}
+                  data-badge-kind={cs.badgeKind}
+                  title={
+                    cs.badgeKind === 'human'
+                      ? isNl
+                        ? 'Praktische menselijke zet (H-pijl op het bord)'
+                        : 'Practical human choice (H arrow on board)'
+                      : cs.badgeKind === 'both'
+                        ? isNl
+                          ? 'Objectieve & praktische voorkeur'
+                          : 'Objective & practical choice'
+                        : cs.badgeKind === 'engine'
+                          ? isNl
+                            ? `Objectieve MultiPV #${cs.multiPvRank} pijl op het bord`
+                            : `Objective MultiPV #${cs.multiPvRank} arrow on board`
+                          : undefined
+                  }
+                  className={`mt-0.5 inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full px-1 font-mono text-[10.5px] leading-none font-bold tabular-nums ${candidateBadgeClasses(
+                    cs.badgeKind
+                  )}`}
+                >
+                  {cs.boardBadge}
                 </span>
                 <div className="min-w-0 flex-1 text-[11.5px] leading-relaxed text-[var(--sh-text-secondary)]">
                   {cs.summary}

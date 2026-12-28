@@ -380,4 +380,72 @@ test.describe('02 — Workspace Presets, Command Palette & Layout Audit', () => 
       await session.close();
     }
   });
+
+  test('regression v3.0.1: moved piece stays centered in target square across workspace & Focus switches', async () => {
+    const session = await launchShamata({ viewport: { width: 1280, height: 720 } });
+    try {
+      const { page } = session;
+      await session.dismissWelcomeModal();
+
+      // Play 1. e4 so lastMove (e2->e4) is active
+      await page.locator('[data-square="e2"]').dispatchEvent('pointerdown', { button: 0 });
+      await page.locator('[data-square="e4"]').dispatchEvent('pointerdown', { button: 0 });
+      await expect(page.locator('[data-square="e4"] svg').first()).toBeVisible();
+
+      const assertPieceCentered = async (label: string) => {
+        await page.waitForTimeout(260);
+        const metrics = await page.evaluate(() => {
+          const sq = document.querySelector('[data-square="e4"]');
+          const piece = sq?.querySelector('svg');
+          if (!sq || !piece) return null;
+          const sr = sq.getBoundingClientRect();
+          const pr = piece.getBoundingClientRect();
+          const sqCx = sr.left + sr.width / 2;
+          const sqCy = sr.top + sr.height / 2;
+          const pCx = pr.left + pr.width / 2;
+          const pCy = pr.top + pr.height / 2;
+          const parent = piece.parentElement as HTMLElement | null;
+          return {
+            dx: Math.abs(pCx - sqCx),
+            dy: Math.abs(pCy - sqCy),
+            transform: parent ? getComputedStyle(parent).transform : '',
+          };
+        });
+        expect(metrics, `e4 piece missing after ${label}`).not.toBeNull();
+        expect(metrics!.dx, `horizontal drift after ${label}`).toBeLessThanOrEqual(4);
+        expect(metrics!.dy, `vertical drift after ${label}`).toBeLessThanOrEqual(4);
+      };
+
+      await assertPieceCentered('initial move 1. e4');
+
+      // Switch to Prep workspace and back to Analysis
+      await page.getByTestId('pillar-btn-prep').click();
+      await assertPieceCentered('switch to Prep');
+      await page.getByTestId('pillar-btn-analysis').click();
+      await assertPieceCentered('switch back to Analysis');
+
+      // Toggle Focus Mode on (resizes board immediately) and capture Light PNG
+      await page.keyboard.press('F11');
+      await expect(page.getByTestId('topbar-focus-btn')).toHaveAttribute('aria-pressed', 'true');
+      await assertPieceCentered('enter Focus 1280x720');
+      expect(await session.auditLayoutOverflow()).toEqual([]);
+      await page.screenshot({ path: 'test-results/v301-focus-light-1280x720.png' });
+
+      // Exit Focus, switch to Dark theme at 1400x900, re-enter Focus and verify
+      await page.getByTestId('exit-focus-pill').click();
+      await expect(page.getByTestId('topbar-focus-btn')).toHaveAttribute('aria-pressed', 'false');
+      await page.setViewportSize({ width: 1400, height: 900 });
+      await page.evaluate(() => {
+        document.documentElement.setAttribute('data-theme', 'dark');
+        document.documentElement.setAttribute('data-tone', 'warm');
+      });
+      await assertPieceCentered('Dark 1400x900');
+      expect(await session.auditLayoutOverflow()).toEqual([]);
+      await page.screenshot({ path: 'test-results/v301-analysis-dark-1400x900.png' });
+
+      session.assertNoRuntimeErrors();
+    } finally {
+      await session.close();
+    }
+  });
 });

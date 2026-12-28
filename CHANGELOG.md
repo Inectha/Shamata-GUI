@@ -2,6 +2,13 @@
 
 All notable changes to **Shamata** are documented in this file.
 
+## [3.0.1] — 2026-12-28
+
+### Hotfix — Studio Arrow Badges, Board Slide Animation & Live Game Clocks
+- **Synchronized Board Arrow Badges ↔ Shamata Studio (`src/core/shamataStory.ts`, `src/components/{ShamataStoryPanel,ShamataStudioPanel,UnifiedInsightPanel,ChessBoardPanel}.tsx`):** `Position Story` and `Why These Moves Matter` now share the exact live `MultiPV` arrow badges (`1`, `2`, `3`, dashed `H`, or combined `1·H` when they overlap) and follow live `MultiPV 1` whenever it overtakes an older `SHAMATA_JSON` snapshot, eliminating mismatched move numbering between the board, *Engines Disagree*, and Studio narrative.
+- **Frozen Piece Fix on Workspace / Focus Switch (`src/components/ChessBoardPanel.tsx`):** Fixed the `slidePhase` `requestAnimationFrame` race condition where remounting or resizing the board (via `ResizeObserver` during workspace switches or Focus Mode `F11`) cancelled the RAF cleanup and left the `lastMove.to` piece stranded off-square. `prevLastMoveKeyRef` now initializes from mount props, resize/flip/focus changes immediately reset `slidePhase`, and a double-RAF + `180ms` watchdog guarantees cleanup.
+- **Live 1-Second Ticking Game Clocks (`src/core/liveBroadcasts.ts`, `src/hooks/{useLiveBroadcast,useLichessBotController}.ts`, `src/components/{StudioDockPanels,LichessBotPanel}.tsx`, `electron/lichessBot.ts`):** Added lightweight anchored 1-second clock interpolation for ongoing Live Broadcast games (main board + `LiveBroadcastStrip` mini-boards) and active Lichess Bot games (`clockUpdatedAt`), while pausing cleanly on *Paused*/*Finished*/ply 0 and preserving static historical `[%clk]` times whenever stepping back from the live tip (`Shadow Sync`).
+
 ## [3.0.0] — 2026-12-28
 
 > **Shamata 3.0 Flagship Overview (upgrading from `v2.3.2`):** This release rolls together five milestones into one free, offline-first chess studio: **Studio `1.0.0`** (normalized Piece Surplus X-Ray, live threat overlay, distinct solid-vs-dashed Best-vs-Human arrows, and enum-driven EN/NL Story), **`Standard ↔ Pro` mode + Arena Personas & silent post-game Mind-Replay**, **Desktop & Physical 4-Square E-Board Chess960** (`#0–959`, `X-FEN`, native `K×R`), **Museum Card PNG & Spoiler-Free Coach Worksheet**, **clean-room `Atelier Minimal` 9th piece set**, **Pro-Workflows** (Anti-Prep Health, 3–4 Live Broadcast Grid, sequential Horizon Batch Queue, 20–50 game error patterns & TLS/LAN-guarded Remote UCI), and **honest `Experimental` WebSerial & Web Bluetooth E-Board adapters**.

@@ -26,7 +26,9 @@ import {
 import { makeSquare, squareFile, squareRank } from 'chessops';
 import {
   computeBroadcastAlerts,
+  computeInterpolatedBroadcastClock,
   extractBroadcastGameLastFen,
+  extractBroadcastGameSnapshot,
   extractLatestBroadcastClocks,
   fetchActiveBroadcasts,
   fetchBroadcastRoundGames,
@@ -39,6 +41,7 @@ import {
   validateLivePgnUrl,
   type BroadcastAlert,
   type BroadcastBoardGame,
+  type BroadcastClockAnchor,
   type BroadcastTournamentStatus,
   type BroadcastTournamentSummary,
 } from '../core/liveBroadcasts';
@@ -302,6 +305,8 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
   const [liveClocksByGameId, setLiveClocksByGameId] = useState<Record<string, LiveClocksState>>({});
   const liveClocksByGameIdRef = useRef<Record<string, LiveClocksState>>({});
   liveClocksByGameIdRef.current = liveClocksByGameId;
+  const clockAnchorsRef = useRef<Map<string, BroadcastClockAnchor>>(new Map());
+  const prevFollowLiveRef = useRef<boolean>(true);
   const dgtWsAdapterRef = useRef<DgtLiveChessAdapter | null>(null);
   const dgtWsUnsubRef = useRef<(() => void) | null>(null);
   const dgtWsTablesRef = useRef<EBoardLiveChessTableInfo[]>([]);
@@ -361,15 +366,28 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
   }, []);
 
   const baseAlerts = useMemo(() => computeBroadcastAlerts(games, undefined, lang), [games, lang]);
-  const alerts = useMemo(() => {
-    const flagAlerts: BroadcastAlert[] = [];
+  const flaggedGamesKey = useMemo(() => {
+    const parts: string[] = [];
     for (const [gameId, clk] of Object.entries(liveClocksByGameId)) {
-      if (clk.flagFallen !== 'w' && clk.flagFallen !== 'b') continue;
+      if (clk.flagFallen === 'w' || clk.flagFallen === 'b') {
+        parts.push(`${gameId}:${clk.flagFallen}`);
+      }
+    }
+    return parts.sort().join('|');
+  }, [liveClocksByGameId]);
+  const alerts = useMemo(() => {
+    if (!flaggedGamesKey) return baseAlerts;
+    const flagAlerts: BroadcastAlert[] = [];
+    for (const entry of flaggedGamesKey.split('|')) {
+      const sep = entry.lastIndexOf(':');
+      if (sep <= 0) continue;
+      const gameId = entry.slice(0, sep);
+      const side = entry.slice(sep + 1) as 'w' | 'b';
       const g = games.find((item) => item.id === gameId);
       const white = g?.white ?? 'White';
       const black = g?.black ?? 'Black';
       const sideName =
-        clk.flagFallen === 'w'
+        side === 'w'
           ? isNl
             ? 'Wit'
             : 'White'
@@ -377,7 +395,7 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
             ? 'Zwart'
             : 'Black';
       flagAlerts.push({
-        id: `${gameId}:flag:${clk.flagFallen}`,
+        id: `${gameId}:flag:${side}`,
         gameId,
         white,
         black,
@@ -387,14 +405,14 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
         detail: isNl
           ? `${sideName} door de vlag (${white} – ${black})`
           : `${sideName} flag fallen (${white} – ${black})`,
-        side: clk.flagFallen,
+        side,
         clockSeconds: 0,
         dramaScore: 100,
       });
     }
     if (flagAlerts.length === 0) return baseAlerts;
     return [...flagAlerts, ...baseAlerts];
-  }, [baseAlerts, liveClocksByGameId, games, isNl]);
+  }, [baseAlerts, flaggedGamesKey, games, isNl]);
 
   const activeTour = useMemo(() => {
     const pool = remoteTours ?? tournaments;
@@ -457,6 +475,7 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
       setDgtWsTables([]);
       dgtWsTableTreesRef.current.clear();
     }
+    clockAnchorsRef.current.clear();
     setGames([]);
     setLiveClocks(null);
     setLiveClocksByGameId({});
@@ -1468,6 +1487,123 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
     watchedFilePath,
   ]);
 
+  // Sync anchored clock entries when games update (non-DGT-WS)
+  useEffect(() => {
+    if (sourceKind !== 'dgt-ws') {
+      const nowMs = Date.now();
+      const anchors = clockAnchorsRef.current;
+      const activeIds = new Set<string>();
+      for (const g of games) {
+        activeIds.add(g.id);
+        const snap = extractBroadcastGameSnapshot(g);
+        const hasClock = snap.whiteClockSec !== null || snap.blackClockSec !== null;
+        if (!hasClock) {
+          anchors.delete(g.id);
+          continue;
+        }
+        const signature = `${snap.plyCount}|${snap.whiteClock ?? ''}|${snap.blackClock ?? ''}|${snap.activeTurn}|${snap.isOngoing ? '1' : '0'}`;
+        const prev = anchors.get(g.id);
+        if (!prev || prev.signature !== signature) {
+          anchors.set(g.id, {
+            signature,
+            ...(snap.whiteClockSec !== null
+              ? { whiteBaseMs: Math.round(snap.whiteClockSec * 1000) }
+              : {}),
+            ...(snap.blackClockSec !== null
+              ? { blackBaseMs: Math.round(snap.blackClockSec * 1000) }
+              : {}),
+            activeTurn: snap.activeTurn,
+            ongoing: snap.isOngoing,
+            plyCount: snap.plyCount,
+            receivedAtMs: nowMs,
+          });
+        }
+      }
+      for (const id of Array.from(anchors.keys())) {
+        if (!activeIds.has(id)) anchors.delete(id);
+      }
+
+      const nextMap: Record<string, LiveClocksState> = {};
+      for (const [id, anchor] of anchors.entries()) {
+        const interp = computeInterpolatedBroadcastClock(anchor, nowMs, followLive);
+        if (interp.white || interp.black) {
+          nextMap[id] = interp;
+        }
+      }
+      setLiveClocksByGameId(nextMap);
+      if (activeGameIdRef.current && nextMap[activeGameIdRef.current]) {
+        setLiveClocks(nextMap[activeGameIdRef.current]);
+      }
+    }
+  }, [games, sourceKind, followLive]);
+
+  // 1-second live clock interpolation ticker for non-DGT-WS broadcasts (zero PGN parsing!)
+  useEffect(() => {
+    if (sourceKind === 'dgt-ws' || games.length === 0) {
+      prevFollowLiveRef.current = followLive;
+      return;
+    }
+
+    const wasFollowing = prevFollowLiveRef.current;
+    prevFollowLiveRef.current = followLive;
+    const nowMs = Date.now();
+
+    if (wasFollowing && !followLive) {
+      // Snap remaining ms when pausing so clocks freeze in place without jumping backwards
+      for (const [id, anchor] of clockAnchorsRef.current.entries()) {
+        const interp = computeInterpolatedBroadcastClock(anchor, nowMs, true);
+        clockAnchorsRef.current.set(id, {
+          ...anchor,
+          ...(interp.whiteMs !== undefined ? { whiteBaseMs: interp.whiteMs } : {}),
+          ...(interp.blackMs !== undefined ? { blackBaseMs: interp.blackMs } : {}),
+          receivedAtMs: nowMs,
+        });
+      }
+      const nextMap: Record<string, LiveClocksState> = {};
+      for (const [id, anchor] of clockAnchorsRef.current.entries()) {
+        const interp = computeInterpolatedBroadcastClock(anchor, nowMs, false);
+        if (interp.white || interp.black) nextMap[id] = interp;
+      }
+      setLiveClocksByGameId(nextMap);
+      if (activeGameIdRef.current && nextMap[activeGameIdRef.current]) {
+        setLiveClocks(nextMap[activeGameIdRef.current]);
+      }
+      return;
+    }
+
+    if (!wasFollowing && followLive) {
+      for (const [id, anchor] of clockAnchorsRef.current.entries()) {
+        clockAnchorsRef.current.set(id, {
+          ...anchor,
+          receivedAtMs: nowMs,
+        });
+      }
+    }
+
+    if (!followLive) return;
+
+    const tick = () => {
+      const anchors = clockAnchorsRef.current;
+      if (anchors.size === 0) return;
+      const tNow = Date.now();
+      let anyTicking = false;
+      const nextMap: Record<string, LiveClocksState> = {};
+      for (const [id, anchor] of anchors.entries()) {
+        if (anchor.ongoing && anchor.plyCount >= 1) anyTicking = true;
+        const interp = computeInterpolatedBroadcastClock(anchor, tNow, true);
+        if (interp.white || interp.black) nextMap[id] = interp;
+      }
+      if (!anyTicking) return;
+      setLiveClocksByGameId(nextMap);
+      if (activeGameIdRef.current && nextMap[activeGameIdRef.current]) {
+        setLiveClocks(nextMap[activeGameIdRef.current]);
+      }
+    };
+
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [sourceKind, games.length, followLive]);
+
   // Non-destructive Main-Board Auto-Sync Effect
   useEffect(() => {
     if (!autoSyncMainBoard || !activeGameId || isActivelyPlayingGame || activeDrillActive) {
@@ -1493,16 +1629,21 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
       if (liveTableClock) {
         setLiveClocks(liveTableClock);
       } else {
-        const clocks = extractLatestBroadcastClocks(res.tree);
-        setLiveClocks(
-          clocks.whiteClock || clocks.blackClock
-            ? {
-                white: clocks.whiteClock,
-                black: clocks.blackClock,
-                activeTurn: clocks.activeTurn,
-              }
-            : null
-        );
+        const anchor = clockAnchorsRef.current.get(activeGameId);
+        if (anchor) {
+          setLiveClocks(computeInterpolatedBroadcastClock(anchor, Date.now(), followLive));
+        } else {
+          const clocks = extractLatestBroadcastClocks(res.tree);
+          setLiveClocks(
+            clocks.whiteClock || clocks.blackClock
+              ? {
+                  white: clocks.whiteClock,
+                  black: clocks.blackClock,
+                  activeTurn: clocks.activeTurn,
+                }
+              : null
+          );
+        }
       }
       if (res.tree !== treeRef.current) {
         setTree(res.tree);
@@ -1514,6 +1655,7 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
     autoSyncMainBoard,
     isActivelyPlayingGame,
     activeDrillActive,
+    followLive,
     setTree,
   ]);
 
@@ -1689,6 +1831,7 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
     customUrlMetaRef.current = {};
     sourceKindRef.current = 'lichess';
     prevSourceKindRef.current = 'lichess';
+    clockAnchorsRef.current.clear();
     setGames([]);
     setActiveGameId(null);
     setLiveClocks(null);

@@ -1,6 +1,7 @@
 import type React from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { computeBoardLayout } from '../../core/boardLayout';
+import { computeIncomingSlideDelta, prefersReducedMotion } from './boardHelpers';
 import type {
   BoardBarModeId,
   CoordsPlacementId,
@@ -298,4 +299,87 @@ export function usePromotionKeyboard(
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [pendingPromotion, promoBtnRefs, onPlayMove, onClear, onCancel]);
+}
+
+export function makeLastMoveSlideKey(
+  move: { from?: string; to?: string } | undefined,
+  boardFen: string
+): string {
+  return move?.from && move?.to ? `${move.from}-${move.to}@${boardFen}` : '';
+}
+
+/**
+ * 150ms GPU-only incoming move slide that NEVER freezes off-square on remount,
+ * Dockview workspace switches, Focus Mode toggles, or ResizeObserver updates.
+ */
+export function useIncomingMoveSlide(params: {
+  fen: string;
+  lastMove?: { from?: string; to?: string };
+  flipped: boolean;
+  squarePx: number;
+  focusActive: boolean;
+  broadcastPresentationActive: boolean;
+}): { to: string; dx: number; dy: number } | null {
+  const { fen, lastMove, flipped, squarePx, focusActive, broadcastPresentationActive } = params;
+  const [slidePhase, setSlidePhase] = useState<{ to: string; dx: number; dy: number } | null>(null);
+  const prevLastMoveKeyRef = useRef<string>(makeLastMoveSlideKey(lastMove, fen));
+  const slideLayoutContextRef = useRef({
+    flipped,
+    squarePx: 0,
+    broadcastPresentationActive,
+  });
+  slideLayoutContextRef.current = {
+    flipped,
+    squarePx,
+    broadcastPresentationActive,
+  };
+
+  // Immediately clear any in-flight slide transform on resize, flip, Focus, or Broadcast toggle
+  useEffect(() => {
+    setSlidePhase((cur) => (cur !== null ? null : cur));
+  }, [squarePx, flipped, focusActive, broadcastPresentationActive]);
+
+  // Trigger slide strictly when (fen, lastMove.from, lastMove.to) advances
+  useEffect(() => {
+    const key = makeLastMoveSlideKey(lastMove, fen);
+    if (!key || key === prevLastMoveKeyRef.current) {
+      prevLastMoveKeyRef.current = key;
+      setSlidePhase((cur) => (cur !== null ? null : cur));
+      return;
+    }
+    prevLastMoveKeyRef.current = key;
+    const ctx = slideLayoutContextRef.current;
+    if (prefersReducedMotion() || ctx.broadcastPresentationActive || ctx.squarePx <= 0) {
+      setSlidePhase((cur) => (cur !== null ? null : cur));
+      return;
+    }
+    const delta = computeIncomingSlideDelta(
+      lastMove?.from,
+      lastMove?.to,
+      ctx.flipped,
+      ctx.squarePx
+    );
+    if (!delta || !lastMove?.to) {
+      setSlidePhase((cur) => (cur !== null ? null : cur));
+      return;
+    }
+    setSlidePhase({ to: lastMove.to, dx: delta.dx, dy: delta.dy });
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        setSlidePhase(null);
+      });
+    });
+    const watchdog = window.setTimeout(() => {
+      setSlidePhase(null);
+    }, 180);
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+      window.clearTimeout(watchdog);
+      setSlidePhase(null);
+    };
+  }, [fen, lastMove?.from, lastMove?.to]);
+
+  return slidePhase;
 }

@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { computeEngineAutotune, fetchHardwareProfile } from '../core/engineAutotune';
+import { computeInterpolatedBotClocks } from '../hooks/useLichessBotController';
 import { t } from '../core/i18n';
 import {
   ENGLISH_DEFAULT_GOODBYE_CHAT,
@@ -179,6 +180,30 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
   const configFileInputRef = useRef<HTMLInputElement>(null);
 
   const cfg = snapshot.config;
+  const [clockNowMs, setClockNowMs] = useState<number>(() => Date.now());
+  const localClockAnchorsRef = useRef<Map<string, { sig: string; ts: number }>>(new Map());
+  useEffect(() => {
+    if (snapshot.activeGames.length === 0) {
+      localClockAnchorsRef.current.clear();
+      return;
+    }
+    const now = Date.now();
+    const activeIds = new Set<string>();
+    for (const g of snapshot.activeGames) {
+      activeIds.add(g.gameId);
+      const sig = `${g.uciMoves.length}:${g.wtimeMs}:${g.btimeMs}`;
+      const prev = localClockAnchorsRef.current.get(g.gameId);
+      if (!prev || prev.sig !== sig) {
+        localClockAnchorsRef.current.set(g.gameId, { sig, ts: g.clockUpdatedAt ?? now });
+      }
+    }
+    for (const id of Array.from(localClockAnchorsRef.current.keys())) {
+      if (!activeIds.has(id)) localClockAnchorsRef.current.delete(id);
+    }
+    setClockNowMs(now);
+    const timer = window.setInterval(() => setClockNowMs(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [snapshot.activeGames]);
   useEffect(() => {
     setSyzygyDraft(cfg.syzygyPath || '');
   }, [cfg.syzygyPath]);
@@ -774,9 +799,18 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                             )}
                           </div>
                           <div className="flex shrink-0 items-center gap-1.5">
-                            <span className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-1.5 py-0.5 font-mono text-[10.5px] text-sh-accent-text">
-                              ⬜ {formatBotClockMs(g.wtimeMs)} · ⬛ {formatBotClockMs(g.btimeMs)}
-                            </span>
+                            {(() => {
+                              const anchorTs = localClockAnchorsRef.current.get(g.gameId)?.ts;
+                              const clk = computeInterpolatedBotClocks(g, clockNowMs, anchorTs);
+                              return (
+                                <span
+                                  data-testid={`lichess-bot-clock-${g.gameId}`}
+                                  className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-1.5 py-0.5 font-mono text-[10.5px] tabular-nums text-sh-accent-text"
+                                >
+                                  ⬜ {formatBotClockMs(clk.wtimeMs)} · ⬛ {formatBotClockMs(clk.btimeMs)}
+                                </span>
+                              );
+                            })()}
                             <button
                               type="button"
                               onClick={(e) => {

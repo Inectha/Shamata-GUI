@@ -1,6 +1,6 @@
 # Shamata Chess App — Conceptcharter & Architectuurdefinitie (`v2.3 → v3.0`)
 
-> **Status:** Canoniek conceptdocument (bijgewerkt na **`v3.0.0` Release `/vergadering`** `2026-12-28`; actuele app **`v3.0.0`** + gebundelde `Shamata NNUE 1.0.0`).  
+> **Status:** Canoniek conceptdocument (bijgewerkt na **`v3.0.1` Hotfix** `2026-12-28`; actuele app **`v3.0.1`** + gebundelde `Shamata NNUE 1.0.0`).  
 > **Doel:** De identiteit, informatie-architectuur, designfilosofie, schaakdomein-invarianten, harde UX-/architectuurwetten en de gedeelde **Engine × GUI Release- & Signaalmatrix** (`Shamata NNUE 1.0.0` ↔ GUI `v2.3.2 → v2.4.5 → v2.5.0 → v2.6+/v3.0`) vastleggen naast [Docs/CONCEPT.md](../Shamata-NNUE/Docs/CONCEPT.md).
 
 ---

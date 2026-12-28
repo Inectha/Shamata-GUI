@@ -5,7 +5,7 @@
 
   <p>
     <a href="https://github.com/Inectha/Shamata-GUI/releases/latest">
-      <img src="https://img.shields.io/badge/version-3.0.0-C99A5B?style=flat-square&logo=github" alt="Version 3.0.0" />
+      <img src="https://img.shields.io/badge/version-3.0.1-C99A5B?style=flat-square&logo=github" alt="Version 3.0.1" />
     </a>
     <a href="https://github.com/Inectha/Shamata-GUI/actions/workflows/ci.yml">
       <img src="https://img.shields.io/github/actions/workflow/status/Inectha/Shamata-GUI/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status" />
@@ -21,7 +21,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/Inectha/Shamata-GUI/releases/latest"><strong>⬇ Download Windows Release (v3.0.0)</strong></a>
+    <a href="https://github.com/Inectha/Shamata-GUI/releases/latest"><strong>⬇ Download Windows Release (v3.0.1)</strong></a>
     &nbsp;•&nbsp;
     <a href="#showcase">Showcase</a>
     &nbsp;•&nbsp;
@@ -37,19 +37,19 @@
   </p>
 
   <a href="#showcase">
-    <img src="docs/screenshots/dark-studio-analysis.png" alt="Shamata Chess Studio v3.0.0 — Analysis pillar running Shamata NNUE 1.0.0" width="100%" />
+    <img src="docs/screenshots/dark-studio-analysis.png" alt="Shamata Chess Studio v3.0.1 — Analysis pillar running Shamata NNUE 1.0.0" width="100%" />
   </a>
   <p><sub><em>Analysis pillar running bundled <strong>Shamata NNUE 1.0.0</strong> (embedded <code>gen13-v2-58m</code>), Top-3 board arrows, Last Book Move eval graph, and nested <code>[A]</code> variations.</em></sub></p>
 </div>
 
 ---
 
-## Download Windows Release (`v3.0.0`)
+## Download Windows Release (`v3.0.1`)
 
 | Edition | Best For | Features |
 | --- | --- | --- |
-| **[`Shamata-Setup-3.0.0-win-x64.exe`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | **Recommended** | English-first Windows installer, `.pgn` double-click file association, Start Menu shortcut &amp; SHA-512 verified Auto-Updater (with SemVer 2.0.0 prerelease channel support) |
-| **[`Shamata-3.0.0-win-x64.zip`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | Portable / USB | Extract to any writable folder and run `Shamata.exe` without installation — includes the built-in updater |
+| **[`Shamata-Setup-3.0.1-win-x64.exe`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | **Recommended** | English-first Windows installer, `.pgn` double-click file association, Start Menu shortcut &amp; SHA-512 verified Auto-Updater (with SemVer 2.0.0 prerelease channel support) |
+| **[`Shamata-3.0.1-win-x64.zip`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | Portable / USB | Extract to any writable folder and run `Shamata.exe` without installation — includes the built-in updater |
 
 *Ready out of the box with bundled **Shamata NNUE 1.0.0** (embedded `gen13-v2-58m` net, trained from 58.3M pure-RL self-play positions) and an opening book — no cloud account, no subscription, zero telemetry.*
 
@@ -248,7 +248,7 @@ Most chess setups scatter you across five tools — an engine GUI, a database vi
 ## Quick Start
 
 ### End Users (Windows)
-1. Download **`Shamata-Setup-3.0.0-win-x64.exe`** (recommended) or **`Shamata-3.0.0-win-x64.zip`** from **[Releases](https://github.com/Inectha/Shamata-GUI/releases/latest)**.
+1. Download **`Shamata-Setup-3.0.1-win-x64.exe`** (recommended) or **`Shamata-3.0.1-win-x64.zip`** from **[Releases](https://github.com/Inectha/Shamata-GUI/releases/latest)**.
 2. Run the English-first installer (or extract and launch **`Shamata.exe`**) — future updates arrive automatically via the built-in **Auto-Updater**.
 3. Open **File → Open-Source Download Hub...** to install **Syzygy 3-4-5** tablebases, additional UCI engines, Polyglot books, and TWIC / GM PGN collections in one click.
 

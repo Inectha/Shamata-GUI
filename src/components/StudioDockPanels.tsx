@@ -413,8 +413,10 @@ const DockBoardPanel: React.FC = () => {
     [isActivelyPlaying, s.refutationSanMoves]
   );
   const effectiveLiveClocks = useMemo<LiveClocksState | null>(() => {
+    const hasActiveSparring = Boolean(s.playSession?.active && s.playSession.status === 'playing');
+    if (hasActiveSparring || s.activeDrill) return null;
+    if (s.liveClocks && !s.liveShadowSync) return s.liveClocks;
     if (isActivelyPlaying) return null;
-    if (s.liveClocks) return s.liveClocks;
     const path = getPathNodes(s.tree, s.tree.currentNodeId);
     let white: string | undefined;
     let black: string | undefined;
@@ -427,7 +429,7 @@ const DockBoardPanel: React.FC = () => {
     }
     if (!white && !black) return null;
     return { white, black, activeTurn: turn };
-  }, [isActivelyPlaying, s.liveClocks, s.tree, turn]);
+  }, [isActivelyPlaying, s.playSession?.active, s.playSession?.status, s.activeDrill, s.liveClocks, s.liveShadowSync, s.tree, turn]);
 
   const spoilerLock = computeSpoilerLockState({
     blindCalcMode: s.blindCalcMode,

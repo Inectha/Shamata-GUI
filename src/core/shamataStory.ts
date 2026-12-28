@@ -8,6 +8,15 @@ import type {
 import { getPositionFromFen, playUciOnFen, uciPvToSan } from './chessRules';
 import { analyzePositionTelemetry } from './positionTelemetry';
 
+export type CandidateBadgeKind = 'engine' | 'human' | 'both' | 'unbadged';
+
+export interface CandidateBoardBadgeInfo {
+  boardBadge: string;
+  badgeKind: CandidateBadgeKind;
+  multiPvRank: number | null;
+  isHumanMove: boolean;
+}
+
 export interface TranslatedCandidateStory {
   moveSan: string;
   moveUci: string;
@@ -15,6 +24,10 @@ export interface TranslatedCandidateStory {
   riskScore: number;
   computerMove: boolean;
   summary: string;
+  boardBadge: string;
+  badgeKind: CandidateBadgeKind;
+  multiPvRank: number | null;
+  isHumanMove: boolean;
 }
 
 export interface ShamataMoveStory {
@@ -307,6 +320,7 @@ function describeCandidate(
   candidateIndex: number,
   fen: string,
   isNl: boolean,
+  badgeInfo: CandidateBoardBadgeInfo,
   reportDepth?: number,
   pvLine?: PvLine
 ): TranslatedCandidateStory {
@@ -397,6 +411,78 @@ function describeCandidate(
     riskScore: cand.risk,
     computerMove: cand.computer_move,
     summary,
+    ...badgeInfo,
+  };
+}
+
+/**
+ * Resolves the effective top engine move, preferring live MultiPV 1 when it is
+ * at least as deep as (or newer than) the last completed SHAMATA_JSON snapshot.
+ */
+export function resolveEffectiveEngineMove(
+  report: ShamataStudioReport,
+  pvLines?: PvLine[]
+): string {
+  const liveTop = pvLines?.[0]?.uciMoves?.[0];
+  if (
+    liveTop &&
+    ((pvLines?.[0]?.depth ?? 0) >= (report.depth ?? 0) || !report.engine_move)
+  ) {
+    return liveTop;
+  }
+  return report.engine_move;
+}
+
+/**
+ * Maps a candidate UCI move to the exact badge rendered on the chessboard arrows:
+ * '1'/'2'/'3' for objective MultiPV arrows, 'H' for practical human move,
+ * '1·H'..'3·H' when both overlap, or '•' when unbadged.
+ */
+export function resolveCandidateBoardBadge(params: {
+  moveUci: string;
+  effectiveEngineMove?: string;
+  humanMove?: string;
+  numberedLines?: PvLine[];
+}): CandidateBoardBadgeInfo {
+  const { moveUci, effectiveEngineMove, humanMove, numberedLines } = params;
+  let multiPvRank: number | null = null;
+  if (numberedLines && numberedLines.length > 0) {
+    const pvIdx = numberedLines.slice(0, 3).findIndex((l) => l.uciMoves[0] === moveUci);
+    multiPvRank = pvIdx >= 0 ? pvIdx + 1 : null;
+  } else if (effectiveEngineMove && moveUci === effectiveEngineMove) {
+    multiPvRank = 1;
+  }
+  const isHumanMove = Boolean(humanMove && moveUci === humanMove);
+
+  if (multiPvRank !== null && isHumanMove) {
+    return {
+      boardBadge: `${multiPvRank}·H`,
+      badgeKind: 'both',
+      multiPvRank,
+      isHumanMove: true,
+    };
+  }
+  if (multiPvRank !== null) {
+    return {
+      boardBadge: String(multiPvRank),
+      badgeKind: 'engine',
+      multiPvRank,
+      isHumanMove: false,
+    };
+  }
+  if (isHumanMove) {
+    return {
+      boardBadge: 'H',
+      badgeKind: 'human',
+      multiPvRank: null,
+      isHumanMove: true,
+    };
+  }
+  return {
+    boardBadge: '•',
+    badgeKind: 'unbadged',
+    multiPvRank: null,
+    isHumanMove: false,
   };
 }
 
@@ -431,7 +517,8 @@ export function buildShamataMoveStory(
   report: ShamataStudioReport,
   fen: string,
   lang: LanguageId,
-  pvLines?: PvLine[]
+  pvLines?: PvLine[],
+  boardNumberedLines?: PvLine[]
 ): ShamataMoveStory {
   const isNl = lang === 'nl';
   const tier = (report.sharpness_tier ?? '').trim().toLowerCase();
@@ -481,10 +568,11 @@ export function buildShamataMoveStory(
       : `Objective evaluation and practical over-the-board chances closely align (${humW}% win, ${humD}% draw, ${humL}% loss).`;
   }
 
-  const engSan = toSan(fen, report.engine_move);
+  const effectiveEngineMove = resolveEffectiveEngineMove(report, pvLines);
+  const engSan = toSan(fen, effectiveEngineMove);
   const humSan = toSan(fen, report.human_move);
   const choiceSummary =
-    report.engine_move && report.human_move && report.engine_move !== report.human_move
+    effectiveEngineMove && report.human_move && effectiveEngineMove !== report.human_move
       ? isNl
         ? `Objectief kiest de engine ${engSan}, maar voor praktisch partijspel verdient ${humSan} de voorkeur als stabielere menselijke voortzetting.`
         : `Objectively the engine prefers ${engSan}, whereas ${humSan} offers the cleaner and more reliable practical choice over the board.`
@@ -492,13 +580,60 @@ export function buildShamataMoveStory(
         ? `De objectieve hoofdvariant met ${engSan} is tegelijk ook de meest natuurlijke en betrouwbare praktische zet.`
         : `The objective top choice ${engSan} also stands out as the cleanest practical continuation.`;
 
+  const numbered = boardNumberedLines ?? pvLines;
+  const hasLiveLines = Boolean(numbered && numbered.length > 0);
+  const candidatePool: ShamataStudioCandidate[] = [...report.candidates];
+  if (
+    pvLines &&
+    pvLines.length > 0 &&
+    effectiveEngineMove &&
+    !candidatePool.some((c) => c.move === effectiveEngineMove)
+  ) {
+    candidatePool.unshift({
+      move: effectiveEngineMove,
+      obj_cp: pvLines[0].scoreCp ?? 0,
+      practical_cp: pvLines[0].scoreCp ?? 0,
+      risk: 35,
+      depth_jump: 0,
+      opp_gap: 0,
+      computer_move: false,
+      reason: '',
+      pv: pvLines[0].uciMoves,
+    });
+  }
+
+  const annotated = candidatePool.map((cand, originalIdx) => ({
+    cand,
+    originalIdx,
+    badgeInfo: resolveCandidateBoardBadge({
+      moveUci: cand.move,
+      effectiveEngineMove,
+      humanMove: report.human_move,
+      numberedLines: numbered,
+    }),
+  }));
+
+  const ordered = hasLiveLines
+    ? [...annotated].sort((a, b) => {
+        const aRank = a.badgeInfo.multiPvRank ?? Number.POSITIVE_INFINITY;
+        const bRank = b.badgeInfo.multiPvRank ?? Number.POSITIVE_INFINITY;
+        if (aRank !== bRank) return aRank - bRank;
+        if (a.badgeInfo.isHumanMove !== b.badgeInfo.isHumanMove) {
+          return a.badgeInfo.isHumanMove ? -1 : 1;
+        }
+        return a.originalIdx - b.originalIdx;
+      })
+    : annotated;
+
   return {
     headline,
     practicalSummary,
     choiceSummary,
-    candidateStories: report.candidates.slice(0, 3).map((c, idx) => {
-      const line = pvLines?.find((l) => l.uciMoves[0] === c.move);
-      return describeCandidate(c, idx, fen, isNl, report.depth, line);
+    candidateStories: ordered.slice(0, 3).map(({ cand, originalIdx, badgeInfo }) => {
+      const line =
+        numbered?.find((l) => l.uciMoves[0] === cand.move) ??
+        pvLines?.find((l) => l.uciMoves[0] === cand.move);
+      return describeCandidate(cand, originalIdx, fen, isNl, badgeInfo, report.depth, line);
     }),
   };
 }

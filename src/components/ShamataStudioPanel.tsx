@@ -21,6 +21,21 @@ import {
   SHAMATA_SPARRING_FOCUS_OPTIONS,
   SHAMATA_STYLE_OPTIONS,
 } from '../core/shamataProfiles';
+import {
+  resolveCandidateBoardBadge,
+  resolveEffectiveEngineMove,
+  type CandidateBadgeKind,
+} from '../core/shamataStory';
+
+function studioBadgeClasses(kind: CandidateBadgeKind): string {
+  if (kind === 'human') {
+    return 'border-2 border-dashed border-[var(--sh-status-info)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-primary)]';
+  }
+  if (kind === 'engine' || kind === 'both') {
+    return 'border-2 border-[var(--sh-accent-text)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-primary)]';
+  }
+  return 'border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] text-[var(--sh-text-muted)]';
+}
 import type {
   EngineConfig,
   EngineLiveState,
@@ -98,6 +113,24 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
   }, [engineStates, shamataConfig]);
 
   const report = shamataState?.studioReport ?? null;
+  const shamataLinesForFen = useMemo(() => {
+    if (!shamataState || shamataState.fen !== fen || shamataState.isThreatSearch) return undefined;
+    return shamataState.lines;
+  }, [shamataState, fen]);
+  const boardNumberedLines = useMemo(() => {
+    const primaryCfg = engineConfigs.find((c) => c.enabled);
+    if (primaryCfg) {
+      const primarySt = engineStates.find(
+        (s) => s.engineId === primaryCfg.id && s.fen === fen && !s.isThreatSearch && s.lines.length > 0
+      );
+      if (primarySt) return primarySt.lines;
+    }
+    return shamataLinesForFen;
+  }, [engineConfigs, engineStates, fen, shamataLinesForFen]);
+  const effectiveEngineMove = useMemo(
+    () => (report ? resolveEffectiveEngineMove(report, shamataLinesForFen) : ''),
+    [report, shamataLinesForFen]
+  );
   const infoStrings = shamataState?.infoStrings ?? [];
   const opts = shamataConfig?.customOptions ?? {};
 
@@ -459,11 +492,11 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
 
               {(() => {
                 const movesDiverge = Boolean(
-                  report.engine_move &&
+                  effectiveEngineMove &&
                     report.human_move &&
-                    report.human_move !== report.engine_move
+                    report.human_move !== effectiveEngineMove
                 );
-                const engineCand = report.candidates.find((c) => c.move === report.engine_move);
+                const engineCand = report.candidates.find((c) => c.move === effectiveEngineMove);
                 const humanCand = report.candidates.find((c) => c.move === report.human_move);
 
                 return (
@@ -471,7 +504,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
-                        onClick={() => report.engine_move && onPlayUciMove?.(report.engine_move)}
+                        onClick={() => effectiveEngineMove && onPlayUciMove?.(effectiveEngineMove)}
                         className="flex min-w-0 flex-col justify-between overflow-hidden rounded-[var(--sh-radius-card,4px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-2 text-left transition hover:border-[var(--sh-border-strong)]"
                       >
                         <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-1">
@@ -486,10 +519,10 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                           )}
                         </div>
                         <span className="mt-1 max-w-full truncate font-mono text-base font-bold text-[var(--sh-text-primary)]">
-                          {uciToSan(report.engine_move)}
+                          {uciToSan(effectiveEngineMove)}
                         </span>
                         <span className="max-w-full truncate font-mono text-[10px] text-[var(--sh-text-muted)]">
-                          {report.engine_move}
+                          {effectiveEngineMove}
                         </span>
                       </button>
 
@@ -528,8 +561,8 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                           <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                           <span>
                             {isNl
-                              ? `Menselijke voorkeur (${uciToSan(report.human_move)}) wijkt af van computerzet (${uciToSan(report.engine_move)})`
-                              : `Human preference (${uciToSan(report.human_move)}) diverges from engine move (${uciToSan(report.engine_move)})`}
+                              ? `Menselijke voorkeur (${uciToSan(report.human_move)}) wijkt af van computerzet (${uciToSan(effectiveEngineMove)})`
+                              : `Human preference (${uciToSan(report.human_move)}) diverges from engine move (${uciToSan(effectiveEngineMove)})`}
                           </span>
                           {engineCand?.computer_move && (
                             <span className="ml-auto rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-1.5 py-0.5 text-[9.5px] font-semibold text-[var(--sh-accent-text)]">
@@ -550,7 +583,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                             {engineCand?.reason && (
                               <div>
                                 <span className="font-mono font-semibold text-[var(--sh-text-muted)]">
-                                  {uciToSan(report.engine_move)}:
+                                  {uciToSan(effectiveEngineMove)}:
                                 </span>{' '}
                                 {engineCand.reason}
                               </div>
@@ -612,7 +645,14 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                 <div className="text-[10.5px] font-semibold tracking-wider text-sh-muted uppercase">
                   {isNl ? 'Top-3 Kandidaat-zetten' : 'Top 3 Candidate Moves'}
                 </div>
-                {report.candidates.slice(0, 3).map((cand, idx) => (
+                {report.candidates.slice(0, 3).map((cand, idx) => {
+                  const badge = resolveCandidateBoardBadge({
+                    moveUci: cand.move,
+                    effectiveEngineMove,
+                    humanMove: report.human_move,
+                    numberedLines: boardNumberedLines,
+                  });
+                  return (
                   <div
                     key={`${cand.move}-${idx}`}
                     onClick={() => cand.move && onPlayUciMove?.(cand.move)}
@@ -620,8 +660,17 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
+                        <span
+                          data-testid={`studio-candidate-badge-${idx}`}
+                          data-badge-kind={badge.badgeKind}
+                          className={`inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full px-1 font-mono text-[10.5px] leading-none font-bold tabular-nums ${studioBadgeClasses(
+                            badge.badgeKind
+                          )}`}
+                        >
+                          {badge.boardBadge}
+                        </span>
                         <span className="font-mono text-xs font-bold tabular-nums text-[var(--sh-text-primary)]">
-                          {idx + 1}. {uciToSan(cand.move)}
+                          {uciToSan(cand.move)}
                         </span>
                         <span className="font-mono text-[10.5px] tabular-nums text-[var(--sh-text-muted)]">
                           Obj {formatStudioCp(cand.obj_cp)} · Prac {formatStudioCp(cand.practical_cp)}
@@ -653,7 +702,8 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                       </span>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </>

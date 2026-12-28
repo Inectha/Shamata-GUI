@@ -1,7 +1,7 @@
 {
   "version": 2,
-  "lastUpdated": "2026-12-28T13:20:00+01:00",
-  "lastVerifiedRelease": "v3.0.0",
+  "lastUpdated": "2026-12-28T14:30:00+01:00",
+  "lastVerifiedRelease": "v3.0.1",
   "nextReleaseTarget": "Extern: SignPath OSS, remote Inectha/Shamata-NNUE v1.0.0 tag-check & git tag/push (only with explicit approval), physical E-Board Community-Verified traces, online Dependabot majors & macOS notarization",
   "bundledEngine": "Shamata NNUE 1.0.0 (gen13-v2-58m embedded, schema_version=2, avx2, chess960=true)",
   "bundledNet": "<embedded> (gen13-v2-58m)",
@@ -180,6 +180,13 @@
       "area": "src/core/eboard/{types,stateMachine,adapters/chessnutBleAdapter,adapters/dgtPegasusBleAdapter}.ts, src/hooks/useEBoardController.ts, src/components/{StudioDockPanels,eboard/EBoardSetupModal}.tsx",
       "summary": "Completed Wave 6 (v3.0.0): 4-field castleMeta in stateMachine.ts (#0-959 + overlap classes + !kFromOcc AMBIGUOUS_ROOK_OR_CASTLE guard), lifted Chess960 E-Board gate to eboard-chess960-ready-pill, and added clean-room Web Bluetooth Experimental adapters (Chessnut BLE & DGT Pegasus BLE, <=2.0 Hz LEDs, bounded reconnect, fail-closed picker).",
       "guard": "60/60 Vitest (394/394) + Playwright 22-v300 + PNG read_file QA + dist:win v3.0.0 + unpacked smoke + pm_status.ps1 (0 warnings)"
+    },
+    {
+      "id": "v301-hotfix-arrow-badges-slidephase-live-clocks",
+      "release": "v3.0.1",
+      "area": "src/core/{shamataStory,liveBroadcasts}.ts, src/components/{ShamataStoryPanel,ShamataStudioPanel,UnifiedInsightPanel,ChessBoardPanel,StudioDockPanels,LichessBotPanel}.tsx, src/hooks/{useLiveBroadcast,useLichessBotController}.ts, electron/lichessBot.ts",
+      "summary": "Shipped v3.0.1 hotfix: synced Studio/Story move badges with live MultiPV/H board arrows, eliminated frozen slidePhase transform on workspace/Focus resize via mount key init + decoupled deps + 180ms watchdog, and added anchored 1s live clock interpolation for Live Broadcasts (with Shadow-Sync history guard) and Lichess Bot games.",
+      "guard": "v301HotfixRegressions.test.ts + 02-workspaces-and-drills piece-centering E2E + pm_status.ps1 (0 warnings)"
     }
   ],
   "openLeads": [

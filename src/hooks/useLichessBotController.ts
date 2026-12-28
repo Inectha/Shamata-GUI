@@ -1,6 +1,7 @@
 import type React from 'react';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { INITIAL_FEN } from '../core/chessRules';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { INITIAL_FEN, getTurnFromFen } from '../core/chessRules';
+import { formatBroadcastClockHms } from '../core/liveBroadcasts';
 import {
   appendUciLineToTree,
   createEmptyGameTree,
@@ -46,6 +47,13 @@ export interface UseLichessBotControllerDeps {
 export interface UseLichessBotControllerResult {
   lichessBotSnapshot: LichessBotSnapshot;
   selectedLichessLiveGameId: string | null;
+  liveBotClocks: {
+    white?: string;
+    black?: string;
+    activeTurn?: 'w' | 'b';
+    whiteMs?: number;
+    blackMs?: number;
+  } | null;
   isBotExternalControlActive: boolean;
   handleSelectLichessLiveGame: (game: LichessLiveGameState) => void;
   handleOpenLichessCompletedInAnalysis: (game: LichessCompletedGameRecord) => void;
@@ -75,6 +83,32 @@ export interface UseLichessBotControllerResult {
   handleLichessAbortOrResign: (gameId: string) => Promise<void>;
   handleLichessSendChat: (gameId: string, text: string) => Promise<void>;
   handleLichessClearLogs: () => Promise<void>;
+}
+
+/**
+ * Computes interpolated live clocks for a Lichess Bot game.
+ * Only subtracts wall-clock time once both players have moved (uciMoves.length >= 2)
+ * and the game is still active ('started' or 'created').
+ */
+export function computeInterpolatedBotClocks(
+  game: Pick<LichessLiveGameState, 'currentFen' | 'uciMoves' | 'wtimeMs' | 'btimeMs' | 'status' | 'clockUpdatedAt'>,
+  nowMs: number,
+  fallbackAnchorMs?: number
+): {
+  wtimeMs: number;
+  btimeMs: number;
+  activeTurn: 'w' | 'b';
+} {
+  const activeTurn = getTurnFromFen(game.currentFen);
+  const isRunning =
+    (game.status === 'started' || game.status === 'created') && game.uciMoves.length >= 2;
+  const anchorMs = game.clockUpdatedAt ?? fallbackAnchorMs ?? nowMs;
+  const elapsedMs = isRunning ? Math.max(0, nowMs - anchorMs) : 0;
+  return {
+    wtimeMs: activeTurn === 'w' ? Math.max(0, game.wtimeMs - elapsedMs) : Math.max(0, game.wtimeMs),
+    btimeMs: activeTurn === 'b' ? Math.max(0, game.btimeMs - elapsedMs) : Math.max(0, game.btimeMs),
+    activeTurn,
+  };
 }
 
 export function useLichessBotController(
@@ -108,10 +142,40 @@ export function useLichessBotController(
     logs: [],
   }));
   const [selectedLichessLiveGameId, setSelectedLichessLiveGameId] = useState<string | null>(null);
+  const [clockNowMs, setClockNowMs] = useState<number>(() => Date.now());
+  const localClockAnchorRef = useRef<{ sig: string; ts: number } | null>(null);
   const lastSyncedLichessMovesKeyRef = useRef<string>('');
   const lichessSoundTrackerRef = useRef<LichessSoundTrackerState | null>(null);
 
   const isBotExternalControlActive = lichessBotSnapshot.activeGames.length > 0;
+
+  // Lightweight 1-second clock tick only while in Live & Bot with an active game
+  useEffect(() => {
+    if (activePreset !== 'live' || lichessBotSnapshot.activeGames.length === 0) return;
+    setClockNowMs(Date.now());
+    const timer = window.setInterval(() => setClockNowMs(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [activePreset, lichessBotSnapshot.activeGames.length]);
+
+  const liveBotClocks = useMemo(() => {
+    if (activePreset !== 'live' || lichessBotSnapshot.activeGames.length === 0) return null;
+    const g =
+      lichessBotSnapshot.activeGames.find((item) => item.gameId === selectedLichessLiveGameId) ??
+      lichessBotSnapshot.activeGames[0];
+    if (!g) return null;
+    const sig = `${g.gameId}:${g.uciMoves.length}:${g.wtimeMs}:${g.btimeMs}`;
+    if (!localClockAnchorRef.current || localClockAnchorRef.current.sig !== sig) {
+      localClockAnchorRef.current = { sig, ts: g.clockUpdatedAt ?? Date.now() };
+    }
+    const interp = computeInterpolatedBotClocks(g, clockNowMs, localClockAnchorRef.current.ts);
+    return {
+      white: formatBroadcastClockHms(interp.wtimeMs),
+      black: formatBroadcastClockHms(interp.btimeMs),
+      activeTurn: interp.activeTurn,
+      whiteMs: interp.wtimeMs,
+      blackMs: interp.btimeMs,
+    };
+  }, [activePreset, lichessBotSnapshot.activeGames, selectedLichessLiveGameId, clockNowMs]);
   const onExternalControlChangeRef = useRef(onExternalControlChange);
   onExternalControlChangeRef.current = onExternalControlChange;
 
@@ -419,6 +483,7 @@ export function useLichessBotController(
   return {
     lichessBotSnapshot,
     selectedLichessLiveGameId,
+    liveBotClocks,
     isBotExternalControlActive,
     handleSelectLichessLiveGame,
     handleOpenLichessCompletedInAnalysis,

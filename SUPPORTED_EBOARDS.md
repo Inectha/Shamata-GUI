@@ -1,4 +1,4 @@
-# Supported E-Boards & Honest 3-Tier Support Matrix (`v3.0.0`)
+# Supported E-Boards & Honest 3-Tier Support Matrix (`v3.0.1`)
 
 Shamata uses a transparent **3-tier support policy** for physical and simulated electronic chessboards (**E-Boards**). Hardware is never labeled *Certified* without documented, reproducible end-to-end verification on physical units.
 

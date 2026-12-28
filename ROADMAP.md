@@ -2,7 +2,7 @@
 
 > **Laatst herzien:** `2026-12-28` (na **projectbrede `/vergadering`** van alle 15 GUI-specialisten + `Shamata NNUE 1.0.0` Design Team Grill — zie [TEAM_GRILL_2026-12-28_project-evaluatie.md](docs/TEAM_GRILL_2026-12-28_project-evaluatie.md))  
 > **Canoniek conceptkompas:** [SHAMATA_CONCEPT.md](SHAMATA_CONCEPT.md)  
-> **Actuele basis:** App **`v3.0.0`** (`Engine 1.0.0`, `Studio 1.0.0`, `Desktop & E-Board Chess960`, `WebSerial & Web Bluetooth Experimental`, `Pro-Workflows` & `docs/site/` Hub, lokaal geverifieerd) · Gebundelde engine **`Shamata NNUE 1.0.0`** (`eval_net=gen13-v2-58m` embedded `14,18 MB`, `simd=avx2`, `schema_version=2`, `chess960=true`; `resources/engines/nets/` leeg; `resources/engines/LICENSE-NNUE.md` aanwezig).
+> **Actuele basis:** App **`v3.0.1`** (`Hotfix: Studio arrow badges, slidePhase guard & live game clocks`, `Engine 1.0.0`, `Studio 1.0.0`, `Desktop & E-Board Chess960`, `WebSerial & Web Bluetooth Experimental`, `Pro-Workflows` & `docs/site/` Hub) · Gebundelde engine **`Shamata NNUE 1.0.0`** (`eval_net=gen13-v2-58m` embedded `14,18 MB`, `simd=avx2`, `schema_version=2`, `chess960=true`; `resources/engines/nets/` leeg; `resources/engines/LICENSE-NNUE.md` aanwezig).
 
 ---
 
@@ -176,8 +176,13 @@ Alle **11 design-specialisten** (`shamata-design-lead`, `product-designer`, `des
 
 ---
 
-## 6. Gerealiseerde Mijlpalen (Archief `v2.3.1` → `v1.2.4`)
+## 6. Gerealiseerde Mijlpalen (Archief `v3.0.1` → `v1.2.4`)
 
+- [x] **`v3.0.1` (`2026-12-28`) — Hotfix (Studio Arrow Badges, Board `slidePhase` Guard & Live Game Clocks):**
+  - [x] Bordpijl-badges (`1`, `2`, `3`, gestippelde `H`, en `1·H` bij overlap) gesynchroniseerd met `Why These Moves Matter`, `ShamataStudioPanel`, `UnifiedInsightPanel` en `Position Story` (volgt live `MultiPV 1`).
+  - [x] `slidePhase` `requestAnimationFrame`-race bij remount/resize/Focus-wissel opgelost (`makeLastMoveSlideKey` init, layout-deps losgekoppeld, reset op resize/flip/focus + `180ms` watchdog).
+  - [x] Live 1-seconde tikkende klokken voor lopende **Live Broadcasts** (hoofdbord + `LiveBroadcastStrip`), **Shadow-Sync** historie-guard (`!s.liveShadowSync`) en actieve **Lichess Bot**-partijen (`clockUpdatedAt`).
+  - [x] Regressietests (`v301HotfixRegressions.test.ts` + Playwright Focus/Workspace piece-centering check op `1280×720` en `1400×900`).
 - [x] **`v2.3.1` (`2026-12-24`) — Online Games Import & Move-by-Move Badges:** Tab **Online Games** in `DownloadHubModal` (Lichess & Chess.com via Electron main process, replace-in-place `importPgnText`, `[%clk]`-behoud, `429`/`404` recovery), gedeelde `CLASSIFICATION_META` (`>= 4.5:1` Light-contrast), `pointer-events-none` Studio-Penning op `lastMove.to` (auto-hide bij refutation/Blind Calc/Broadcast), `movetree-toggle-badges` en `17-online-games-and-move-badges.spec.ts`.
 - [x] **`v2.3.0` (`2026-12-22`) — Volledige E-Board Ondersteuning & WP0:** Pure 13-staten FSM (`PR`+`SO`), `VirtualEBoardAdapter` (`Simulator`), `DgtLiveChessAdapter` & `ChessnutHidAdapter` (`Experimental`, clean-room MIT `0x2D80`, zero native addons), loopback SSRF-guarded `electron/eboardBridge.ts`, OTB FIDE mode, EN/NL Move Speech, 2.000-event sanitized Debug Trace + Replay, Okabe-Ito `eboard-overlay-layer` (`z-[18]`), exclusieve `P1 > P2 > P3` onderbalk, `E-Board Sim` grid, `0px` disconnected topbar, permanente `sr-only` `<EBoardLiveAnnouncer />`, SemVer prerelease updater & 10 WP0-fixes.
 - [x] **`v2.2.0` / `v2.2.1` (`2026-12-21`) — Editorial FAN A4-PDF, `SHDB v3` Diagnostiek & Story-Tab Hotfix:** 2-koloms SVG-FAN A4-PDF (`.fan-copy` `Ctrl+F`, 78 mm B&W diagrammen, Chromium 136 Route B), offline `SHDB v3` Style & Error Report (Wilson 95%-BI, EB shrinkage, Stephen Few bullet charts, Okabe-Ito, 3×2 Fase×Klok heatmap), `<Badge>`/`<Toast>`, APCA-W3 `0.0.98G-4g` dual contrast gate, `THIRD_PARTY_LICENSES.md` (`licenseHygiene.test.ts`), en opruiming dubbele `Story`-tab/switcher (`v2.2.1`).

@@ -20,7 +20,7 @@
       "lastHuntedAt": "2026-12-20T04:55:00+01:00",
       "selectors": ["input[placeholder*=\"commando\" i]", "header button[aria-pressed]", "[data-square=\"e4\"] svg"],
       "nextLeads": [],
-      "lastSummary": "L3 behaald (02-workspaces-and-drills.spec.ts 2/2 groen): Command Palette (Ctrl+K) multi-modus wissel Drill -> Studio -> Sparring -> Analysis zonder page reload (incl. bord-unlock + 1. d4), plus 1280x720 overflow-, doc-overflow-, tab-clipping- en 1-click switch-audit over alle 6 workspace presets."
+      "lastSummary": "v3.0.1 L3 behaald: slidePhase resize/remount regressietest in 02-workspaces-and-drills.spec.ts (stuk blijft exact gecentreerd na Prep/Analysis switch en Focus F11), plus v301HotfixRegressions.test.ts."
     },
     "03-horizon-and-match": {
       "depth": "L3",

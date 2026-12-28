@@ -1584,7 +1584,66 @@ export interface BroadcastGameLiveSnapshot {
   blackClock?: string;
   whiteClockSec: number | null;
   blackClockSec: number | null;
+  activeTurn: PieceColor;
   isOngoing: boolean;
+}
+
+export interface BroadcastClockAnchor {
+  signature: string;
+  whiteBaseMs?: number;
+  blackBaseMs?: number;
+  activeTurn: PieceColor;
+  ongoing: boolean;
+  plyCount: number;
+  receivedAtMs: number;
+}
+
+export function formatBroadcastClockHms(ms: number): string {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+/**
+ * Computes interpolated live clocks from an anchored PGN [%clk] snapshot.
+ * Only subtracts elapsed wall time from the side to move on ongoing games
+ * with at least 1 move played. Never fabricates flagFallen from local countdowns.
+ */
+export function computeInterpolatedBroadcastClock(
+  anchor: BroadcastClockAnchor,
+  nowMs: number,
+  tickActive: boolean
+): {
+  white?: string;
+  black?: string;
+  activeTurn: PieceColor;
+  whiteMs?: number;
+  blackMs?: number;
+} {
+  const shouldTick = tickActive && anchor.ongoing && anchor.plyCount >= 1;
+  const elapsedMs = shouldTick ? Math.max(0, nowMs - anchor.receivedAtMs) : 0;
+
+  const whiteMs =
+    typeof anchor.whiteBaseMs === 'number' && Number.isFinite(anchor.whiteBaseMs)
+      ? anchor.activeTurn === 'w'
+        ? Math.max(0, anchor.whiteBaseMs - elapsedMs)
+        : Math.max(0, anchor.whiteBaseMs)
+      : undefined;
+
+  const blackMs =
+    typeof anchor.blackBaseMs === 'number' && Number.isFinite(anchor.blackBaseMs)
+      ? anchor.activeTurn === 'b'
+        ? Math.max(0, anchor.blackBaseMs - elapsedMs)
+        : Math.max(0, anchor.blackBaseMs)
+      : undefined;
+
+  return {
+    ...(whiteMs !== undefined ? { white: formatBroadcastClockHms(whiteMs), whiteMs } : {}),
+    ...(blackMs !== undefined ? { black: formatBroadcastClockHms(blackMs), blackMs } : {}),
+    activeTurn: anchor.activeTurn,
+  };
 }
 
 export function extractBroadcastGameSnapshot(game: BroadcastBoardGame): BroadcastGameLiveSnapshot {
@@ -1599,6 +1658,7 @@ export function extractBroadcastGameSnapshot(game: BroadcastBoardGame): Broadcas
       evalMate: null,
       whiteClockSec: null,
       blackClockSec: null,
+      activeTurn: 'w',
       isOngoing,
     };
   }
@@ -1630,6 +1690,7 @@ export function extractBroadcastGameSnapshot(game: BroadcastBoardGame): Broadcas
     ...(clocks.blackClock ? { blackClock: clocks.blackClock } : {}),
     whiteClockSec: parseClockToSeconds(clocks.whiteClock),
     blackClockSec: parseClockToSeconds(clocks.blackClock),
+    activeTurn: clocks.activeTurn,
     isOngoing,
   };
 }

@@ -64,13 +64,12 @@ import { BoardOverlaysSvg } from './board/BoardOverlaysSvg';
 import {
   useAppearanceMenuPosition,
   useBoardLayout,
+  useIncomingMoveSlide,
   usePromotionKeyboard,
 } from './board/useBoardLayoutAndChrome';
 import { X } from 'lucide-react';
 import {
-  computeIncomingSlideDelta,
   FILES,
-  prefersReducedMotion,
   squareToVisualCoords,
   visualCoordsToSquare,
 } from './board/boardHelpers';
@@ -290,8 +289,6 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
     color: PieceColor;
   } | null>(null);
   const [showAppearanceMenu, setShowAppearanceMenu] = useState(false);
-  const [slidePhase, setSlidePhase] = useState<{ to: string; dx: number; dy: number } | null>(null);
-  const prevLastMoveKeyRef = useRef<string>('');
 
   const theme = BOARD_THEMES[boardTheme] ?? BOARD_THEMES.walnut;
   const turn = getTurnFromFen(fen);
@@ -351,23 +348,14 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
     setRightDragCurrent(null);
   }, [fen]);
 
-  // 150ms incoming move slide via GPU transform only
-  useEffect(() => {
-    const key = lastMove?.from && lastMove?.to ? `${lastMove.from}-${lastMove.to}` : '';
-    if (!key || key === prevLastMoveKeyRef.current) {
-      prevLastMoveKeyRef.current = key;
-      return;
-    }
-    prevLastMoveKeyRef.current = key;
-    if (prefersReducedMotion() || broadcastPresentationActive) return;
-    const delta = computeIncomingSlideDelta(lastMove?.from, lastMove?.to, flipped, squarePx);
-    if (!delta || !lastMove?.to) return;
-    setSlidePhase({ to: lastMove.to, dx: delta.dx, dy: delta.dy });
-    const raf = window.requestAnimationFrame(() => {
-      setSlidePhase(null);
-    });
-    return () => window.cancelAnimationFrame(raf);
-  }, [lastMove?.from, lastMove?.to, flipped, squarePx, broadcastPresentationActive]);
+  const slidePhase = useIncomingMoveSlide({
+    fen,
+    lastMove,
+    flipped,
+    squarePx,
+    focusActive,
+    broadcastPresentationActive,
+  });
 
   // Polite screen-reader announcer (throttled 1.5s, spoiler-suppressed)
   const srRawAnnouncement = useMemo(() => {
@@ -708,12 +696,15 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
         });
       }
 
-      // Iconic Best vs. Practical Human arrow (dashed shaft + ringed H) when engine_move !== human_move
+      // Iconic Best vs. Practical Human arrow (dashed shaft + ringed H) when human_move !== live MultiPV #1
+      const effectiveTopEngineMove = engineArrows[0]
+        ? `${engineArrows[0].from}${engineArrows[0].to}`
+        : shamataReport?.engine_move;
       if (
         !hasActiveRefutation &&
         shamataReport?.human_move &&
         shamataReport.human_move.length >= 4 &&
-        shamataReport.human_move !== shamataReport.engine_move
+        shamataReport.human_move !== effectiveTopEngineMove
       ) {
         list.push({
           from: shamataReport.human_move.slice(0, 2),

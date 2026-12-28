@@ -894,6 +894,7 @@ export interface LichessLiveGameState {
   btimeMs: number;
   wincMs: number;
   bincMs: number;
+  clockUpdatedAt?: number;
   status: string;
   winner?: 'white' | 'black';
   engineThinking: boolean;

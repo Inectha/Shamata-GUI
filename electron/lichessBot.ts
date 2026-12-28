@@ -137,6 +137,7 @@ export interface LichessLiveGameState {
   btimeMs: number;
   wincMs: number;
   bincMs: number;
+  clockUpdatedAt?: number;
   status: string;
   winner?: 'white' | 'black';
   engineThinking: boolean;
@@ -1643,6 +1644,7 @@ export class LichessBotService {
       btimeMs: 60000,
       wincMs: 0,
       bincMs: 0,
+      clockUpdatedAt: Date.now(),
       status: 'started',
       engineThinking: false,
       lastEvalWhiteCp: null,
@@ -1788,6 +1790,9 @@ export class LichessBotService {
     game.state.lastMoveSan = replayed.lastMoveSan;
     if (typeof st.wtime === 'number') game.state.wtimeMs = st.wtime;
     if (typeof st.btime === 'number') game.state.btimeMs = st.btime;
+    if (typeof st.wtime === 'number' || typeof st.btime === 'number') {
+      game.state.clockUpdatedAt = Date.now();
+    }
     if (typeof st.winc === 'number') game.state.wincMs = st.winc;
     if (typeof st.binc === 'number') game.state.bincMs = st.binc;
     if (typeof st.status === 'string') game.state.status = st.status;

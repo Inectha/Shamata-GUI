@@ -34,7 +34,7 @@
         "[role=\"dialog\"][aria-label*=\"promotion\" i]"
       ],
       "nextLeads": [],
-      "lastSummary": "v3.0.0 L3-audit: Clean-room Atelier Minimal piece set (minimalPiecesSvg.ts, 12 silhouettes), piece_eval Surplus X-Ray, live threat_move, Best-vs-Human arrows, keyboard move input, and Chess960 960·#SP badge + dashed castling ring."
+      "lastSummary": "v3.0.1 L3-audit: Synchronized board arrow badges (1/2/3/H/1·H) across ShamataStoryPanel/ShamataStudioPanel/UnifiedInsightPanel and eliminated frozen slidePhase transform on workspace/Focus switches (verified by Playwright piece-centering test + PNG QA)."
     },
     "02-movetree-and-notation": {
       "depth": "L3",

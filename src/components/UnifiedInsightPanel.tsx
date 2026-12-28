@@ -25,6 +25,7 @@ import type { HorizonBranchResult } from '../core/horizonExplorer';
 import { t } from '../core/i18n';
 import type { StrategicTelemetry } from '../core/positionTelemetry';
 import { applyShamataProfile, isShamataEngineConfig } from '../core/shamataProfiles';
+import { resolveEffectiveEngineMove } from '../core/shamataStory';
 import { STORAGE_KEYS } from '../core/storageKeys';
 import { computeSpoilerLockState } from '../core/studioModeGuards';
 import type {
@@ -217,6 +218,14 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
   }, [engineStates, shamataConfig]);
 
   const report = shamataState?.studioReport ?? null;
+  const shamataLinesForFen = useMemo(() => {
+    if (!shamataState || shamataState.fen !== fen || shamataState.isThreatSearch) return undefined;
+    return shamataState.lines;
+  }, [shamataState, fen]);
+  const effectiveEngineMove = useMemo(
+    () => (report ? resolveEffectiveEngineMove(report, shamataLinesForFen) : ''),
+    [report, shamataLinesForFen]
+  );
   const pawnStructure = useMemo(() => classifyPawnStructure(fen, lang), [fen, lang]);
   const infoStrings = shamataState?.infoStrings ?? [];
 
@@ -592,7 +601,7 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
-                      onClick={() => report.engine_move && onPlayUciMove?.(report.engine_move)}
+                      onClick={() => effectiveEngineMove && onPlayUciMove?.(effectiveEngineMove)}
                       className="flex min-w-0 items-center justify-between rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-2.5 py-1.5 text-left transition hover:border-[var(--shamata-accent,#C99A5B)]"
                     >
                       <span className="flex items-center gap-1 text-[10px] font-semibold text-[var(--sh-text-muted)] uppercase">
@@ -600,14 +609,14 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
                         <span>{isNl ? 'Objectief' : 'Engine'}</span>
                       </span>
                       <span className="font-mono text-xs font-bold tabular-nums text-[var(--sh-text-primary)]">
-                        {uciToSan(report.engine_move)}
+                        {uciToSan(effectiveEngineMove)}
                       </span>
                     </button>
                     <button
                       type="button"
                       onClick={() => report.human_move && onPlayUciMove?.(report.human_move)}
                       className={`flex min-w-0 items-center justify-between rounded border px-2.5 py-1.5 text-left transition hover:border-[var(--shamata-accent,#C99A5B)] ${
-                        report.human_move !== report.engine_move
+                        report.human_move !== effectiveEngineMove
                           ? 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)]'
                           : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)]'
                       }`}
