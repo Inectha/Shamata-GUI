@@ -5,7 +5,7 @@
 
   <p>
     <a href="https://github.com/Inectha/Shamata-GUI/releases/latest">
-      <img src="https://img.shields.io/badge/version-2.3.1-C99A5B?style=flat-square&logo=github" alt="Version 2.3.1" />
+      <img src="https://img.shields.io/badge/version-2.3.2-C99A5B?style=flat-square&logo=github" alt="Version 2.3.2" />
     </a>
     <a href="https://github.com/Inectha/Shamata-GUI/actions/workflows/ci.yml">
       <img src="https://img.shields.io/github/actions/workflow/status/Inectha/Shamata-GUI/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status" />
@@ -13,7 +13,7 @@
     <a href="https://github.com/Inectha/Shamata-GUI/releases">
       <img src="https://img.shields.io/github/downloads/Inectha/Shamata-GUI/total?style=flat-square&color=4E7A5B&label=downloads" alt="Total Downloads" />
     </a>
-    <img src="https://img.shields.io/badge/engine-Shamata%20NNUE%200.2.1-8B6F47?style=flat-square" alt="Shamata NNUE 0.2.1" />
+    <img src="https://img.shields.io/badge/engine-Shamata%20NNUE%201.0.0-8B6F47?style=flat-square" alt="Shamata NNUE 1.0.0" />
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/license-MIT-4E7A5B?style=flat-square" alt="MIT License" />
     </a>
@@ -21,7 +21,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/Inectha/Shamata-GUI/releases/latest"><strong>⬇ Download Windows Release (v2.3.1)</strong></a>
+    <a href="https://github.com/Inectha/Shamata-GUI/releases/latest"><strong>⬇ Download Windows Release (v2.3.2)</strong></a>
     &nbsp;•&nbsp;
     <a href="#showcase">Showcase</a>
     &nbsp;•&nbsp;
@@ -37,21 +37,21 @@
   </p>
 
   <a href="#showcase">
-    <img src="docs/screenshots/dark-studio-analysis.png" alt="Shamata Chess Studio v2.3.0 — Analysis pillar running Shamata NNUE 0.2.1" width="100%" />
+    <img src="docs/screenshots/dark-studio-analysis.png" alt="Shamata Chess Studio v2.3.0 — Analysis pillar running Shamata NNUE 1.0.0" width="100%" />
   </a>
-  <p><sub><em>Analysis pillar running bundled <strong>Shamata NNUE 0.2.1</strong> (<code>gen11_c768.nnue</code>), Top-3 board arrows, Last Book Move eval graph, and nested <code>[A]</code> variations.</em></sub></p>
+  <p><sub><em>Analysis pillar running bundled <strong>Shamata NNUE 1.0.0</strong> (embedded <code>gen13_v2.nnue</code>), Top-3 board arrows, Last Book Move eval graph, and nested <code>[A]</code> variations.</em></sub></p>
 </div>
 
 ---
 
-## Download Windows Release (`v2.3.1`)
+## Download Windows Release (`v2.3.2`)
 
 | Edition | Best For | Features |
 | --- | --- | --- |
-| **[`Shamata-Setup-2.3.1-win-x64.exe`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | **Recommended** | English-first Windows installer, `.pgn` double-click file association, Start Menu shortcut &amp; SHA-512 verified Auto-Updater (with SemVer 2.0.0 prerelease channel support) |
-| **[`Shamata-2.3.1-win-x64.zip`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | Portable / USB | Extract to any writable folder and run `Shamata.exe` without installation — includes the built-in updater |
+| **[`Shamata-Setup-2.3.2-win-x64.exe`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | **Recommended** | English-first Windows installer, `.pgn` double-click file association, Start Menu shortcut &amp; SHA-512 verified Auto-Updater (with SemVer 2.0.0 prerelease channel support) |
+| **[`Shamata-2.3.2-win-x64.zip`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | Portable / USB | Extract to any writable folder and run `Shamata.exe` without installation — includes the built-in updater |
 
-*Ready out of the box with bundled **Shamata NNUE 0.2.1** (`gen11_c768.nnue`) and an opening book — no cloud account, no subscription, zero telemetry.*
+*Ready out of the box with bundled **Shamata NNUE 1.0.0** (embedded `gen13_v2.nnue`) and an opening book — no cloud account, no subscription, zero telemetry.*
 
 ---
 
@@ -123,9 +123,9 @@ Most chess setups scatter you across five tools — an engine GUI, a database vi
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/screenshots/dark-studio-analysis.png" alt="Dark Studio Analysis Pillar with Shamata NNUE 0.2.1, Last Book Move and Move Tree" />
+      <img src="docs/screenshots/dark-studio-analysis.png" alt="Dark Studio Analysis Pillar with Shamata NNUE 1.0.0, Last Book Move and Move Tree" />
       <br />
-      <strong>Dark Studio (Warm Default) &amp; Live Analysis</strong> — 4-pillar workbench with bundled <strong>Shamata NNUE 0.2.1</strong>, Top-3 board arrows, WDL bar, <strong>Last Book Move</strong> eval graph &amp; nested <code>[A]/[A1]</code> variations.
+      <strong>Dark Studio (Warm Default) &amp; Live Analysis</strong> — 4-pillar workbench with bundled <strong>Shamata NNUE 1.0.0</strong>, Top-3 board arrows, WDL bar, <strong>Last Book Move</strong> eval graph &amp; nested <code>[A]/[A1]</code> variations.
     </td>
     <td width="50%" align="center">
       <img src="docs/screenshots/light-studio-xray.png" alt="Light Studio Warm Parchment with Strategic X-Ray and Inline Variation Picker" />
@@ -200,7 +200,7 @@ Most chess setups scatter you across five tools — an engine GUI, a database vi
 ## Key Capabilities
 
 ### Analysis Pillar
-- **Bundled Shamata-NNUE + Multi-Engine UCI:** Runs **Shamata NNUE 0.2.1** (`gen11_c768.nnue`), Stockfish, Lc0, Obsidian, Berserk, RubiChess, Alexandria, Clover, Stormphrax &amp; Weiss side by side with Top-3 board arrows, WDL bars, **Sharpness / Only-Move** indicators, and **Engine Disagreement Reasoning**.
+- **Bundled Shamata-NNUE + Multi-Engine UCI:** Runs **Shamata NNUE 1.0.0** (embedded `gen13_v2.nnue`), Stockfish, Lc0, Obsidian, Berserk, RubiChess, Alexandria, Clover, Stormphrax &amp; Weiss side by side with Top-3 board arrows, WDL bars, **Sharpness / Only-Move** indicators, and **Engine Disagreement Reasoning**.
 - **Shamata Studio &amp; *Why not X?* (`W`):** Compares Objective vs. Human Practical WDL across 6 `SHAMATA_JSON` archetypes, overlays exclusive dashed refutation arrows, highlights **Time-Trouble Risk** (gated on `[%clk]` + `TimeControl`), marks **`Last Book Move`** on the Eval Graph, and offers opt-in spoiler-free ***First Your Plan*** practice.
 - **Horizon Minimax, Cloud &amp; Syzygy:** Recursive multi-ply candidate explorer with warm NNUE workers, hardware-aware **Auto-Tune**, **Lichess Cloud**, **ChessDB**, guided local **Syzygy 3-4-5** downloads (`SyzygyPath` linking), and **Syzygy 7-Man** lookup with offline UCI fallback.
 
@@ -223,7 +223,7 @@ Most chess setups scatter you across five tools — an engine GUI, a database vi
 ## Quick Start
 
 ### End Users (Windows)
-1. Download **`Shamata-Setup-2.3.1-win-x64.exe`** (recommended) or **`Shamata-2.3.1-win-x64.zip`** from **[Releases](https://github.com/Inectha/Shamata-GUI/releases/latest)**.
+1. Download **`Shamata-Setup-2.3.2-win-x64.exe`** (recommended) or **`Shamata-2.3.2-win-x64.zip`** from **[Releases](https://github.com/Inectha/Shamata-GUI/releases/latest)**.
 2. Run the English-first installer (or extract and launch **`Shamata.exe`**) — future updates arrive automatically via the built-in **Auto-Updater**.
 3. Open **File → Open-Source Download Hub...** to install **Syzygy 3-4-5** tablebases, additional UCI engines, Polyglot books, and TWIC / GM PGN collections in one click.
 

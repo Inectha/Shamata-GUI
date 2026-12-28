@@ -2,6 +2,18 @@
 
 All notable changes to **Shamata** are documented in this file.
 
+## [2.3.2] — 2026-12-28
+
+### Bundled Engine Upgrade — Shamata NNUE v1.0.0
+- **Bundled `Shamata NNUE 1.0.0` (`resources/engines/shamata.exe`):** Upgraded from `0.2.1` (`gen11_c768.nnue`) to **`1.0.0`** built for `x86-64-v2` with **runtime AVX2 dispatch** (safe on older CPUs with zero `0xC000001D` crashes, full AVX2 speed on modern PCs).
+- **Embedded `gen13_v2.nnue` (`58.37M` pure-RL, `SHNN v2` `HalfKAv2-hm`):** Loaded automatically out of the box with zero extra files required; removed obsolete `resources/engines/nets/gen11_c768.nnue`.
+- **New Engine Capabilities in Studio:** Includes **`SHAMATA_JSON` v2** (`piece_eval`, `threat_move`, `tension_cp`, `sharpness_tier`, `risk_tier`), **`UCI_Chess960`**, **`DynamicContempt`**, **`Swindle`**, **Clock-Shark**, **`BookPersonality`**, and **`HumanPacing`**.
+- **License & Supply-Chain Hygiene:** Bundled `resources/engines/LICENSE` (GPL-3.0-only) and `resources/engines/LICENSE-NNUE.md`.
+
+### Release & Audit Improvements
+- Dynamic engine name detection (`id name`) and `<embedded> (gen13_v2.nnue)` reporting in `.github/workflows/release.yml`.
+- Updated `pm_status.ps1` to accept `<embedded>` NNUE reported via `Shamata Capabilities` when `resources/engines/nets/` is empty.
+
 ## [2.3.1] — 2026-12-24
 
 ### Online Games Import (Lichess & Chess.com)
