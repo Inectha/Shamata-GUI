@@ -129,12 +129,25 @@ jobs:
             $sectionBody = "**Shamata $tag** — Standalone Windows release (NSIS installer and portable ZIP)."
           }
 
+          $engineName = "Shamata NNUE 1.0.0"
+          $engineExe = "resources/engines/shamata.exe"
+          if (Test-Path -LiteralPath $engineExe) {
+            try {
+              $uciOut = ("uci`nquit`n" | & $engineExe 2>$null) -join "`n"
+              if ($uciOut -match '(?m)^id name\s+(.+)$') {
+                $engineName = $Matches[1].Trim()
+              }
+            } catch {
+              # Keep default fallback name
+            }
+          }
+
           $netFile = Get-ChildItem -Path "resources/engines/nets" -Filter "*.nnue" -File -ErrorAction SilentlyContinue |
             Where-Object { $_.Name -ne "bootstrap.nnue" } |
             Sort-Object LastWriteTime -Descending |
             Select-Object -First 1 -ExpandProperty Name
           if (-not $netFile) {
-            $netFile = "gen11_c768.nnue"
+            $netFile = "<embedded> (gen13_v2.nnue)"
           }
 
           $prevTag = $null
@@ -179,7 +192,7 @@ jobs:
             $sectionBody
             ""
             "### Bundled Engine"
-            "- **Engine:** ``Shamata NNUE 0.2.1`` ([Inectha/Shamata-NNUE](https://github.com/Inectha/Shamata-NNUE))"
+            "- **Engine:** ``$engineName`` ([Inectha/Shamata-NNUE](https://github.com/Inectha/Shamata-NNUE))"
             "- **NNUE Network:** ``$netFile`` (loaded automatically)"
             ""
             "### Which Download Should I Choose?"
