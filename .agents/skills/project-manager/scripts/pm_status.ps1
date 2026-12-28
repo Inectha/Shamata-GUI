@@ -52,10 +52,16 @@ if (Test-Path $pkgPath) {
     if ($hasBom -or $hasMojibake) { $warnings += "package.json encoding issue: $encStatus" }
 }
 
+$embeddedNetName = $null
 if (Test-Path $engineExe) {
     $fi = Get-Item $engineExe
-    $idLine = ("uci`nquit" | & $engineExe 2>$null | Where-Object { $_ -like 'id name *' } | Select-Object -First 1)
+    $uciLines = @("uci`nquit" | & $engineExe 2>$null)
     $engineExit = $LASTEXITCODE
+    $idLine = ($uciLines | Where-Object { $_ -like 'id name *' } | Select-Object -First 1)
+    $capLine = ($uciLines | Where-Object { $_ -like 'info string Shamata Capabilities *' } | Select-Object -First 1)
+    if ($capLine -and $capLine -match '\beval_net=(\S+)') {
+        $embeddedNetName = $Matches[1]
+    }
     Write-Host ("Bundled Engine: {0} ({1:N0} B, {2})" -f $idLine, $fi.Length, $fi.LastWriteTime.ToString('yyyy-MM-dd HH:mm'))
     if ($engineExit -eq -1073741795 -or $engineExit -eq 3221225501) {
         if ($env:CI -eq 'true') {
@@ -78,10 +84,14 @@ if (Test-Path $netsDir) {
         foreach ($n in $nets) {
             Write-Host ("Bundled NNUE  : {0} ({1:N0} B, {2})" -f $n.Name, $n.Length, $n.LastWriteTime.ToString('yyyy-MM-dd HH:mm'))
         }
+    } elseif ($embeddedNetName) {
+        Write-Host ("Bundled NNUE  : <embedded> (eval_net={0})" -f $embeddedNetName)
     } else {
         Write-Host "Bundled NNUE  : NONE in resources\engines\nets" -ForegroundColor Yellow
     }
-    if ($nonBootstrap.Count -eq 0) { $warnings += "Geen niet-bootstrap .nnue netwerk in resources\engines\nets" }
+    if ($nonBootstrap.Count -eq 0 -and -not $embeddedNetName) { $warnings += "Geen niet-bootstrap .nnue netwerk in resources\engines\nets" }
+} elseif ($embeddedNetName) {
+    Write-Host ("Bundled NNUE  : <embedded> (eval_net={0})" -f $embeddedNetName)
 } else {
     Write-Host "Bundled NNUE  : MISSING dir resources\engines\nets" -ForegroundColor Yellow
     $warnings += "Map resources\engines\nets ontbreekt"
