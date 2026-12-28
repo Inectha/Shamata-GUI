@@ -58,14 +58,62 @@ jobs:
         shell: pwsh
         run: |
           $exe = "resources\engines\shamata.exe"
-          $out = "uci`nsetoption name BroadcastJson value true`nisready`nposition startpos`ngo depth 4`nquit" | & $exe
-          if ($LASTEXITCODE -eq -1073741795 -or $LASTEXITCODE -eq 3221225501) {
+          $psi = [System.Diagnostics.ProcessStartInfo]::new((Resolve-Path $exe).Path)
+          $psi.RedirectStandardInput = $true
+          $psi.RedirectStandardOutput = $true
+          $psi.RedirectStandardError = $true
+          $psi.UseShellExecute = $false
+          $psi.CreateNoWindow = $true
+          $p = [System.Diagnostics.Process]::Start($psi)
+          $stderrTask = $p.StandardError.ReadToEndAsync()
+          $out = [System.Collections.Generic.List[string]]::new()
+          $timedOut = $false
+          try {
+            foreach ($cmd in @("uci", "setoption name BroadcastJson value true", "isready", "position startpos", "go depth 4")) {
+              $p.StandardInput.WriteLine($cmd)
+            }
+            $p.StandardInput.Flush()
+            $deadline = [DateTime]::UtcNow.AddSeconds(30)
+            while ([DateTime]::UtcNow -lt $deadline) {
+              $readTask = $p.StandardOutput.ReadLineAsync()
+              $remainingMs = [int][Math]::Max(1, ($deadline - [DateTime]::UtcNow).TotalMilliseconds)
+              if (-not $readTask.Wait($remainingMs)) {
+                $timedOut = $true
+                break
+              }
+              $line = $readTask.Result
+              if ($null -eq $line) { break }
+              $out.Add($line)
+              if ($line -like "bestmove *") { break }
+            }
+            if (-not $p.HasExited -and -not $timedOut) {
+              $p.StandardInput.WriteLine("quit")
+              $p.StandardInput.Flush()
+              $null = $p.WaitForExit(5000)
+            }
+          } finally {
+            if (-not $p.HasExited) {
+              try { $p.Kill() } catch {}
+              $null = $p.WaitForExit(2000)
+            }
+            $exitCode = $p.ExitCode
+            $p.Dispose()
+          }
+          if ($exitCode -eq -1073741795 -or $exitCode -eq 3221225501) {
             Write-Warning "::warning::Bundled shamata.exe hit 0xC000001D (STATUS_ILLEGAL_INSTRUCTION) on CI runner CPU. Rebuild with RUSTFLAGS='-C target-cpu=x86-64-v2'."
             exit 0
           }
+          if ($timedOut) {
+            throw "Timed out waiting for bestmove from bundled engine (stderr: $($stderrTask.Result))"
+          }
+          if ($exitCode -ne 0) {
+            throw "Bundled engine exited with code $exitCode (stderr: $($stderrTask.Result))"
+          }
           $jsonLine = $out | Where-Object { $_ -like "info string SHAMATA_JSON *" } | Select-Object -Last 1
           $bestMove = $out | Where-Object { $_ -like "bestmove *" } | Select-Object -Last 1
-          if (-not $jsonLine -or -not $bestMove) { throw "Missing SHAMATA_JSON or bestmove from bundled engine" }
+          if (-not $jsonLine -or -not $bestMove) {
+            throw "Missing SHAMATA_JSON or bestmove from bundled engine (stderr: $($stderrTask.Result))"
+          }
           $p = $jsonLine.Substring("info string SHAMATA_JSON ".Length) | ConvertFrom-Json
           if ($null -eq $p.headline -or $p.candidates.Count -lt 1 -or $null -eq $p.candidates[0].pv -or $null -eq $p.candidates[0].trades_queen) {
             throw "Bundled engine SHAMATA_JSON missing v2 fields"

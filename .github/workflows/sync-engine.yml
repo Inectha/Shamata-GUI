@@ -99,16 +99,54 @@ jobs:
             Write-Output "NNUE SHA-256 ($($bestNet.Name)): $netHash"
           }
 
-          $smokeCmds = @(
-            "uci",
-            "setoption name BroadcastJson value true",
-            "position startpos",
-            "go depth 4",
-            "quit"
-          ) -join "`n"
-          $smokeOut = ($smokeCmds | & $destExe 2>&1) -join "`n"
-          if ($LASTEXITCODE -ne 0) {
-            Write-Error "shamata.exe smoke test exited with code $LASTEXITCODE"
+          $psi = [System.Diagnostics.ProcessStartInfo]::new((Resolve-Path $destExe).Path)
+          $psi.RedirectStandardInput = $true
+          $psi.RedirectStandardOutput = $true
+          $psi.RedirectStandardError = $true
+          $psi.UseShellExecute = $false
+          $psi.CreateNoWindow = $true
+          $proc = [System.Diagnostics.Process]::Start($psi)
+          $stderrTask = $proc.StandardError.ReadToEndAsync()
+          $smokeLines = [System.Collections.Generic.List[string]]::new()
+          $timedOut = $false
+          try {
+            foreach ($cmd in @("uci", "setoption name BroadcastJson value true", "isready", "position startpos", "go depth 4")) {
+              $proc.StandardInput.WriteLine($cmd)
+            }
+            $proc.StandardInput.Flush()
+            $deadline = [DateTime]::UtcNow.AddSeconds(30)
+            while ([DateTime]::UtcNow -lt $deadline) {
+              $readTask = $proc.StandardOutput.ReadLineAsync()
+              $remainingMs = [int][Math]::Max(1, ($deadline - [DateTime]::UtcNow).TotalMilliseconds)
+              if (-not $readTask.Wait($remainingMs)) {
+                $timedOut = $true
+                break
+              }
+              $line = $readTask.Result
+              if ($null -eq $line) { break }
+              $smokeLines.Add($line)
+              if ($line -like "bestmove *") { break }
+            }
+            if (-not $proc.HasExited -and -not $timedOut) {
+              $proc.StandardInput.WriteLine("quit")
+              $proc.StandardInput.Flush()
+              $null = $proc.WaitForExit(5000)
+            }
+          } finally {
+            if (-not $proc.HasExited) {
+              try { $proc.Kill() } catch {}
+              $null = $proc.WaitForExit(2000)
+            }
+            $smokeExit = $proc.ExitCode
+            $proc.Dispose()
+          }
+          $smokeOut = ($smokeLines -join "`n")
+          if ($timedOut) {
+            Write-Error "shamata.exe smoke test timed out waiting for bestmove (stderr: $($stderrTask.Result))"
+            exit 1
+          }
+          if ($smokeExit -ne 0) {
+            Write-Error "shamata.exe smoke test exited with code $smokeExit (stderr: $($stderrTask.Result))"
             exit 1
           }
           if ($smokeOut -notmatch '(?m)^uciok\b') {
