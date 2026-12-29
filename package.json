@@ -2,7 +2,10 @@
   "name": "shamata",
   "version": "3.1.0",
   "license": "MIT",
-  "author": "Shamata Contributors",
+  "author": {
+    "name": "Shamata Contributors",
+    "email": "noreply@github.com"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/Inectha/Shamata-GUI.git"
@@ -65,6 +68,7 @@
     "linux": {
       "icon": "resources/icon.png",
       "category": "Game",
+      "maintainer": "Shamata Contributors <noreply@github.com>",
       "target": [
         "AppImage",
         "deb"

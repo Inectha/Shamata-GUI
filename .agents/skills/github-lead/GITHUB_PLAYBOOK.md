@@ -60,3 +60,4 @@ Blijvende lessen voor het professioneel beheren van `github.com/Inectha/Shamata-
 - **GitHub Pages bootstrap:** Use `enablement: true` on `actions/configure-pages@v5` so the first deploy can enable Pages automatically when the repo allows it.
 - **Retired macOS runner label:** GitHub Actions retired `macos-14`; keep both `ci.yml` and `release.yml` on `macos-15`.
 - **First-time GitHub Pages enablement:** Default `GITHUB_TOKEN` returns `Resource not accessible by integration` on `create-pages-site`; enable Pages once via repository Settings (`Source: GitHub Actions`) or `gh api -X POST repos/.../pages -f build_type=workflow`.
+- **Linux `.deb` maintainer email:** `electron-builder` FpmTarget fails on `.deb` without `author.email` in `package.json` (and `build.linux.maintainer`). Always set both (`Shamata Contributors <noreply@github.com>`).
