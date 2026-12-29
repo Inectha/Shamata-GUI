@@ -2,6 +2,23 @@
 
 All notable changes to **Shamata** are documented in this file.
 
+## [3.1.3] — 2026-12-29
+
+### What's new
+- **Secondant, Game Analysis & PDF Commentary Coherence Hotfix (`motifTagger.ts`, `secondantCommentary.ts`, `broadcastAnalysis.ts`, `pdfGameAndRepertoire.ts`):** After auditing real exported broadcast PDFs (**Bharathakoti–Jagirapu** and **Kasparov–Topalov**) right after `v3.1.2`, we closed the gap in the **second** commentary pipeline powering *Analyze Game* and printable PDF dossiers:
+  - **Eliminated Phantom Pins:** `detectPin` now requires strict causal ownership by move 1 (`createdOnPly1` or `exploitedOnPly1`), excludes routine pawn alignments (keeping only absolute pins with mate or concrete win), and requires concrete material gain (`>= 150 cp`) or mate (including unpin-evasion captures). Knight moves (`Nfd5`) and unrelated moves (`Bh3`, `Qf6`, `Nbxd5`, `Re7+`) no longer claim false pins, while genuine tactics like `28... Qxb4?` → `removing the defender (d5/b4)` remain intact.
+  - **Cleaned Lichess / Machine Boilerplate & Eval Consistency:** Stripped duplicated engine boilerplate (`Mistake. Qc3 was best.`) and raw ` | ` separators before merging Shamata notes while preserving genuine human comments and `[%clk]` tags; stopped clamping display evals at `±12.00` so inline `+18.15` matches prose `(+6.30 → +18.15)`; formatted equality cleanly as `0.00` (never `+0.00`); and clarified variation labels to `Refutation of <move>`.
+  - **Refreshed GM-Deep Showcase PDFs & Permanent Regression Gate (`secondantPdfCoherence.test.ts`, `audit_studio_corpus.mjs`, `export-samples.spec.ts`):** Regenerated all GitHub README and GitHub Pages sample PDFs and previews with **v3.1.3** and live GM-Deep `Shamata NNUE 1.0.0` analysis, and locked in 9 permanent Secondant/PDF invariants (`PDF-INV-01..09`) plus 4 live `shamata.exe` pin probes.
+
+### Try this first
+- Run **Analysis → Shamata Broadcast Analysis** on any annotated Lichess broadcast PGN and export to **Editorial PDF**: duplicate `Mistake. X was best.` notes, phantom pins, raw URL slugs, and repeated player names in the ECO card are gone.
+
+### Fixed
+- **Strong-Move Praise Spam:** Capped `SecondantCommentaryTracker` strong-move callouts to `3` per game and suppressed praise in already-lost (`< -150 cp`), already-crushing (`> +450 cp`), or routine opening (`ply <= 10`) positions.
+- **Accurate Evaluation Phrasing:** Replaced *"counterplay"* with *"decisive initiative"* when the opponent already leads by `>= 100 cp` (e.g. `21... Bg6?!`), replaced *"difficult spot"* understatement with *"already lost position"* below `-350 cp` (`29... Qb6?!`), and fixed a lowercase Dutch sentence start (`Onnauwkeurige afwikkeling:`).
+- **Clean Broadcast PDF Headers:** Shortened raw `https://lichess.org/broadcast/...` sites to `Lichess Broadcast` (and other HTTP URLs to domain names) and stopped repeating player names inside the ECO stat card when the `Event` string already includes them.
+- **Sample Export Parity:** `export-samples.spec.ts` now reads the app version dynamically from `package.json`, asserts zero phantom pins / `+0.00` / ` | `, and copies all 7 freshly generated artifacts straight to `docs/site/assets/`.
+
 ## [3.1.2] — 2026-12-29
 
 ### What's new

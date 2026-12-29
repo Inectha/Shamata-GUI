@@ -919,95 +919,191 @@ function detectSkewer(pov: Color, frames: PvFrame[]): RawCandidateMotif | null {
 }
 
 function detectPin(pov: Color, frames: PvFrame[]): RawCandidateMotif | null {
+  if (frames.length === 0) return null;
   const opp = oppositeColor(pov);
+  const f1 = frames[0];
+  const matStart = boardMaterialDiff(f1.posBefore.board, pov);
 
-  // Inspect pins active either before ply 1 (exploited on ply 1) or created on ply 1/3 (exploited on ply 1..5)
-  const candidateStates: Array<{ pos: Chess; plyIndex: number }> = [];
-  if (frames.length > 0) {
-    candidateStates.push({ pos: frames[0].posBefore, plyIndex: 1 });
-  }
-  for (const f of frames) {
-    if (f.mover === pov && (f.plyIndex === 1 || f.plyIndex === 3)) {
-      candidateStates.push({ pos: f.posAfter, plyIndex: f.plyIndex });
+  const isPinActive = (
+    pos: Chess,
+    sliderSq: Square,
+    pinnedSq: Square,
+    behindSq: Square
+  ): boolean => {
+    const board = pos.board;
+    const slider = board.get(sliderSq);
+    const pinned = board.get(pinnedSq);
+    const behind = board.get(behindSq);
+    if (!slider || slider.color !== pov || !SLIDER_ROLES.has(slider.role)) return false;
+    if (!pinned || pinned.color !== opp || pinned.role === 'king') return false;
+    if (!behind || behind.color !== opp) return false;
+    if (!isSliderAligned(slider.role, sliderSq, pinnedSq)) return false;
+    if (!isSliderAligned(slider.role, sliderSq, behindSq)) return false;
+    const betweenSet = between(sliderSq, behindSq);
+    if (!betweenSet.has(pinnedSq)) return false;
+    for (const sqOnRay of betweenSet) {
+      if (sqOnRay === pinnedSq) continue;
+      if (board.occupied.has(sqOnRay)) return false;
     }
+    const isAbsolute = behind.role === 'king';
+    const isRelative =
+      ROLE_VALUE_CP[behind.role] > ROLE_VALUE_CP[pinned.role] &&
+      ROLE_VALUE_CP[behind.role] >= 500;
+    return isAbsolute || isRelative;
+  };
+
+  interface CausalPinCandidate {
+    sliderSq: Square;
+    pinnedSq: Square;
+    behindSq: Square;
+    caseKind: 'created' | 'exploited';
   }
+  const candidates: CausalPinCandidate[] = [];
+  const seenKeys = new Set<string>();
+  const pushCandidate = (
+    sliderSq: Square,
+    pinnedSq: Square,
+    behindSq: Square,
+    caseKind: 'created' | 'exploited'
+  ) => {
+    const key = `${sliderSq}:${pinnedSq}:${behindSq}:${caseKind}`;
+    if (seenKeys.has(key)) return;
+    seenKeys.add(key);
+    candidates.push({ sliderSq, pinnedSq, behindSq, caseKind });
+  };
 
-  for (const state of candidateStates) {
-    const board = state.pos.board;
-    for (const sliderSq of board.occupied) {
-      const slider = board.get(sliderSq);
-      if (!slider || slider.color !== pov || !SLIDER_ROLES.has(slider.role)) continue;
-
-      const directAtt = attacks(slider, sliderSq, board.occupied);
-      for (const pinnedSq of directAtt) {
-        const pinnedPiece = board.get(pinnedSq);
-        if (!pinnedPiece || pinnedPiece.color !== opp || pinnedPiece.role === 'king') continue;
-        if (!isSliderAligned(slider.role, sliderSq, pinnedSq)) continue;
-
-        const occWithoutPinned = board.occupied.without(pinnedSq);
-        const xrayAtt = attacks(slider, sliderSq, occWithoutPinned);
-        const lineRay = ray(sliderSq, pinnedSq);
-
-        for (const behindSq of xrayAtt.intersect(lineRay)) {
-          if (!between(sliderSq, behindSq).has(pinnedSq)) continue;
-          const behindPiece = board.get(behindSq);
-          if (!behindPiece || behindPiece.color !== opp) continue;
-
-          // Pin hierarchy: behindPiece is king (absolute pin) OR strictly higher value than pinnedPiece (relative pin)
-          const isAbsolutePin = behindPiece.role === 'king';
-          const isRelativePin =
-            ROLE_VALUE_CP[behindPiece.role] > ROLE_VALUE_CP[pinnedPiece.role] &&
-            ROLE_VALUE_CP[behindPiece.role] >= 500;
-          if (!isAbsolutePin && !isRelativePin) continue;
-
-          // Check that the PV exploits this pin while the pin ray is STILL intact!
-          const pinRay = ray(sliderSq, behindSq);
-          const isRayIntactAt = (posCheck: Chess): boolean => {
-            const sP = posCheck.board.get(sliderSq);
-            const pP = posCheck.board.get(pinnedSq);
-            const bP = posCheck.board.get(behindSq);
-            if (!sP || sP.color !== pov || !SLIDER_ROLES.has(sP.role)) return false;
-            if (!pP || pP.color !== opp || pP.role !== pinnedPiece.role) return false;
-            if (!bP || bP.color !== opp) return false;
-            const betweenSet = between(sliderSq, behindSq);
-            for (const sqOnRay of betweenSet) {
-              if (sqOnRay === pinnedSq) continue;
-              if (posCheck.board.occupied.has(sqOnRay)) return false;
-            }
-            return true;
-          };
-          for (const f of frames) {
-            if (f.mover !== pov || f.plyIndex < state.plyIndex) continue;
-            const intactBefore = isRayIntactAt(f.posBefore);
-            const intactAfter = isRayIntactAt(f.posAfter);
-
-            // Exploitation A: `pov` attacks or captures `pinnedSq` while the pin holds
-            const newPieceAttacksPinned =
-              f.fromSq !== sliderSq &&
-              ((intactBefore && f.toSq === pinnedSq) ||
-                (intactAfter && attacks(f.movedPiece, f.toSq, f.posAfter.board.occupied).has(pinnedSq)));
-
-            // Exploitation B: `pov` captures/mates on a square `f.toSq` off the pin ray that `pinnedPiece` pseudo-defended
-            const paralyzedDefenderExploit =
-              intactBefore &&
-              f.toSq !== pinnedSq &&
-              !pinRay.has(f.toSq) &&
-              (f.isCapture || f.isCheckmate) &&
-              attacks(pinnedPiece, pinnedSq, f.posBefore.board.occupied).has(f.toSq);
-
-            if (newPieceAttacksPinned || paralyzedDefenderExploit) {
-              return {
-                id: 'pin',
-                plyIndex: state.plyIndex,
-                actorSquare: makeSquare(sliderSq),
-                targetSquares: [makeSquare(pinnedSq), makeSquare(behindSq)],
-                rayKey: canonicalRayKey(sliderSq, behindSq),
-              };
-            }
-          }
+  // Case A (createdOnPly1): pins newly created by move 1 (slider moved OR interposer vacated)
+  const afterBoard = f1.posAfter.board;
+  for (const sliderSq of afterBoard.occupied) {
+    const slider = afterBoard.get(sliderSq);
+    if (!slider || slider.color !== pov || !SLIDER_ROLES.has(slider.role)) continue;
+    const directAtt = attacks(slider, sliderSq, afterBoard.occupied);
+    for (const pinnedSq of directAtt) {
+      const pinnedPiece = afterBoard.get(pinnedSq);
+      if (!pinnedPiece || pinnedPiece.color !== opp || pinnedPiece.role === 'king') continue;
+      if (!isSliderAligned(slider.role, sliderSq, pinnedSq)) continue;
+      const xrayAtt = attacks(slider, sliderSq, afterBoard.occupied.without(pinnedSq));
+      const lineRay = ray(sliderSq, pinnedSq);
+      for (const behindSq of xrayAtt.intersect(lineRay)) {
+        if (!isPinActive(f1.posAfter, sliderSq, pinnedSq, behindSq)) continue;
+        if (!isPinActive(f1.posBefore, sliderSq, pinnedSq, behindSq)) {
+          pushCandidate(sliderSq, pinnedSq, behindSq, 'created');
         }
       }
     }
+  }
+
+  // Case B (exploitedOnPly1): pre-existing pins directly exploited by move 1 itself
+  const beforeBoard = f1.posBefore.board;
+  for (const sliderSq of beforeBoard.occupied) {
+    const slider = beforeBoard.get(sliderSq);
+    if (!slider || slider.color !== pov || !SLIDER_ROLES.has(slider.role)) continue;
+    const directAtt = attacks(slider, sliderSq, beforeBoard.occupied);
+    for (const pinnedSq of directAtt) {
+      const pinnedPiece = beforeBoard.get(pinnedSq);
+      if (!pinnedPiece || pinnedPiece.color !== opp || pinnedPiece.role === 'king') continue;
+      if (!isSliderAligned(slider.role, sliderSq, pinnedSq)) continue;
+      const xrayAtt = attacks(slider, sliderSq, beforeBoard.occupied.without(pinnedSq));
+      const lineRay = ray(sliderSq, pinnedSq);
+      for (const behindSq of xrayAtt.intersect(lineRay)) {
+        if (!isPinActive(f1.posBefore, sliderSq, pinnedSq, behindSq)) continue;
+        const pinRay = ray(sliderSq, behindSq);
+        // Subcase B1: move 1 piles up on / captures the pinned piece with a different piece
+        const b1 =
+          f1.fromSq !== sliderSq &&
+          (f1.toSq === pinnedSq ||
+            (isPinActive(f1.posAfter, sliderSq, pinnedSq, behindSq) &&
+              attacks(f1.movedPiece, f1.toSq, afterBoard.occupied).has(pinnedSq)));
+        // Subcase B2: move 1 captures/mates off the pin ray on a square pseudo-defended by the pinned piece
+        const b2 =
+          f1.toSq !== pinnedSq &&
+          !pinRay.has(f1.toSq) &&
+          (f1.isCapture || f1.isCheckmate) &&
+          attacks(pinnedPiece, pinnedSq, beforeBoard.occupied).has(f1.toSq) &&
+          frames[1]?.fromSq !== pinnedSq;
+        if (b1 || b2) {
+          pushCandidate(sliderSq, pinnedSq, behindSq, 'exploited');
+        }
+      }
+    }
+  }
+
+  for (const cand of candidates) {
+    const { sliderSq, pinnedSq, behindSq, caseKind } = cand;
+    const refPos = caseKind === 'created' ? f1.posAfter : f1.posBefore;
+    const pinnedPiece = refPos.board.get(pinnedSq);
+    const behindPiece = refPos.board.get(behindSq);
+    if (!pinnedPiece || !behindPiece) continue;
+
+    const pinRay = ray(sliderSq, behindSq);
+    const isAbsolute = behindPiece.role === 'king';
+    let anyMate = false;
+    let winsPinnedOrParalyzed = false;
+    let winsBehind = false;
+
+    for (let idx = 0; idx < frames.length; idx++) {
+      const f = frames[idx];
+      if (f.mover !== pov) continue;
+      if (f.isCheckmate) anyMate = true;
+
+      const settledFrame =
+        f.isCapture &&
+        idx + 1 < frames.length &&
+        frames[idx + 1].isCapture &&
+        frames[idx + 1].toSq === f.toSq
+          ? frames[idx + 1]
+          : f;
+      const netGain = boardMaterialDiff(settledFrame.posAfter.board, pov) - matStart;
+      const minPly = caseKind === 'created' ? 3 : 1;
+
+      const pinActiveNow = isPinActive(f.posBefore, sliderSq, pinnedSq, behindSq);
+      const oppSteppedBehindOffPin =
+        idx > 0 &&
+        frames[idx - 1].mover === opp &&
+        frames[idx - 1].fromSq === behindSq &&
+        isPinActive(frames[idx - 1].posBefore, sliderSq, pinnedSq, behindSq);
+
+      if (f.plyIndex >= minPly && (pinActiveNow || oppSteppedBehindOffPin)) {
+        const refPinned = f.posBefore.board.get(pinnedSq);
+        const hitsPinned = f.toSq === pinnedSq;
+        const hitsParalyzed =
+          pinActiveNow &&
+          refPinned !== undefined &&
+          !pinRay.has(f.toSq) &&
+          f.isCapture &&
+          attacks(refPinned, pinnedSq, f.posBefore.board.occupied).has(f.toSq) &&
+          (idx + 1 >= frames.length || frames[idx + 1].fromSq !== pinnedSq);
+        if ((hitsPinned || hitsParalyzed) && (f.isCheckmate || netGain >= 150)) {
+          winsPinnedOrParalyzed = true;
+        }
+      }
+
+      if (
+        f.plyIndex >= 3 &&
+        f.isCapture &&
+        f.toSq === behindSq &&
+        (f.isCheckmate || netGain >= 150) &&
+        frames.some(
+          (of) => of.mover === opp && of.plyIndex < f.plyIndex && of.fromSq === pinnedSq
+        )
+      ) {
+        winsBehind = true;
+      }
+    }
+
+    if (pinnedPiece.role === 'pawn') {
+      if (!(isAbsolute && (anyMate || winsPinnedOrParalyzed))) continue;
+    } else if (!(anyMate || winsPinnedOrParalyzed || winsBehind)) {
+      continue;
+    }
+
+    return {
+      id: 'pin',
+      plyIndex: 1,
+      actorSquare: makeSquare(sliderSq),
+      targetSquares: [makeSquare(pinnedSq), makeSquare(behindSq)],
+      rayKey: canonicalRayKey(sliderSq, behindSq),
+    };
   }
   return null;
 }

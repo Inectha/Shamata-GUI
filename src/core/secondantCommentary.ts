@@ -326,6 +326,12 @@ function diagnoseConcreteMotif(ctx: SecondantMoveContext, isNl: boolean): string
   // 5. Opponent concrete reply line fallback
   if (punishSans.length >= 2) {
     const lineStr = punishSans.join(' ');
+    const moverBeforeCp = ctx.isWhiteMove ? ctx.beforeCpWhite : -ctx.beforeCpWhite;
+    if (moverBeforeCp <= -100) {
+      return isNl
+        ? `geeft de tegenstander een beslissend initiatief na ${lineStr}`
+        : `hands the opponent a decisive initiative via ${lineStr}`;
+    }
     return isNl
       ? `geeft de tegenstander sterk tegenspel na ${lineStr}`
       : `hands the opponent strong counterplay via ${lineStr}`;
@@ -337,7 +343,7 @@ function diagnoseConcreteMotif(ctx: SecondantMoveContext, isNl: boolean): string
 export class SecondantCommentaryTracker {
   private lastPickerByBucket = new Map<string, number>();
   private strongMoveNotesUsed = 0;
-  private readonly maxStrongMoveNotes = 5;
+  private readonly maxStrongMoveNotes = 3;
 
   public evaluateStrongMove(
     params: {
@@ -350,10 +356,18 @@ export class SecondantCommentaryTracker {
       motifs: MotifEvidence[];
       sharpness?: number;
       archetype?: ShamataArchetypeId | null;
+      moverBeforeCp?: number;
+      moverAfterCp?: number;
     },
     lang: LanguageId
   ): string | null {
     if (this.strongMoveNotesUsed >= this.maxStrongMoveNotes || params.ply <= 6) {
+      return null;
+    }
+    if (params.moverAfterCp !== undefined && params.moverAfterCp < -150) {
+      return null;
+    }
+    if (params.moverBeforeCp !== undefined && params.moverBeforeCp > 450) {
       return null;
     }
     const isNl = lang === 'nl';
@@ -363,6 +377,9 @@ export class SecondantCommentaryTracker {
       (sharp >= 50 ? params.motifs.find((m) => m.id === 'quietMove') : undefined);
     const isLifeline = params.archetype === 'only_lifeline';
 
+    if (params.ply <= 10 && (!concreteMotif || concreteMotif.id === 'quietMove')) {
+      return null;
+    }
     if (!concreteMotif && !isLifeline) return null;
 
     this.strongMoveNotesUsed += 1;
@@ -520,7 +537,7 @@ export class SecondantCommentaryTracker {
     if (bucket === 'winning_stays_winning') {
       const pool = isNl
         ? [
-            ` onnauwkeurige afwikkeling: ${ctx.san} behoudt een winnende stelling maar maakt de techniek omslachtiger${motifSuffix} ${evalShift}.`.trim(),
+            `Onnauwkeurige afwikkeling: ${ctx.san} behoudt een winnende stelling maar maakt de techniek omslachtiger${motifSuffix} ${evalShift}.`,
             `Slordige realisatie: ${ctx.san} geeft een deel van de marge terug ${evalShift}, al blijft het voordeel overtuigend.`,
             `Praktische kanttekening: ${ctx.san} is niet de meest directe winstweg${motifClause} ${evalShift}.`,
             `Technische hapering: met ${ctx.san} blijft de partij gewonnen, maar een strakkere voortzetting had elk tegenspel uitgesloten ${evalShift}.`,
@@ -569,18 +586,24 @@ export class SecondantCommentaryTracker {
     }
 
     if (bucket === 'worse_to_lost') {
+      const moverBeforeCp = ctx.isWhiteMove ? ctx.beforeCpWhite : -ctx.beforeCpWhite;
+      const alreadyLost = moverBeforeCp <= -350;
       const pool = isNl
         ? [
             `Onder zware druk bezwijkt de verdediging met ${ctx.san}${motifSuffix} ${evalShift}.`,
             `Verdedigende misstap: ${ctx.san} versnelt de doorbraak van de tegenstander ${evalShift}${motifClause}.`,
             `Na ${ctx.san} is taaie tegenstand nauwelijks nog mogelijk ${evalShift}${motifClause}.`,
-            `De stelling was al lastig, maar ${ctx.san} maakt de schade onherstelbaar ${evalShift}.`,
+            alreadyLost
+              ? `In een al verloren stelling maakt ${ctx.san} de schade onherstelbaar ${evalShift}.`
+              : `De stelling was al lastig, maar ${ctx.san} maakt de schade onherstelbaar ${evalShift}.`,
           ]
         : [
             `Under heavy pressure the defense cracks with ${ctx.san}${motifSuffix} ${evalShift}.`,
             `Defensive slip: ${ctx.san} accelerates the opponent's breakthrough ${evalShift}${motifClause}.`,
             `After ${ctx.san} stubborn resistance becomes practically impossible ${evalShift}${motifClause}.`,
-            `Already in a difficult spot, ${ctx.san} pushes the position beyond repair ${evalShift}.`,
+            alreadyLost
+              ? `In an already lost position, ${ctx.san} pushes the position beyond repair ${evalShift}.`
+              : `Already in a difficult spot, ${ctx.san} pushes the position beyond repair ${evalShift}.`,
           ];
       return this.pickVariant('worse_to_lost', seed, pool);
     }

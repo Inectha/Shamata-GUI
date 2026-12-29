@@ -389,8 +389,10 @@ function scoreToCp(evalCp: number | null | undefined, evalMate: number | null | 
 }
 
 function formatEvalShort(cp: number): string {
-  const pawns = (cp / 100).toFixed(2);
-  return cp >= 0 ? `+${pawns}` : pawns;
+  if (Math.abs(cp) < 0.5) return '0.00';
+  const clamped = Math.max(-9900, Math.min(9900, cp));
+  const pawns = (clamped / 100).toFixed(2);
+  return clamped > 0 ? `+${pawns}` : pawns;
 }
 
 function formatEvalDisplay(
@@ -400,7 +402,10 @@ function formatEvalDisplay(
   if (typeof evalMate === 'number' && evalMate !== 0) {
     return evalMate > 0 ? `#${evalMate}` : `-#${Math.abs(evalMate)}`;
   }
-  return formatEvalShort(scoreToCp(evalCp, evalMate));
+  if (typeof evalCp === 'number' && Number.isFinite(evalCp)) {
+    return formatEvalShort(evalCp);
+  }
+  return '0.00';
 }
 
 function formatPgnEvalTag(
@@ -410,7 +415,10 @@ function formatPgnEvalTag(
   if (typeof evalMate === 'number' && evalMate !== 0) {
     return `[%eval #${evalMate}]`;
   }
-  const cp = scoreToCp(evalCp, evalMate);
+  const cp =
+    typeof evalCp === 'number' && Number.isFinite(evalCp)
+      ? Math.max(-9900, Math.min(9900, evalCp))
+      : 0;
   return `[%eval ${(cp / 100).toFixed(2)}]`;
 }
 
@@ -420,12 +428,62 @@ const REFUTATION_THRESHOLD_RANK: Record<RefutationThresholdId, number> = {
   blunder: 3,
 };
 
-function mergeComment(existing: string | undefined, addition: string, preserve: boolean): string {
+const AUTOMATED_ENGINE_BOILERPLATE_RE =
+  /^(?:Inaccuracy|Mistake|Blunder|Onnauwkeurigheid|Fout)\.\s+\S+\s+(?:was best|was beter)\.?$/i;
+const AUTOMATED_MATE_BOILERPLATE_RE =
+  /^(?:Checkmate is now unavoidable|Lost forced checkmate sequence)\b/i;
+
+function stripAutomatedEngineBoilerplate(
+  raw: string,
+  replaceEvalTag: boolean
+): { preservedTags: string[]; humanProse: string } {
+  const preservedTags: string[] = [];
+  const withoutTags = raw.replace(/\[%([a-zA-Z]+)\s+[^\]]+\]/g, (full, tagName: string) => {
+    const lower = tagName.toLowerCase();
+    if (!(replaceEvalTag && lower === 'eval')) {
+      preservedTags.push(full);
+    }
+    return ' ';
+  });
+  const proseSegments = withoutTags
+    .split(/\s*\|\s*/)
+    .map((s) => s.trim())
+    .filter(
+      (s) =>
+        s.length > 0 &&
+        !AUTOMATED_ENGINE_BOILERPLATE_RE.test(s) &&
+        !AUTOMATED_MATE_BOILERPLATE_RE.test(s)
+    );
+  return {
+    preservedTags,
+    humanProse: proseSegments.join(' | '),
+  };
+}
+
+function mergeComment(
+  existing: string | undefined,
+  addition: string,
+  preserve: boolean,
+  replaceEvalTag = false
+): string {
   const cleanAdd = addition.trim();
   if (!cleanAdd) return existing ?? '';
-  if (!preserve || !existing || !existing.trim()) return cleanAdd;
-  if (existing.includes(cleanAdd)) return existing;
-  return `${existing.trim()} | ${cleanAdd}`;
+  if (!existing || !existing.trim()) return cleanAdd;
+
+  const { preservedTags, humanProse } = stripAutomatedEngineBoilerplate(existing, replaceEvalTag);
+  if (!preserve) {
+    const clockOrTimingTags = preservedTags.filter((tag) => /^\[%(?:clk|emt|mct)\b/i.test(tag));
+    return [...clockOrTimingTags, cleanAdd].join(' ').trim();
+  }
+
+  const tagPrefix = preservedTags.length > 0 ? `${preservedTags.join(' ')} ` : '';
+  if (!humanProse) {
+    return `${tagPrefix}${cleanAdd}`.trim();
+  }
+  if (humanProse.includes(cleanAdd)) {
+    return `${tagPrefix}${humanProse}`.trim();
+  }
+  return `${tagPrefix}${humanProse} | ${cleanAdd}`.trim();
 }
 
 export function buildBroadcastAnalysisReport(
@@ -614,10 +672,14 @@ export function buildBroadcastAnalysisReport(
       : null;
 
     let strongMoveNote: string | null = null;
+    const moverBeforeCp = isWhiteMove ? beforeCp : -beforeCp;
+    const moverAfterCp = isWhiteMove ? afterCp : -afterCp;
     if (
       classification === 'best' &&
       node.ply > 6 &&
       lossCp <= 12 &&
+      moverAfterCp >= -150 &&
+      moverBeforeCp <= 450 &&
       config.addBroadcastComments &&
       beforeEval.pvUci &&
       beforeEval.pvUci.length >= 2 &&
@@ -645,6 +707,8 @@ export function buildBroadcastAnalysisReport(
           motifs: strongMotifs,
           sharpness: tpSharpness,
           archetype: strongBundle.archetype,
+          moverBeforeCp,
+          moverAfterCp,
         },
         lang
       );
@@ -796,7 +860,12 @@ export function buildBroadcastAnalysisReport(
 
     if (parts.length > 0) {
       const existing = workingTree.nodes[node.id]?.comment;
-      const merged = mergeComment(existing, parts.join(' '), config.preserveExistingComments);
+      const merged = mergeComment(
+        existing,
+        parts.join(' '),
+        config.preserveExistingComments,
+        config.addEvalTags
+      );
       workingTree = setNodeComment(workingTree, node.id, merged);
     }
 
@@ -828,7 +897,9 @@ export function buildBroadcastAnalysisReport(
         playedReplyUci &&
         refUciLine[0].toLowerCase() !== playedReplyUci.toLowerCase()
       ) {
-        const refVarNote = isNl ? 'Weerlegging' : 'Refutation';
+        const refVarNote = isNl
+          ? `Weerlegging van ${moveNum}${isWhiteMove ? '.' : '...'} ${node.san}`
+          : `Refutation of ${moveNum}${isWhiteMove ? '.' : '...'} ${node.san}`;
         workingTree = appendUciLineToTree(workingTree, node.id, refUciLine, refVarNote);
       }
 

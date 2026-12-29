@@ -24,6 +24,8 @@ import path from 'node:path';
 import { buildShamataMoveStory } from './src/core/shamataStory';
 import { analyzePositionTelemetry } from './src/core/positionTelemetry';
 import { getPositionFromFen } from './src/core/chessRules';
+import { getMainlineNodes, importPgnToTree } from './src/core/gameTree';
+import { detectTacticalMotifs } from './src/core/motifTagger';
 import { parseShamataStudioJson, parseUciInfoLine } from './electron/uci/uciParsers';
 import type { PvLine, ShamataStudioReport } from './src/types/chess';
 
@@ -172,6 +174,45 @@ async function run(engineExe: string) {
       if (/een uitschakelen|een ingesloten/i.test(c.summary)) add('INV13_NL_BROKEN_GRAMMAR', item.id + ' ' + c.moveSan);
     }
   }
+  // SECTION 2: Secondant / Pin Coherence probes on 4 real-game positions via live shamata.exe
+  const bjTree = importPgnToTree(
+    '1. Nf3 Nf6 2. c4 c6 3. g3 d5 4. Bg2 dxc4 5. O-O Nbd7 6. Na3 Nb6 7. Qc2 Be6 8. Ne5 Qd4 9. Nxc6 bxc6 10. Bxc6+ Nfd7 11. Bxa8 Nxa8 12. d3 Nab6 13. dxc4 Bh3 14. Rd1 Qf6 15. Qe4 e6 16. Nb5 Bc5 17. Be3 O-O 18. b3 Bf5 19. Qf4 Bxe3 20. Qxe3 a6 21. Nd6 Bg6 22. Rac1 Qb2 23. c5 Nd5 24. Qd2 Qa3 25. b4 N7f6 26. c6 Nc7 27. Rc5 Nfd5 28. Ra5 Qxb4 29. Rxd5 Qb6 30. Nc8 1-0'
+  );
+  const ktTree = importPgnToTree(
+    '1. e4 d6 2. d4 Nf6 3. Nc3 g6 4. Be3 Bg7 5. Qd2 c6 6. f3 b5 7. Nge2 Nbd7 8. Bh6 Bxh6 9. Qxh6 Bb7 10. a3 e5 11. O-O-O Qe7 12. Kb1 a6 13. Nc1 O-O-O 14. Nb3 exd4 15. Rxd4 c5 16. Rd1 Nb6 17. g3 Kb8 18. Na5 Ba8 19. Bh3 d5 20. Qf4+ Ka7 21. Rhe1 d4 22. Nd5 Nbxd5 23. exd5 Qd6 24. Rxd4 cxd4 25. Re7+ Kb6 26. Qxd4+ Kxa5 27. b4+ Ka4 28. Qc3 Qxd5 29. Ra7 Bb7 30. Rxb7 Qc4 31. Qxf6 Kxa3 32. Qxa6+ Kxb4 33. c3+ Kxc3 34. Qa1+ Kd2 35. Qb2+ Kd1 36. Bf1 Rd2 37. Rd7 Rxd7 38. Bxc4 bxc4 39. Qxh8 Rd3 40. Qa8 c3 41. Qa4+ Ke1 42. f4 f5 43. Kc1 Rd2 44. Qa7 1-0'
+  );
+  const bjMain = bjTree ? getMainlineNodes(bjTree) : [];
+  const ktMain = ktTree ? getMainlineNodes(ktTree) : [];
+  const SECONDNANT_PROBES = [
+    { id: 'BJ_13_Bh3', fen: bjMain[25]?.fen, playedUci: 'e6h3', mustNotBePin: true },
+    { id: 'BJ_27_Nfd5', fen: bjMain[53]?.fen, playedUci: 'f6d5', mustNotBePin: true },
+    { id: 'KT_9_Qxh6', fen: ktMain[16]?.fen, playedUci: 'd2h6', mustNotBePin: true },
+    { id: 'KT_22_Nbxd5', fen: ktMain[43]?.fen, playedUci: 'b6d5', mustNotBePin: true },
+  ];
+  for (const probe of SECONDNANT_PROBES) {
+    if (!probe.fen) continue;
+    const pTurn = probe.fen.split(' ')[1] === 'b' ? 'b' : 'w';
+    const pPvMap = new Map<number, PvLine>();
+    const onProbe = (line: string) => {
+      if (line.startsWith('info ')) {
+        const p = parseUciInfoLine(line, pTurn);
+        if (p && p.uciMoves?.length && p.depth && !p.isBound) {
+          const mpv = p.multipv ?? 1;
+          pPvMap.set(mpv, { multipv: mpv, depth: p.depth, scoreCp: p.scoreCp ?? null, scoreMate: p.scoreMate ?? null, wdl: p.wdl, nodes: p.nodes ?? 0, nps: p.nps ?? 0, timeMs: p.timeMs ?? 0, uciMoves: p.uciMoves });
+        }
+      }
+    };
+    listeners.push(onProbe);
+    send('ucinewgame'); send('isready'); await waitFor((l) => l === 'readyok');
+    send('position fen ' + probe.fen); send('go depth 10 searchmoves ' + probe.playedUci);
+    await waitFor((l) => l.startsWith('bestmove '));
+    listeners.splice(listeners.indexOf(onProbe), 1);
+    const pv = pPvMap.get(1)?.uciMoves ?? [];
+    if (probe.mustNotBePin && pv.length > 0) {
+      const m = detectTacticalMotifs(probe.fen, pv);
+      if (m.some((x) => x.id === 'pin')) add('SECONDNANT_PHANTOM_PIN', probe.id + ' pv=' + pv.slice(0, 4).join(' '));
+    }
+  }
   send('quit');
 
   const keys = Object.keys(hits).sort((a, b) => hits[b].length - hits[a].length);
@@ -180,7 +221,7 @@ async function run(engineExe: string) {
     total += hits[k].length;
     console.log('[' + k + '] (' + hits[k].length + ' hits): ' + hits[k].slice(0, 5).join(', '));
   }
-  console.log('CORPUS AUDIT COMPLETE: ' + CORPUS.length + ' positions, ' + total + ' invariant violations.');
+  console.log('CORPUS AUDIT COMPLETE: ' + CORPUS.length + ' Studio + ' + SECONDNANT_PROBES.length + ' Secondant positions, ' + total + ' invariant violations.');
   if (total > 0) process.exit(1);
 }
 export { run };

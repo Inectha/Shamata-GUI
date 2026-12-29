@@ -20,8 +20,12 @@ import type { GameTree, OpponentProfileResponse } from '../../../src/types/chess
 import { launchShamata } from '../fixtures/electronApp';
 
 const REPO_ROOT = path.resolve(__dirname, '../../..');
+const APP_VERSION: string = JSON.parse(
+  fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8')
+).version;
 const SAMPLES_DIR = path.join(REPO_ROOT, 'docs', 'samples');
 const PREVIEWS_DIR = path.join(REPO_ROOT, 'docs', 'screenshots', 'samples');
+const SITE_ASSETS_DIR = path.join(REPO_ROOT, 'docs', 'site', 'assets');
 const LOGO_PATH = path.join(REPO_ROOT, 'public', 'shamata-logo.png');
 
 const NAJDORF_SCOUT_FEN =
@@ -224,11 +228,12 @@ function countPdfPages(pdfBuffer: Buffer): number {
   return matches ? matches.length : 0;
 }
 
-test.describe('v3.1.1 Export Samples for GitHub README', () => {
+test.describe(`v${APP_VERSION} Export Samples for GitHub README & Pages`, () => {
   test('generates 3 print-ready A4 PDFs (GM-deep Shamata NNUE analyzed), 3 Page-1 PNG previews, and 1080x1350 Museum Card PNG', async () => {
     test.setTimeout(360_000);
     fs.mkdirSync(SAMPLES_DIR, { recursive: true });
     fs.mkdirSync(PREVIEWS_DIR, { recursive: true });
+    fs.mkdirSync(SITE_ASSETS_DIR, { recursive: true });
 
     const logoDataUri = `data:image/png;base64,${fs.readFileSync(LOGO_PATH).toString('base64')}`;
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'shamata-samples-'));
@@ -236,7 +241,7 @@ test.describe('v3.1.1 Export Samples for GitHub README', () => {
     const tmpPgnPath = path.join(tmpDir, 'gm-analyzed.pgn');
 
     const session = await launchShamata({
-      hudLabel: 'v3.1.1 GM-Deep Sample Generator',
+      hudLabel: `v${APP_VERSION} GM-Deep Sample Generator`,
       viewport: { width: 1280, height: 720 },
       dialogs: {
         'files:exportPdf': tmpPdfPath,
@@ -291,6 +296,10 @@ test.describe('v3.1.1 Export Samples for GitHub README', () => {
 
       const analyzedPgn = fs.readFileSync(tmpPgnPath, 'utf8');
       expect(analyzedPgn).not.toMatch(/\[%cal\s/i);
+      expect(analyzedPgn).not.toMatch(/Nbxd5[^}]*pin/i);
+      expect(analyzedPgn).not.toMatch(/Re7\+[^}]*pin/i);
+      expect(analyzedPgn).not.toMatch(/Qxh6[^}]*pin/i);
+      expect(analyzedPgn).not.toContain('+0.00');
       const evalTagMatches = analyzedPgn.match(/\[%eval\s+[^\]]+\]/g) ?? [];
       expect(evalTagMatches.length, 'Expected real [%eval] tags across Kasparov-Topalov').toBeGreaterThan(50);
 
@@ -331,6 +340,8 @@ test.describe('v3.1.1 Export Samples for GitHub README', () => {
         analyzedTree.nodes[analyzedTree.rootId].fen,
         'en'
       );
+      expect(gameAnalysisHtml).not.toContain('+0.00');
+      expect(gameAnalysisHtml).not.toMatch(/\s\|\s/);
 
       const { profile, diagnosticReport } = buildSampleOpponentProfile();
       const scoutingHtml = buildOpponentScoutingPdfHtml(profile, NAJDORF_SCOUT_FEN, 'en', {
@@ -578,7 +589,7 @@ test.describe('v3.1.1 Export Samples for GitHub README', () => {
       for (const job of pdfJobs) {
         const previewHtml = job.html
           .replace(/__SHAMATA_LOGO_DATA_URI__/g, logoDataUri)
-          .replace(/__SHAMATA_APP_VERSION__/g, '3.1.1');
+          .replace(/__SHAMATA_APP_VERSION__/g, APP_VERSION);
         await page.setContent(previewHtml, { waitUntil: 'load' });
         await page.addStyleTag({
           content:
@@ -597,16 +608,11 @@ test.describe('v3.1.1 Export Samples for GitHub README', () => {
         await page.waitForTimeout(150);
         const destPreview = path.join(PREVIEWS_DIR, job.preview);
         await page.screenshot({ path: destPreview, fullPage: false });
+        fs.copyFileSync(destPreview, path.join(SITE_ASSETS_DIR, job.preview));
+        fs.copyFileSync(path.join(SAMPLES_DIR, job.name), path.join(SITE_ASSETS_DIR, job.name));
         console.log(`[PREVIEW PNG] ${job.preview} (${fs.statSync(destPreview).size} bytes)`);
-        if (job.preview === 'sample-game-analysis.png') {
-          const p2Dir = 'C:\\Users\\arjan\\.gemini\\antigravity\\brain\\5ba60d2b-b18c-4f0c-a62e-619264cb39c9\\scratch';
-          if (fs.existsSync(p2Dir)) {
-            await page.addStyleTag({ content: 'html, body { overflow: visible !important; height: auto !important; }' });
-            await page.waitForTimeout(100);
-            await page.screenshot({ path: path.join(p2Dir, 'sample-game-analysis-full.png'), fullPage: true });
-          }
-        }
       }
+      fs.copyFileSync(museumDest, path.join(SITE_ASSETS_DIR, 'Shamata-Museum-Card-Sample.png'));
 
       session.assertNoRuntimeErrors();
     } finally {

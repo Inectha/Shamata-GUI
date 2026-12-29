@@ -870,6 +870,16 @@ function cleanHeaderValue(val: string | undefined): string {
   return trimmed;
 }
 
+function formatSiteForPrint(rawSite: string): string {
+  if (!rawSite || !/^https?:\/\//i.test(rawSite)) return rawSite;
+  if (/lichess\.org\/broadcast/i.test(rawSite)) return 'Lichess Broadcast';
+  try {
+    return new URL(rawSite).hostname.replace(/^www\./i, '');
+  } catch {
+    return rawSite.replace(/^https?:\/\//i, '').slice(0, 40);
+  }
+}
+
 function renderEditorialBranchHtml(
   tree: GameTree,
   startNodeId: string,
@@ -986,13 +996,22 @@ export function buildEditorialGamePdfHtml(
   const whiteElo = cleanHeaderValue(h.WhiteElo);
   const blackElo = cleanHeaderValue(h.BlackElo);
   const eventStr = cleanHeaderValue(h.Event) || (isNl ? 'Partijanalyse' : 'Game Analysis Study');
-  const siteStr = cleanHeaderValue(h.Site);
+  const siteStr = formatSiteForPrint(cleanHeaderValue(h.Site));
   const dateStr = cleanHeaderValue(h.Date);
   const roundStr = cleanHeaderValue(h.Round) && h.Round !== '-' ? h.Round!.trim() : '';
   const ecoOpening =
     [cleanHeaderValue(h.ECO), cleanHeaderValue(h.Opening)].filter(Boolean).join(' · ') || '—';
   const timeControlStr =
     cleanHeaderValue(h.TimeControl) && h.TimeControl !== '-' ? h.TimeControl!.trim() : '';
+  const whiteSurname = rawWhite.split(/[,\s]+/).find((s) => s.length >= 3) ?? '';
+  const blackSurname = rawBlack.split(/[,\s]+/).find((s) => s.length >= 3) ?? '';
+  const eventRepeatsPlayers = Boolean(
+    (whiteSurname && eventStr.toLowerCase().includes(whiteSurname.toLowerCase())) ||
+      (blackSurname && eventStr.toLowerCase().includes(blackSurname.toLowerCase()))
+  );
+  const ecoSub = eventRepeatsPlayers
+    ? [dateStr, roundStr ? `${isNl ? 'Ronde' : 'Round'} ${roundStr}` : ''].filter(Boolean).join(' · ')
+    : eventStr;
 
   const subtitleParts = [
     eventStr,
@@ -1063,7 +1082,7 @@ export function buildEditorialGamePdfHtml(
       <div class="stat-card">
         <div class="stat-label">ECO</div>
         <div class="stat-value-sans">${escHtml(ecoOpening)}</div>
-        <div class="stat-sub mono">${escHtml(eventStr)}</div>
+        ${ecoSub ? `<div class="stat-sub mono">${escHtml(ecoSub)}</div>` : ''}
       </div>
       <div class="stat-card">
         <div class="stat-label">${isNl ? 'Uitslag' : 'Result'}</div>
@@ -1122,7 +1141,7 @@ export function buildGameAnalysisPdfHtml(
     whiteEloNum !== null && blackEloNum !== null ? whiteEloNum - blackEloNum : null;
 
   const eventStr = cleanHeaderValue(h.Event) || (isNl ? 'Partijanalyse' : 'Game Analysis Study');
-  const siteStr = cleanHeaderValue(h.Site);
+  const siteStr = formatSiteForPrint(cleanHeaderValue(h.Site));
   const dateStr = cleanHeaderValue(h.Date);
   const roundStr = cleanHeaderValue(h.Round) && h.Round !== '-' ? h.Round!.trim() : '';
   const timeControlStr =
