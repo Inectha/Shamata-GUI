@@ -156,6 +156,11 @@ foreach ($wf in $wfFiles) {
       Add-Finding -Severity 'P0' -Dimension $dim2 -Message 'release.yml: missing 4-asset Windows contract or SHA256SUMS.txt assertion'
     }
   }
+  if ($wf.Name -eq 'pages.yml') {
+    if ($text -match 'actions/upload-pages-artifact@v[1-4]\b' -or $text -match 'actions/deploy-pages@v[1-4]\b') {
+      Add-Finding -Severity 'P0' -Dimension $dim2 -Message 'pages.yml: outdated Pages action version breaks artifact lookup under Node 24; upgrade upload-pages-artifact & deploy-pages to @v5'
+    }
+  }
 }
 
 # Live dynamic trademark scan across key public/source files

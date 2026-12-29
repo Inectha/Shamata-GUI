@@ -115,6 +115,11 @@
       "id": "v311-github-audit-and-pages-polish",
       "area": ".agents/skills/github-audit/*, README.md, docs/site/*, .github/workflows/{engine-push-build,release}.yml, .github/ISSUE_TEMPLATE/*",
       "summary": "Added deterministic /github-audit dual-repo audit skill & script checking community standards, workflow guards (pinned macos-15 + continue-on-error + Zero-Hotlink), exact case-sensitive links, test counts, player-first README/Pages jargon hygiene, SHA-256 sample export parity with docs/site/assets/, and OG/favicon/CSP/keyboard tablist accessibility."
+    },
+    {
+      "id": "pages-artifact-v5-upgrade",
+      "area": ".github/workflows/pages.yml, .agents/skills/github-audit/scripts/github_audit.ps1",
+      "summary": "Run 52597023147 failed on deploy-pages@v4 ('No artifacts named github-pages') due to outdated upload-pages-artifact@v3 + deploy-pages@v4. Upgraded to checkout@v7, upload-pages-artifact@v5, deploy-pages@v5, cancel-in-progress: false (matching Shamata-NNUE), and added P0 guard in github_audit.ps1."
     }
   ],
   "openLeads": [
