@@ -5,7 +5,7 @@ description: Activate the Shamata Chess App Project Manager workflow for status 
 
 # Shamata Chess App — Project Manager Workflow
 
-Gebruik deze workflow wanneer de gebruiker vraagt om app-status, release-gereedheid, engine-sync controle, backlog-triage of release Go/No-Go voor de **Shamata Chess App**. Je orkestreert samen met `shamata-design-lead` **1 Gezamenlijk Shamata Team** (alle 13 `shamata-*` specialisten).
+Gebruik deze workflow wanneer de gebruiker vraagt om app-status, release-gereedheid, engine-sync controle, backlog-triage of release Go/No-Go voor de **Shamata Chess App**. Je orkestreert samen met `shamata-design-lead` **1 Gezamenlijk Shamata Team** (alle 15 `shamata-*` specialisten).
 
 ## 1. Verplichte Pre-Audit & Live Snapshot
 1. Lees eerst de actuele team-geheugens en release-context:
@@ -22,7 +22,7 @@ Gebruik deze workflow wanneer de gebruiker vraagt om app-status, release-gereedh
 ## 2. Verplichte Domein-Checklists voor een Release-Kandidaat
 1. **Bundled Engine + NNUE (`resources/engines/`):**
    - `resources/engines/shamata.exe` rapporteert `id name Shamata NNUE`.
-   - Minimaal één actueel niet-bootstrap `.nnue`-netwerk staat in `resources/engines/nets/` (bijv. `gen11_c768.nnue`).
+   - Het actuele niet-bootstrap `.nnue`-netwerk is embedded aanwezig (`eval_net=gen13-v2-58m` in `Shamata Capabilities`) óf als los `.nnue`-bestand in `resources/engines/nets/`.
 2. **UCI, Boeken & Sparring Guards (`electron/uciManager.ts`, `src/core/shamataProfiles.ts`):**
    - `resolveBundledNnueEvalFile` laadt het gebundelde `.nnue`-netwerk automatisch via `EvalFile`.
    - `playMove` filtert `UCI_LimitStrength`, `UCI_Elo` en `Skill Level` uit `customOptions` zodat de Sparring-Elo vanaf zet 2 intact blijft.
@@ -41,6 +41,11 @@ Gebruik deze workflow wanneer de gebruiker vraagt om app-status, release-gereedh
    - `package.json` is clean UTF-8 (geen BOM, geen mojibake).
    - `README.md` versie-badge + engine-repo-link (`Inectha/Shamata-NNUE`) en `CHANGELOG.md` (`[<version>]`) matchen met `package.json` `version`.
    - `release/` bevat geen verouderde artifacts (`[STALE]`) van oudere versies.
+7. **Windows Git, Monolith Caps, Sample-PDF's & Tag-Release Runbook:**
+   - **Git-executable op deze Windows-host:** `git` staat niet op de standaard shell-`PATH`; gebruik GitHub Desktop's `C:\Users\arjan\AppData\Local\GitHubDesktop\app-*\resources\app\git\cmd\git.exe`.
+   - **Expliciete refspecs bij push:** Door een legacy `refs/tags/main` altijd pushen met `git push origin refs/heads/main:refs/heads/main` en `git push origin refs/tags/vX.Y.Z:refs/tags/vX.Y.Z`.
+   - **Geen dubbele lokale `dist:win` bij GitHub-tag release:** `release.yml` bouwt Windows (NSIS + ZIP), Linux en (`release-macos.yml`, uurlijkse auto-retry bij macOS-runner wachtrij) macOS automatisch op tag-push. Ruim verouderde lokale `release/Shamata-*<oldver>*`-bestanden op vóór `pm_status.ps1`, en bewaak `Monolith Caps` (o.a. `ChessBoardPanel.tsx <= 1250`, harde CI-gate in `release.yml`).
+   - **Showcase-PDF's hergenereren bij commentaar-/PDF-wijzigingen:** Verhoog eerst `package.json` `version` (zodat de PDF-stempel klopt), draai `npm.cmd run build`, draai daarna `.\node_modules\.bin\playwright.cmd test --config=tests/e2e/capture/playwright.capture.config.ts export-samples.spec.ts` (schrijft naar `docs/samples/`, `docs/screenshots/samples/` én `docs/site/assets/`), en verifieer de PDF visueel met `read_file` vóór commit/tag.
 
 ## 3. Verplichte Kwaliteitspoort & 1-Team Go/No-Go Protocol
 Voer voor een code-wijziging of lokale release-kandidaat uit:

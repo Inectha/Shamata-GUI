@@ -139,4 +139,31 @@ describe('Cloud Engine Cache-Miss UX & Board Arrow Legibility', () => {
     // d3 -> d4 (unflipped): row 4..3 => border y=500 (rect height=18 => y=491)
     expect(html).toContain('y="491"');
   });
+
+  it('separates collinear horizontal arrow badges (1·H d1->h1 and 3 d1->g1) with >= 4px bounding-box gap', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(BoardArrowsLayer, {
+        flipped: false,
+        hasActiveRefutation: false,
+        refutationArrows: [],
+        allArrows: [
+          { from: 'd1', to: 'h1', color: '#C99A5B', opacity: 0.9, width: 14, label: '1', displayLabel: '1·H', kind: 'engine' },
+          { from: 'd1', to: 'g1', color: '#9A938A', opacity: 0.65, width: 10, label: '3', kind: 'engine' },
+        ],
+      })
+    );
+    const parseRect = (label: string) => {
+      const m = html.match(
+        new RegExp(`data-badge-text="${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^>]*>[\\s\\S]*?<rect[^>]*\\sx="([^"]+)"[^>]*\\swidth="([^"]+)"`)
+      );
+      expect(m, `Missing badge rect for ${label}`).not.toBeNull();
+      const x = Number(m![1]);
+      const width = Number(m![2]);
+      return { left: x, right: x + width };
+    };
+    const b1 = parseRect('1·H');
+    const b3 = parseRect('3');
+    const gap = Math.max(b3.left - b1.right, b1.left - b3.right);
+    expect(gap).toBeGreaterThanOrEqual(4);
+  });
 });

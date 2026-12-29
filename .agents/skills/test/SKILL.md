@@ -14,7 +14,7 @@ description: >-
 Activeer dit protocol zodra de gebruiker `/test`, `/full-test-suite` of een uitputtende elk-klikje / diepgaande app-audit vraagt.
 
 ## Modi
-- **`/test`** (standaard — ~2–3 min): Draait Fase 1 + Fase 2 + Fase 3 (volledige typechecks, build, alle 65+ Vitest suites inclusief `shamataStoryCoherence.test.ts` en `cloudEngineUx.test.ts`, live 32-stellingen corpus-audit `node scripts/audit_studio_corpus.mjs`, uitputtende elke-klik/menu/paneel/modal/flow Playwright Electron-audit `23-exhaustive-click-and-flow-audit.spec.ts` en `pm_status.ps1`).
+- **`/test`** (standaard — ~2–3 min): Draait Fase 1 + Fase 2 + Fase 3 (volledige typechecks, build, alle 68+ Vitest suites inclusief `shamataStoryCoherence.test.ts`, `secondantPdfCoherence.test.ts` en `cloudEngineUx.test.ts`, live corpus-audit `node scripts/audit_studio_corpus.mjs` (32 Studio + 4 Secondant probes), uitputtende elke-klik/menu/paneel/modal/flow Playwright Electron-audit `23-exhaustive-click-and-flow-audit.spec.ts` en `pm_status.ps1`).
 - **`/test full`** of **`/full-test-suite`** (pre-release dieptetest): Draait **alles** inclusief alle 25+ Playwright E2E-specs (`-AllE2E`) + `node tests/e2e/generateReport.mjs`.
 - **`/test unpacked`** (release-kandidaat): Draait tegen `release/win-unpacked/Shamata.exe` (`-Unpacked`).
 
@@ -69,3 +69,4 @@ Werk bij nieuwe bevindingen direct `.agents/skills/bug-hunter/hunt-memory.json` 
   - Volledige 10-thema + custom-accent WCAG/APCA contrastmatrix (`09-visual-themes-and-contrast.spec.ts`).
   - Volledige `360° Decision Drill` & FSRS-6 flow (`13-fsrs-and-plan.spec.ts`).
   - Visuele PDF-rasterinspectie via `tests/e2e/renderExportSamples.mjs` + PNG-controle (`read_file`), aanvullend op de `%PDF-`-bytecheck en pure-white HTML/SVG invariants.
+  - Volledige GM-Deep showcase-PDF hergeneratie & sync naar `docs/samples/`, `docs/screenshots/samples/` en `docs/site/assets/`: `.\node_modules\.bin\playwright.cmd test --config=tests/e2e/capture/playwright.capture.config.ts export-samples.spec.ts` gevolgd door `read_file` op `docs/samples/Shamata-Game-Analysis-Sample.pdf`.

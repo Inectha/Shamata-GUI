@@ -544,4 +544,50 @@ describe('Shamata Studio Semantic Coherence & Invariants Gate (INV-01..INV-14)',
     expect(nf && getPositionFromFen(nf) !== null).toBe(true);
     expect(nf && playUciOnFen(nf, 'c5f2') !== null).toBe(true);
   });
+
+  it('lost-position prose: reports drops under heavy pressure, suppresses awkward-for-opponent, and deduplicates tightrope/little-margin', () => {
+    const fen = '6k1/8/8/4q3/8/8/4P3/3R2K1 w - - 0 1';
+    const rep: ShamataStudioReport = {
+      ...BASE_REPORT,
+      sharpness: 63,
+      sharpness_label: 'Sharp',
+      sharpness_tier: 'sharp',
+      obj_wdl: [3, 54, 943],
+      human_wdl: [15, 44, 941],
+      engine_move: 'e2e3',
+      human_move: 'e2e3',
+      candidates: [
+        {
+          move: 'e2e3',
+          obj_cp: -846,
+          practical_cp: -846,
+          risk: 74,
+          risk_tier: 'tightrope',
+          trades_queen: false,
+          depth_jump: 0,
+          opp_gap: 120,
+          fragility: 75,
+          computer_move: false,
+          reason: 'tightrope',
+          pv: ['e2e3', 'e5e3'],
+        },
+      ],
+    };
+
+    const sEn = buildShamataMoveStory(rep, fen, 'en');
+    const sNl = buildShamataMoveStory(rep, fen, 'nl');
+    const enSum = sEn.candidateStories[0].summary;
+    const nlSum = sNl.candidateStories[0].summary;
+
+    expect(enSum).toMatch(/drops a pawn under heavy pressure/i);
+    expect(enSum).not.toMatch(/sacrifices .* for dynamic compensation/i);
+    expect(enSum).not.toMatch(/poses awkward practical decisions/i);
+    expect(enSum).toMatch(/tightrope/i);
+    expect(enSum).not.toMatch(/little margin for error/i);
+
+    expect(nlSum).toMatch(/verliest een pion onder zware druk/i);
+    expect(nlSum).not.toMatch(/offert .* voor dynamische compensatie/i);
+    expect(nlSum).not.toMatch(/lastige praktische keuzes/i);
+    expect(nlSum).not.toMatch(/zonder foutmarge/i);
+  });
 });

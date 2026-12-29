@@ -136,7 +136,7 @@ export const BoardArrowsLayer: React.FC<BoardArrowsLayerProps> = ({
 
   const refutationBadgesToRender = useMemo(() => {
     if (!hasActiveRefutation) return [];
-    const placed: Array<{ x: number; y: number }> = [];
+    const placed: Array<{ x: number; y: number; w: number; h: number }> = [];
     const items: Array<{
       key: string;
       x: number;
@@ -168,15 +168,18 @@ export const BoardArrowsLayer: React.FC<BoardArrowsLayerProps> = ({
       let x = geom.sx + geom.ux * dist;
       let y = geom.sy + geom.uy * dist;
 
-      for (let attempt = 0; attempt < 3; attempt++) {
-        const collides = placed.some((p) => Math.hypot(p.x - x, p.y - y) < 24);
+      const step = Math.max(26, Math.ceil(w + 8));
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const collides = placed.some(
+          (p) => Math.abs(p.x - x) < (p.w + w) / 2 + 6 && Math.abs(p.y - y) < (p.h + h) / 2 + 4
+        );
         if (!collides || dist >= maxDist) break;
-        dist = Math.min(maxDist, dist + 22);
+        dist = Math.min(maxDist, dist + step);
         x = geom.sx + geom.ux * dist;
         y = geom.sy + geom.uy * dist;
       }
 
-      placed.push({ x, y });
+      placed.push({ x, y, w, h });
       items.push({
         key: `ref-badge-${arrow.from}-${arrow.to}-${idx}`,
         x,
@@ -195,7 +198,7 @@ export const BoardArrowsLayer: React.FC<BoardArrowsLayerProps> = ({
   }, [hasActiveRefutation, refutationArrows, flipped]);
 
   const arrowBadgesToRender = useMemo(() => {
-    const placed: Array<{ x: number; y: number }> = [];
+    const placed: Array<{ x: number; y: number; w: number; h: number }> = [];
     const items: Array<{
       key: string;
       x: number;
@@ -242,14 +245,17 @@ export const BoardArrowsLayer: React.FC<BoardArrowsLayerProps> = ({
         Math.hypot(geom.shaftEndX - geom.sx, geom.shaftEndY - geom.sy) - h / 2 - 4
       );
       let curDist = Math.hypot(x - geom.sx, y - geom.sy);
-      for (let attempt = 0; attempt < 3; attempt++) {
-        const collides = placed.some((p) => Math.hypot(p.x - x, p.y - y) < 24);
+      const step = Math.max(26, Math.ceil(w + 8));
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const collides = placed.some(
+          (p) => Math.abs(p.x - x) < (p.w + w) / 2 + 6 && Math.abs(p.y - y) < (p.h + h) / 2 + 4
+        );
         if (!collides || curDist >= maxDist) break;
-        curDist = Math.min(maxDist, curDist + 24);
+        curDist = Math.min(maxDist, curDist + step);
         x = geom.sx + geom.ux * curDist;
         y = geom.sy + geom.uy * curDist;
       }
-      placed.push({ x, y });
+      placed.push({ x, y, w, h });
 
       const rawOpacity = arrow.opacity ?? 0.85;
       // Never dim numeric/H badges down to 30% on PV #3; keep crisp legibility while preserving faint shaft hierarchy

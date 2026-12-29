@@ -7,6 +7,7 @@ Dit project ontwikkelt de **Shamata Chess App** (Electron + React + TypeScript +
 - **Auto-update contract:** Releases publiceren **zowel** de NSIS-installer (`Shamata-Setup-<ver>-win-x64.exe`, voor Windows `.pgn`-bestandsassociatie en stille updates) **als** de portable ZIP (`Shamata-<ver>-win-x64.zip`).
 - **Windows `.pgn` UX:** Single-instance lock, CLI `.pgn`-openen (`second-instance` + `consumePendingPgn`), drag-and-drop op het hoofdvenster en de knop voor Windows Standaard-apps blijven behouden.
 - **Printer-vriendelijke PDF & Export-invariant:** Alle PDF- en werkbladexports gebruiken puur wit papier (`#FFFFFF` in HTML, `@page`, inline SVG's en Electron `BrowserWindow({ backgroundColor: '#FFFFFF' })`), nul crèmekleurige vlakken (`#FFFDF9`, `#FAF6F0`, `#F2EAE0`, `#F2ECE1`), oningekaderde standaard schaak-NAG's (`?!`, `??`, `!`, `?` direct achter de zet), transparante `.eval`-notatie en geen dubbele logo's in PDF-voetteksten (Museumkaarten tonen het kleine Shamata-kroonicoon i.p.v. tekst).
+- **Dual-Pipeline GM-Commentaar & Sample-PDF-Invariant:** Shamata bezit **twee** aparte commentaarpipelines: **Live Studio** (`shamataStory.ts`, `pieceImpact.ts`, `positionTelemetry.ts`, `gmMetrics.ts`) én **Analyze Game / Broadcast / PDF Secondant** (`broadcastAnalysis.ts`, `secondantCommentary.ts`, `motifTagger.ts`, `pdfGameAndRepertoire.ts`). Elke wijziging aan commentaar, motieven, bordpijlen, Cloud-engines of `shamata.exe` moet aantoonbaar groen zijn op `shamataStoryCoherence.test.ts`, `secondantPdfCoherence.test.ts`, `cloudEngineUx.test.ts` en `node scripts/audit_studio_corpus.mjs`. Zodra commentaar- of PDF-uitvoer verandert vóór een release, regenereer alle showcase-PDF's/PNG's via `export-samples.spec.ts` (gesynchroniseerd naar `docs/samples/`, `docs/screenshots/samples/` én `docs/site/assets/`) en inspecteer de uitvoer visueel via `read_file` — claim nooit dat PDF's zijn bijgewerkt zonder ze opnieuw te hebben gedraaid.
 - **Live Broadcast Klok- & Schaalbaarheid-invariant:** Negeer DGT/Lichess `[%clk 0:00:00]`-sentinels, stop aftikken bij afgeronde rondes, behoud `unavailable: true` (`--:--` + tooltip) over elke 1s-tick bij eenzijdige klokdata, ontdubbel alerts op `${gameId}:${kind}`, en waarborg vloeiende klik/hover-respons bij `60–200+` borden via bounded caches en progressive rendering.
 - **Nooit ongevraagd naar GitHub pushen:** Lokale release-kandidaten worden eerst volledig geverifieerd voordat er een tag of push plaatsvindt.
 
@@ -15,10 +16,13 @@ Voer na elke codewijziging uit:
 ```powershell
 .\node_modules\.bin\tsc.cmd --noEmit
 .\node_modules\.bin\tsc.cmd -p tsconfig.electron.json --noEmit
+.\node_modules\.bin\tsc.cmd -p tsconfig.e2e.json --noEmit
 npm.cmd run build
 npm.cmd test
+node scripts/audit_studio_corpus.mjs
+powershell -ExecutionPolicy Bypass -File .\.agents\skills\project-manager\scripts\pm_status.ps1
 ```
-Voor een lokale release-kandidaat:
+Voor een lokale installer-check (niet nodig vóór een GitHub Actions tag-push, omdat `release.yml` Windows/Linux/macOS automatisch bouwt):
 ```powershell
 npm.cmd run dist:win
 ```

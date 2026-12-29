@@ -508,7 +508,8 @@ function inspectCandidatePvConsequences(
   fen: string,
   rawPv: string[],
   isNl: boolean,
-  isBlunder = false
+  isBlunder = false,
+  candObjCp?: number
 ): { notes: string[]; motifTags: string[] } {
   const notes: string[] = [];
   const motifTags: string[] = [];
@@ -599,11 +600,19 @@ function inspectCandidatePvConsequences(
       );
     } else if (!isBlunder && matDelta <= -1) {
       const sacWord = formatMaterialWord(Math.abs(matDelta), isNl);
-      notes.push(
-        isNl
-          ? `offert ${sacWord} voor dynamische compensatie`
-          : `sacrifices ${sacWord} for dynamic compensation`
-      );
+      if (typeof candObjCp === 'number' && candObjCp <= -250) {
+        notes.push(
+          isNl
+            ? `verliest ${sacWord} onder zware druk`
+            : `drops ${sacWord} under heavy pressure`
+        );
+      } else {
+        notes.push(
+          isNl
+            ? `offert ${sacWord} voor dynamische compensatie`
+            : `sacrifices ${sacWord} for dynamic compensation`
+        );
+      }
     }
 
     const startTel = analyzePositionTelemetry(fen, lang);
@@ -759,14 +768,19 @@ function describeCandidate(
         : `reveals its full strength only around ${depthLabel}`
     );
   }
-  if (cand.opp_gap >= 80 && !isImmediateMate) {
+  if (cand.opp_gap >= 80 && !isImmediateMate && cand.obj_cp > -300) {
     extras.push(
       isNl
         ? 'stelt de tegenstander voor lastige praktische keuzes'
         : 'poses awkward practical decisions for the opponent'
     );
   }
-  if (typeof cand.fragility === 'number' && cand.fragility >= 55 && !isImmediateMate) {
+  if (
+    typeof cand.fragility === 'number' &&
+    cand.fragility >= 55 &&
+    !isImmediateMate &&
+    !/tightrope|smal tactisch koord|smalle tactische koers/i.test(reasonText)
+  ) {
     extras.push(
       isNl
         ? 'vereist nauwkeurige vervolgzetten zonder foutmarge'
@@ -816,7 +830,7 @@ function describeCandidate(
   // Deep 4–6 ply PV motif & consequence analysis (for both White and Black!)
   const pvInsights = isImmediateMate
     ? { notes: [], motifTags: [] }
-    : inspectCandidatePvConsequences(fen, rawPv, isNl, isBlunder);
+    : inspectCandidatePvConsequences(fen, rawPv, isNl, isBlunder, cand.obj_cp);
   const mergedMotifTags = [...pvInsights.motifTags];
   const candThemeKey = (cand.theme ?? '').trim().toLowerCase().replace(/[\s-]+/g, '_');
   if (candThemeKey && candThemeKey !== 'positional' && candThemeKey !== 'quiet' && !isImmediateMate) {

@@ -5,7 +5,7 @@ description: Validate Shamata Chess App features from an IM/GM perspective, chec
 
 # Chess Domain Expert (IM/GM) Workflow
 
-Volg deze workflow wanneer de gebruiker, `shamata-design-lead`, `shamata-app-pm` of een schaakinhoudelijke taak een IM/GM-validatie start op de **Shamata Chess App**. Je opereert altijd als onderdeel van **1 Gezamenlijk Shamata Team** (alle 13 `shamata-*` specialisten).
+Volg deze workflow wanneer de gebruiker, `shamata-design-lead`, `shamata-app-pm` of een schaakinhoudelijke taak een IM/GM-validatie start op de **Shamata Chess App**. Je opereert altijd als onderdeel van **1 Gezamenlijk Shamata Team** (alle 15 `shamata-*` specialisten).
 
 ## 1. Verplichte Pre-Audit Loop (Zelflerend Startpunt)
 1. Lees altijd eerst:
@@ -15,8 +15,8 @@ Volg deze workflow wanneer de gebruiker, `shamata-design-lead`, `shamata-app-pm`
    - `CHANGELOG.md` (recent gewijzigde schaakfeatures)
 2. Formuleer **minimaal 3 concrete schaakinhoudelijke hypotheses** (bijv. valse `?!` bij `ply <= 6`, ontbrekende `1...` hernummering na diepe zijvariant, of onjuiste DTZ-inversie in `tablebase.ts`).
 3. Inspecteer de doelbestanden:
-   - Notatie & PGN: `src/core/gameTree.ts`, `src/components/MoveTreePanel.tsx`, `src/core/pdfExport.ts`
-   - Analyse & Telemetrie: `src/core/broadcastAnalysis.ts`, `src/core/gmMetrics.ts`, `src/core/positionTelemetry.ts`, `src/core/shamataStory.ts`, `src/components/ShamataStudioPanel.tsx`, `src/components/ShamataStoryPanel.tsx`, `src/components/BroadcastAnalysisModal.tsx`
+   - Notatie & PGN: `src/core/gameTree.ts`, `src/components/MoveTreePanel.tsx`, `src/core/pdfExport.ts`, `src/core/pdfGameAndRepertoire.ts`
+   - Analyse & Telemetrie: `src/core/broadcastAnalysis.ts`, `src/core/secondantCommentary.ts`, `src/core/motifTagger.ts`, `src/core/pieceImpact.ts`, `src/core/gmMetrics.ts`, `src/core/positionTelemetry.ts`, `src/core/shamataStory.ts`, `src/core/cloudEngine.ts`, `src/components/ShamataStudioPanel.tsx`, `src/components/ShamataStoryPanel.tsx`, `src/components/BroadcastAnalysisModal.tsx`
    - Sparring, Horizon & Repertoire: `src/core/eloRating.ts`, `src/core/shamataProfiles.ts`, `src/core/horizonExplorer.ts`, `src/core/repertoireSrs.ts`, `src/core/tablebase.ts`, `electron/polyglotBook.ts`
 
 ## 2. Laag 1 — Deterministische Schaakcontracten & Unit-Tests
@@ -25,7 +25,7 @@ Draai de bestaande domein-tests en inspecteer eventuele gaten:
 .\node_modules\.bin\tsc.cmd --noEmit
 npm.cmd test
 ```
-Focus op: `src/core/__tests__/gameTreeHistory.test.ts`, `moveTreeOverhaul.test.ts`, `broadcastAnalysis.test.ts`, `repertoireSprint2.test.ts`, `shamata.test.ts`, `liveBroadcasts.test.ts`, `humanThinkTime.test.ts`.
+Focus op: `src/core/__tests__/gameTreeHistory.test.ts`, `moveTreeOverhaul.test.ts`, `broadcastAnalysis.test.ts`, `repertoireSprint2.test.ts`, `shamata.test.ts`, `liveBroadcasts.test.ts`, `humanThinkTime.test.ts`, `shamataStoryCoherence.test.ts`, `secondantPdfCoherence.test.ts`, `motifTagger.test.ts` (`33` golden corpus), plus live engine-audit `node scripts/audit_studio_corpus.mjs`.
 
 ## 3. Laag 2 — IM/GM Domain Audit Checklist
 1. **GM Scoresheet & 100% PGN Round-Trip:**
@@ -40,6 +40,10 @@ Focus op: `src/core/__tests__/gameTreeHistory.test.ts`, `moveTreeOverhaul.test.t
    - Ondersteunen `RepertoireStudioModal.tsx` (`repertoireSrs.ts`) en `HorizonMinimaxModal.tsx` (`horizonExplorer.ts`) echte GM-prep (transpositiesleutels, Novelty Scanner, forced/interesting/forbidden takken)?
    - Past `tablebase.ts` bij `<= 7` stukken correcte `invertTablebaseCategory` toe?
 4. **Edge Cases:** Test minimaal onderpromotie (`=N`, `=B`), en-passant, rokade na koningszet (ongeldig!), mat in 1 en 4+ geneste zijvarianten.
+5. **Dual-Pipeline Commentaar- & Motief-Invarianten (Studio + Secondant/PDF):**
+   - **Causale Motieven (`motifTagger.ts`):** `detectPin` vereist strikte ply-1 causaliteit (`createdOnPly1` / `exploitedOnPly1`), pionfilter (alleen absolute penning met mat/materiaalwinst) en concrete winst (`>= 150 cp` of mat) — nooit spookpenningen op paardzetten of al bestaande borduitlijningen.
+   - **Blunder-Guard & Terugnames (`shamataStory.ts`):** Verliezende kandidaten (`>= 150 cp` achter beste zet of dwangmat) krijgen nooit lof, `Low risk` of tactische motiefbadges; terugnames/herwinsten in een ruil worden niet gelabeld als `"wins a rook/piece"`; `#` mat, promoties, en-passant en rokade+schaak hebben voorrang; `piece_eval.delta_cp` wordt genormaliseerd vanuit Wit-perspectief.
+   - **Secondant / PDF Proza (`broadcastAnalysis.ts`, `secondantCommentary.ts`, `pdfGameAndRepertoire.ts`):** Max `3` `"Strong find"`-notities per partij (nooit bij `< -150 cp`, `> +450 cp` of `ply <= 10` routine); strip automatische Lichess-boilerplate (`Mistake. X was best.`) vóór samenvoegen zodat geen ruwe ` | `-duplicatie ontstaat (behoud menselijke notities en `[%clk]`); klem display-evals niet op `±12.00` en print `0.00` zonder `+`; label weerleggingsvarianten expliciet (`Refutation of <move>`); gebruik `decisive initiative` i.p.v. `counterplay` zodra tegenstander `>= 100 cp` voorstaat en `already lost position` onder `-350 cp`; formatteer ruwe broadcast-URL's in PDF-headers als `Lichess Broadcast`.
 
 ## 4. Verplichte Post-Audit Loop & 1-Team Handoff
 1. Lever een schaakinhoudelijk rapport met exacte zet-/PGN-voorbeelden, beoordeelde drempels en concrete aanpassingsvoorstellen.
