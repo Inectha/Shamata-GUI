@@ -41,12 +41,22 @@ export function extractCoachWorksheetPuzzles(tree: GameTree, maxPuzzles = 6): Co
   for (let i = 7; i < mainline.length; i++) {
     const node = mainline[i];
     const prev = mainline[i - 1];
-    if (
+    const nags = node.nags ?? [];
+    const nagCls = nags.includes(4)
+      ? 'blunder'
+      : nags.includes(2)
+        ? 'mistake'
+        : nags.includes(6)
+          ? 'inaccuracy'
+          : undefined;
+    const effectiveCls =
       node.classification === 'blunder' ||
       node.classification === 'mistake' ||
       node.classification === 'inaccuracy'
-    ) {
-      candidates.push({ node, prev, ply: i });
+        ? node.classification
+        : nagCls;
+    if (effectiveCls) {
+      candidates.push({ node: { ...node, classification: effectiveCls }, prev, ply: i });
     }
   }
 

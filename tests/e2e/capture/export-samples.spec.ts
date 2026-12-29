@@ -7,7 +7,12 @@ import { AHA_SAMPLE_FEN } from '../../../src/core/ahaSamplePosition';
 import { getBoardPieces, getTurnFromFen } from '../../../src/core/chessRules';
 import { buildCoachWorksheetHtml } from '../../../src/core/coachWorksheetExport';
 import { buildStandalonePieceSvg } from '../../../src/core/exportPieceVectors';
-import { getMainlineNodes, importPgnToTree } from '../../../src/core/gameTree';
+import {
+  classifyGameEvaluations,
+  extractPgnCommentMeta,
+  getMainlineNodes,
+  importPgnToTree,
+} from '../../../src/core/gameTree';
 import { buildEditorialGamePdfHtml } from '../../../src/core/pdfGameAndRepertoire';
 import { buildOpponentScoutingPdfHtml } from '../../../src/core/pdfStudioDossiers';
 import type { ShdbStyleErrorReport } from '../../../src/core/playerDiagnosticReport';
@@ -22,67 +27,61 @@ const LOGO_PATH = path.join(REPO_ROOT, 'public', 'shamata-logo.png');
 const NAJDORF_SCOUT_FEN =
   'rnbqkb1r/1p2pppp/p2p1n2/8/3NP3/2N1B3/PPP2PPP/R2QKB1R b KQkq - 1 6';
 
-function buildSampleBerlinPgn(): string {
+function buildCleanKasparovTopalovPgn(): string {
   return [
-    '[Event "Shamata Open Masters"]',
-    '[Site "Wijk aan Zee"]',
-    '[Date "2026.01.24"]',
-    '[Round "9"]',
-    '[White "GM E. Lindqvist"]',
-    '[Black "GM D. Kovacs"]',
-    '[WhiteElo "2714"]',
-    '[BlackElo "2698"]',
-    '[ECO "C65"]',
-    '[Opening "Ruy Lopez: Berlin Defense"]',
-    '[TimeControl "5400+30"]',
+    '[Event "Hoogovens Wijk aan Zee"]',
+    '[Site "Wijk aan Zee NED"]',
+    '[Date "1999.01.20"]',
+    '[Round "4"]',
+    '[White "Garry Kasparov"]',
+    '[Black "Veselin Topalov"]',
+    '[WhiteElo "2812"]',
+    '[BlackElo "2700"]',
+    '[ECO "B07"]',
+    '[Opening "Pirc Defense"]',
     '[Result "1-0"]',
     '',
-    '{A rich 45-move annotated reference game showcasing 2-column SVG-FAN notation, classical Ink Engraving diagrams, and nested variations.}',
-    '1. e4 {[%eval 0.22] [%clk 1:30:00]} 1... e5 {[%eval 0.24] [%clk 1:29:50]} 2. Nf3 {[%eval 0.26] [%clk 1:29:40]} (2. Nc3 Nf6 (2... Nc6 3. Nf3 Bb4 (3... Nf6 4. Bb5))) 2... Nc6 {[%eval 0.25] [%clk 1:29:32]}',
-    '3. Bb5 {[%eval 0.22]} 3... Nf6 {[%eval 0.23]} 4. O-O {[%eval 0.20]} 4... Nxe4 {[%eval 0.21]}',
-    '5. d4 {[%eval 0.25]} 5... Nd6 {[%eval 0.26]} 6. Bxc6 {[%eval 0.20]} 6... dxc6 {[%eval 0.22]}',
-    '7. dxe5 {[%eval 0.21]} 7... Nf5 {[%eval 0.20]} 8. Qxd8+ {[%eval 0.18]} 8... Kxd8 {[%eval 0.19]}',
-    '9. h3 {[%eval 0.15] [%cal Gh3g4,Rf5e3] Prophylactic control of g4 before mobilizing the queenside majority.} 9... Ke8 {[%eval 0.18]}',
-    '10. Nc3 {[%eval 0.20]} 10... h6 {[%eval 0.22]} 11. b3 {[%eval 0.24]} 11... Be6 {[%eval 0.25]}',
-    '12. Bb2 {[%eval 0.22]} 12... Rd8 {[%eval 0.24]} 13. Rad1 {[%eval 0.22]} 13... Rxd1 {[%eval 0.21]}',
-    '14. Rxd1 {[%eval 0.20]} 14... Be7 {[%eval 0.22]} 15. Ne2 {[%eval 0.26]} 15... h5 {[%eval 0.30]}',
-    '16. Nf4 {[%eval 0.35]} 16... Bc8 {[%eval 0.38]} 17. c4 {[%eval 0.42]} 17... Rh6 {[%eval 0.40]}',
-    '18. Re1 {[%eval 0.45]} 18... g5 $6 {[%eval 1.65] [%cal Gf4d3,Rg5g4] Overextending the kingside pawns weakens f6 and e6 permanently.} (18... Nh4 19. Nxh4 Bxh4 20. e6 Bxe6) 19. Nd3 {[%eval 1.45]} 19... c5 {[%eval 1.50]}',
-    '20. Nd2 {[%eval 1.55]} 20... b6 {[%eval 1.60]} 21. Ne4 {[%eval 1.75]} 21... Bb7 {[%eval 1.80]}',
-    '22. Nf6+ {[%eval 1.90]} 22... Kd8 {[%eval 2.10]} 23. Bc1 {[%eval 2.15]} 23... Rg6 {[%eval 2.25]}',
-    '24. Nxh5 {[%eval 2.40]} 24... Nh4 {[%eval 2.30]} 25. f3 {[%eval 2.35]} 25... Kc8 {[%eval 2.45]}',
-    '26. Nf2 {[%eval 2.50]} 26... Rg8 {[%eval 2.60]} 27. Ng4 {[%eval 2.70]} 27... Rd8 {[%eval 2.80]}',
-    '28. Kf2 {[%eval 2.85]} 28... Rd3 {[%eval 2.90]} 29. Re3 {[%eval 2.95]} 29... Rd1 {[%eval 3.05]}',
-    '30. Re1 $2 {[%eval 0.40] [%cal Gd1c1,Re1d1] Allowing the rook swap relieves pressure unnecessarily.} (30. Bb2 Rd2+ 31. Re2 Rxe2+ 32. Kxe2 Nxg2) 30... Rd3 {[%eval 2.20]}',
-    '31. Re3 {[%eval 2.25]} 31... Rd1 {[%eval 2.30]} 32. Ba3 {[%eval 2.40]} 32... Nf5 {[%eval 2.45]}',
-    '33. Re1 {[%eval 2.50]} 33... Rd2+ {[%eval 2.55]} 34. Re2 {[%eval 2.60]} 34... Rd1 {[%eval 2.65]}',
-    '35. Bb2 {[%eval 2.75]} 35... Nd4 {[%eval 2.80]} 36. Bxd4 {[%eval 2.90]} 36... cxd4 {[%eval 2.95]}',
-    '37. Nhf6 {[%eval 3.10]} 37... d3 {[%eval 3.20]} 38. Re1 {[%eval 3.40]} 38... Bc5+ $4 {[%eval 0.85] [%cal Gc5d4,Rf6d5] Missing the intermediate bishop blockade.} (38... Rd2+ 39. Kg3 Rxa2) 39. Kf1 {[%eval 3.60]} 39... Rd2 {[%eval 3.65]}',
-    '40. Ne4 {[%eval 3.80]} 40... Bxe4 {[%eval 3.90]} 41. fxe4 {[%eval 4.00]} 41... Rxa2 {[%eval 4.10]}',
-    '42. Rd1 {[%eval 4.30]} 42... d2 {[%eval 4.40]} 43. Ke2 {[%eval 4.55]} 43... Rb2 {[%eval 4.70]}',
-    '44. Rxd2 {[%eval 4.90]} 44... Rxb3 {[%eval 5.05]} 45. Rd3 {[%eval 5.20]} 45... Rb2+ {[%eval 5.40]} 1-0',
+    '{Analyzed locally at GM Deep depth (1500 ms/move) by bundled Shamata NNUE 1.0.0 (gen13-v2-58m).}',
+    '1. e4 d6 2. d4 Nf6 3. Nc3 g6 4. Be3 Bg7 5. Qd2 c6 6. f3 b5 7. Nge2 Nbd7 8. Bh6 Bxh6 9. Qxh6 Bb7 10. a3 e5 11. O-O-O Qe7 12. Kb1 a6 13. Nc1 O-O-O 14. Nb3 exd4 15. Rxd4 c5 16. Rd1 Nb6 17. g3 Kb8 18. Na5 Ba8 19. Bh3 d5 20. Qf4+ Ka7 21. Rhe1 d4 22. Nd5 Nbxd5 23. exd5 Qd6 24. Rxd4 cxd4 25. Re7+ Kb6 26. Qxd4+ Kxa5 27. b4+ Ka4 28. Qc3 Qxd5 29. Ra7 Bb7 30. Rxb7 Qc4 31. Qxf6 Kxa3 32. Qxa6+ Kxb4 33. c3+ Kxc3 34. Qa1+ Kd2 35. Qb2+ Kd1 36. Bf1 Rd2 37. Rd7 Rxd7 38. Bxc4 bxc4 39. Qxh8 Rd3 40. Qa8 c3 41. Qa4+ Ke1 42. f4 f5 43. Kc1 Rd2 44. Qa7 1-0',
   ].join('\n');
 }
 
-function enrichTreeForCoachWorksheet(tree: GameTree): GameTree {
+function parseEvalTextToScore(evalText: string | undefined): { scoreCp: number | null; scoreMate: number | null } {
+  if (!evalText) return { scoreCp: null, scoreMate: null };
+  const t = evalText.trim();
+  const mateMatch = t.match(/^#?([+-]?\d+)$/) && t.startsWith('#') ? t.match(/^#([+-]?\d+)$/) : null;
+  if (mateMatch) return { scoreCp: null, scoreMate: Number(mateMatch[1]) };
+  const num = Number(t);
+  if (Number.isFinite(num)) return { scoreCp: Math.round(num * 100), scoreMate: null };
+  return { scoreCp: null, scoreMate: null };
+}
+
+function enrichTreeWithRealEvalClassifications(tree: GameTree): GameTree {
   const mainline = getMainlineNodes(tree);
-  // Assign clear turning-point classifications across ply > 6 (mix of White & Black to move)
-  const targetBySan: Array<{ san: string; moveNumber: number; classification: 'inaccuracy' | 'mistake' | 'blunder'; evalCp: number }> = [
-    { san: 'g5', moveNumber: 18, classification: 'inaccuracy', evalCp: 165 },
-    { san: 'Re1', moveNumber: 30, classification: 'mistake', evalCp: 40 },
-    { san: 'Bc5+', moveNumber: 38, classification: 'blunder', evalCp: 85 },
-    { san: 'Rxb3', moveNumber: 44, classification: 'inaccuracy', evalCp: 505 },
-  ];
-  for (const node of mainline) {
-    const match = targetBySan.find(
-      (item) => node.san === item.san && node.moveNumber === item.moveNumber
-    );
-    if (match) {
-      node.classification = match.classification;
-      node.evalCp = match.evalCp;
+  const evalItems = mainline
+    .map((node) => {
+      const meta = extractPgnCommentMeta(node.comment);
+      const { scoreCp, scoreMate } = parseEvalTextToScore(meta.evalText);
+      if (scoreCp === null && scoreMate === null) return null;
+      return { nodeId: node.id, fen: node.fen, bestMoveUci: '', scoreCp, scoreMate };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
+  if (evalItems.length === 0) return tree;
+  const { tree: updatedTree } = classifyGameEvaluations(tree, evalItems);
+  for (const item of evalItems) {
+    const n = updatedTree.nodes[item.nodeId];
+    if (n) {
+      n.evalCp = item.scoreCp;
+      n.evalMate = item.scoreMate;
+      const nags = n.nags ?? [];
+      if (!n.classification || n.classification === 'good' || n.classification === 'best') {
+        if (nags.includes(4)) n.classification = 'blunder';
+        else if (nags.includes(2)) n.classification = 'mistake';
+        else if (nags.includes(6)) n.classification = 'inaccuracy';
+      }
     }
   }
-  return tree;
+  return updatedTree;
 }
 
 function buildSampleOpponentProfile(): {
@@ -226,19 +225,22 @@ function countPdfPages(pdfBuffer: Buffer): number {
 }
 
 test.describe('v3.1.1 Export Samples for GitHub README', () => {
-  test('generates 3 print-ready A4 PDFs, 3 Page-1 PNG previews, and 1080x1350 Museum Card PNG', async () => {
+  test('generates 3 print-ready A4 PDFs (GM-deep Shamata NNUE analyzed), 3 Page-1 PNG previews, and 1080x1350 Museum Card PNG', async () => {
+    test.setTimeout(360_000);
     fs.mkdirSync(SAMPLES_DIR, { recursive: true });
     fs.mkdirSync(PREVIEWS_DIR, { recursive: true });
 
     const logoDataUri = `data:image/png;base64,${fs.readFileSync(LOGO_PATH).toString('base64')}`;
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'shamata-samples-'));
     const tmpPdfPath = path.join(tmpDir, 'export.pdf');
+    const tmpPgnPath = path.join(tmpDir, 'gm-analyzed.pgn');
 
     const session = await launchShamata({
-      hudLabel: 'v3.1.1 Export Sample Generator',
+      hudLabel: 'v3.1.1 GM-Deep Sample Generator',
       viewport: { width: 1280, height: 720 },
       dialogs: {
         'files:exportPdf': tmpPdfPath,
+        'files:savePgn': tmpPgnPath,
       },
     });
 
@@ -246,11 +248,87 @@ test.describe('v3.1.1 Export Samples for GitHub README', () => {
       const { page } = session;
       await session.dismissWelcomeModal();
 
+      // Load clean unannotated Kasparov vs Topalov (1999) PGN into Move Tree
+      const moveTree = page.getByTestId('move-tree-panel');
+      await expect(moveTree).toBeVisible();
+      await moveTree.locator('button[title*="Paste"], button[title*="Plak"]').first().click();
+      await moveTree.locator('textarea').fill(buildCleanKasparovTopalovPgn());
+      await moveTree.getByRole('button', { name: /^(Load|Laden|Inladen)$/i }).click();
+      await page.waitForTimeout(250);
+
+      // Run REAL GM-deep Shamata Broadcast Analysis (Deep / GM, 1500 ms/move) with bundled Shamata NNUE 1.0.0
+      await page.locator('header nav > div').nth(2).locator('button').first().click();
+      await page.waitForTimeout(100);
+      await page.locator('header nav > div').nth(2).getByRole('button', { name: /Shamata Broadcast Analysis|Shamata Broadcast Analyse/i }).first().click();
+      const analysisDialog = page.locator('[role="dialog"]:visible').first();
+      await expect(analysisDialog).toBeVisible();
+      await analysisDialog.getByRole('button', { name: /Deep \/ GM|Diep \/ GM/i }).click();
+      await analysisDialog.getByRole('button', { name: /Start Analysis|Start Analyse/i }).click();
+
+      console.log('[GM-DEEP] Running real Shamata NNUE 1.0.0 Deep/GM analysis (1500 ms/move) on Kasparov vs Topalov...');
+      await expect(
+        analysisDialog
+          .locator('button:has-text("Done"), button:has-text("Gereed"), button:has-text("Reconfigure"), button:has-text("Opnieuw instellen")')
+          .first()
+      ).toBeVisible({ timeout: 300_000 });
+      console.log('[GM-DEEP] Analysis completed!');
+
+      const doneBtn = analysisDialog.getByRole('button', { name: /^(Done|Gereed)$/i }).first();
+      if (await doneBtn.isVisible().catch(() => false)) {
+        await doneBtn.click();
+      } else {
+        await page.keyboard.press('Escape');
+      }
+      await page.waitForTimeout(300);
+
+      // Save the real GM-analyzed PGN via File -> Save as .PGN...
+      await page.locator('header nav > div').nth(0).locator('button').first().click();
+      await page.waitForTimeout(100);
+      await page.locator('header nav > div').nth(0).getByRole('button', { name: /Save as \.PGN|Opslaan als \.PGN/i }).first().click();
+      await expect.poll(() => fs.existsSync(tmpPgnPath) && fs.statSync(tmpPgnPath).size > 200, {
+        timeout: 10_000,
+      }).toBe(true);
+
+      const analyzedPgn = fs.readFileSync(tmpPgnPath, 'utf8');
+      expect(analyzedPgn).not.toMatch(/\[%cal\s/i);
+      const evalTagMatches = analyzedPgn.match(/\[%eval\s+[^\]]+\]/g) ?? [];
+      expect(evalTagMatches.length, 'Expected real [%eval] tags across Kasparov-Topalov').toBeGreaterThan(50);
+
+      // Programmatic chess-logic sanity check: verify NAGs match mover eval direction (no reversed-sign blunders!)
+      const rawTree = importPgnToTree(analyzedPgn)!;
+      const analyzedTree = enrichTreeWithRealEvalClassifications(rawTree);
+      const analyzedMain = getMainlineNodes(analyzedTree);
+      let nagCount = 0;
+      let commentCount = 0;
+      for (let i = 1; i < analyzedMain.length; i++) {
+        const cur = analyzedMain[i];
+        const prev = analyzedMain[i - 1];
+        const curMeta = extractPgnCommentMeta(cur.comment);
+        const prevMeta = extractPgnCommentMeta(prev.comment);
+        if (curMeta.cleanText.trim().length > 0) commentCount++;
+        const nags = cur.nags ?? [];
+        const hasErrorNag = nags.includes(2) || nags.includes(4) || nags.includes(6);
+        if (hasErrorNag) {
+          nagCount++;
+          const curScore = parseEvalTextToScore(curMeta.evalText);
+          const prevScore = parseEvalTextToScore(prevMeta.evalText);
+          if (curScore.scoreCp !== null && prevScore.scoreCp !== null) {
+            const mover = cur.turnBefore ?? (cur.ply % 2 === 1 ? 'w' : 'b');
+            const deltaForMover =
+              mover === 'w' ? curScore.scoreCp - prevScore.scoreCp : prevScore.scoreCp - curScore.scoreCp;
+            expect(
+              deltaForMover,
+              `NAG on ${cur.moveNumber}${mover === 'w' ? '.' : '...'} ${cur.san} contradicts eval shift (${prevScore.scoreCp} -> ${curScore.scoreCp})`
+            ).toBeLessThan(100);
+          }
+        }
+      }
+      console.log(`[GM-DEEP] Verified PGN: ${evalTagMatches.length} [%eval] tags, ${commentCount} comments, ${nagCount} error NAGs, 0 illegal [%cal] arrows.`);
+
       // Prepare HTML payloads
-      const gameTree = importPgnToTree(buildSampleBerlinPgn())!;
       const gameAnalysisHtml = buildEditorialGamePdfHtml(
-        gameTree,
-        gameTree.nodes[gameTree.rootId].fen,
+        analyzedTree,
+        analyzedTree.nodes[analyzedTree.rootId].fen,
         'en'
       );
 
@@ -259,10 +337,7 @@ test.describe('v3.1.1 Export Samples for GitHub README', () => {
         diagnosticReport,
       });
 
-      const worksheetTree = enrichTreeForCoachWorksheet(
-        importPgnToTree(buildSampleBerlinPgn())!
-      );
-      const coachWorksheetHtml = buildCoachWorksheetHtml(worksheetTree, 'en');
+      const coachWorksheetHtml = buildCoachWorksheetHtml(analyzedTree, 'en');
 
       const pdfJobs = [
         {
@@ -270,7 +345,7 @@ test.describe('v3.1.1 Export Samples for GitHub README', () => {
           preview: 'sample-game-analysis.png',
           html: gameAnalysisHtml,
           minPages: 2,
-          maxPages: 4,
+          maxPages: 6,
         },
         {
           name: 'Shamata-Scouting-Dossier-Sample.pdf',
@@ -523,6 +598,14 @@ test.describe('v3.1.1 Export Samples for GitHub README', () => {
         const destPreview = path.join(PREVIEWS_DIR, job.preview);
         await page.screenshot({ path: destPreview, fullPage: false });
         console.log(`[PREVIEW PNG] ${job.preview} (${fs.statSync(destPreview).size} bytes)`);
+        if (job.preview === 'sample-game-analysis.png') {
+          const p2Dir = 'C:\\Users\\arjan\\.gemini\\antigravity\\brain\\5ba60d2b-b18c-4f0c-a62e-619264cb39c9\\scratch';
+          if (fs.existsSync(p2Dir)) {
+            await page.addStyleTag({ content: 'html, body { overflow: visible !important; height: auto !important; }' });
+            await page.waitForTimeout(100);
+            await page.screenshot({ path: path.join(p2Dir, 'sample-game-analysis-full.png'), fullPage: true });
+          }
+        }
       }
 
       session.assertNoRuntimeErrors();

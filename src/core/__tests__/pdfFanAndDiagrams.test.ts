@@ -91,6 +91,20 @@ describe('Shamata v2.2 Deel 4 — Editorial 2-Column FAN A4-PDF & Chromium 136 R
     expect(svg).toContain('-plan-0');
     expect(svg).toContain('-ref-1');
     expect(svg).toContain('>1</text>');
+
+    // Badge (1) must sit cleanly along the arrow shaft (not covering the origin piece center on d7)
+    const size = 220;
+    const margin = Math.max(12, Math.round(size * 0.065));
+    const sq = (size - margin) / 8;
+    const d7CenterX = margin + 3.5 * sq;
+    const d7CenterY = 1.5 * sq;
+    const circleMatch = svg.match(/<circle cx="([^"]+)" cy="([^"]+)"/);
+    expect(circleMatch).not.toBeNull();
+    const distFromOrigin = Math.hypot(
+      Number(circleMatch![1]) - d7CenterX,
+      Number(circleMatch![2]) - d7CenterY
+    );
+    expect(distFromOrigin).toBeGreaterThan(sq * 0.5);
   });
 
   it('builds an editorial 2-column FAN document with zero legacy Shamata Chess Studio strings', () => {

@@ -247,7 +247,7 @@ Every dossier and card below was generated directly by **Shamata v3.1.1** using 
         <img src="docs/screenshots/samples/sample-game-analysis.png" alt="Sample Editorial 2-Column Game Analysis PDF exported by Shamata v3.1.1" />
       </a>
       <br />
-      <strong>Editorial 2-Column Game Analysis PDF</strong> — Searchable SVG-FAN scoresheet, eval curve, nested variations &amp; B&amp;W-safe turning-point diagrams.<br />
+      <strong>Editorial 2-Column Game Analysis PDF</strong> — Kasparov vs. Topalov (1999) analyzed locally at GM Deep depth (1500 ms/move) by bundled Shamata NNUE 1.0.0, with searchable SVG-FAN scoresheet, eval curve, variations &amp; B&amp;W-safe turning-point diagrams.<br />
       <a href="docs/samples/Shamata-Game-Analysis-Sample.pdf"><strong>Open Sample PDF (2 pages) →</strong></a>
     </td>
     <td width="50%" align="center" valign="top">

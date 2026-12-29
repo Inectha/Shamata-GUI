@@ -253,8 +253,9 @@ export function renderMiniBoardSvgHtml(
       );
 
       if (typeof a.badgeNumber === 'number' && a.badgeNumber >= 1 && a.badgeNumber <= 4) {
-        const bx = sx + ux * (sq * 0.22);
-        const by = sy + uy * (sq * 0.22);
+        const midT = 0.45;
+        const bx = sx + (ex - sx) * midT;
+        const by = sy + (ey - sy) * midT;
         const r = Math.max(6.2, sq * 0.24);
         badgeEls.push(
           `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="${r.toFixed(1)}" fill="${effectiveColor}" stroke="#FFFFFF" stroke-width="1.5" /><text x="${bx.toFixed(1)}" y="${(by + r * 0.36).toFixed(1)}" font-family="Inter, Segoe UI, sans-serif" font-size="${(r * 1.12).toFixed(1)}" font-weight="700" text-anchor="middle" fill="#FFFFFF">${a.badgeNumber}</text>`
