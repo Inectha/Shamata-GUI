@@ -18,7 +18,13 @@ function assertCommonPdfInvariants(html: string, lang: LanguageId): void {
   expect(html).toContain(`<html lang="${lang}">`);
   expect(html).toContain(SHAMATA_LOGO_PLACEHOLDER);
   expect(html).toContain('tabular-nums');
-  expect(html).toContain('#FFFDF9');
+  expect(html).toContain('background: #FFFFFF;');
+  expect(html).not.toContain('#FFFDF9');
+  expect(html).not.toContain('#FAF6F0');
+  expect(html).not.toContain('#F2EAE0');
+  expect(html).not.toContain('#F2ECE1');
+  expect(html).toContain('@media print');
+  expect(html).toContain('background: #FFFFFF !important;');
   expect(html).not.toMatch(UNICODE_CHESS_GLYPH_RE);
   expect(html).not.toMatch(RAW_PGN_TAG_RE);
   expect(html).not.toContain('<script>');
@@ -199,6 +205,8 @@ describe('pdfStudioDossiers (M3 — Scouting, Horizon & Match PDF Overhaul)', ()
         },
       });
       assertCommonPdfInvariants(htmlEn, 'en');
+      expect(htmlEn).toContain('#D9D4CC');
+      expect(htmlEn).not.toContain('#B58863');
       expect(htmlEn).toContain('Executive Scouting Brief');
       expect(htmlEn).toContain('compact-dossier');
       expect(htmlEn).toContain('Win / Draw / Loss Distribution');

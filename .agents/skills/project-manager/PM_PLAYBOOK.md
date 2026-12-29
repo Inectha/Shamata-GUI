@@ -25,7 +25,7 @@ Dit playbook legt elke ontdekte release-, updater-, engine-sync- en CI-les blijv
    - *Regel:* Controleer vóór elke release-commit altijd `git status --short` en verifieer dat **100%** van de `docs/screenshots/*.png`-paden in `README.md` bestaan, vrij zijn van E2E-watermerken (`[data-bughunter-hud]`) en exact overeenkomen met de bijbehorende features.
 
 7. **Post-Release Grill-Sessie & Tick-Box Roadmap**
-   - *Regel:* Na iedere release coördineert `shamata-app-pm` een kritische grill-sessie met alle 15 GUI-specialisten (+ cross-repo NNUE-co-leads) om openstaande gaten, risico's en UX-fricties scherp te krijgen en direct om te zetten in een roadmap met Markdown tick boxes (`- [x]` / `- [ ]`) plus vastgelegde notulen (`docs/TEAM_GRILL_*.md`).
+   - *Regel:* Na iedere release coördineert `shamata-app-pm` een kritische grill-sessie met alle 15 GUI-specialisten (+ cross-repo NNUE-co-leads) om openstaande gaten, risico's en UX-fricties scherp te krijgen en direct om te zetten in een roadmap met Markdown tick boxes (`- [x]` / `- [ ]`) plus vastgelegde notulen (`docs/archive/TEAM_GRILL_*.md`).
 
 8. **English-First NSIS/Updater & Anti-Downgrade Engine Guard (v1.5.1)**
    - *Regel:* Houd `package.json` `build.nsis` op `multiLanguageInstaller: false`, `installerLanguages: ["en_US"]`, `language: "1033"` en `electron/updater.ts` uitsluitend Engels. Controleer vóór elke `sync-engine.yml`-run dat `Inectha/Shamata-NNUE` remote al op de actuele versie/tag (`>= v0.2.0`) staat.
@@ -49,3 +49,7 @@ Dit playbook legt elke ontdekte release-, updater-, engine-sync- en CI-les blijv
 
 13. **Cross-OS Gatekeeper & `$0` Trust-First Release-Discipline (`v3.1.0` Vergadering)**
     - *Regel:* Activeer nooit een Linux- of macOS-release in `release.yml` zonder OS-specifieke `uciok` + `auditLayoutOverflow()` smoke-test en OS-aware `electron/updater.ts` fallback. Er wordt **niet** betaald voor een Apple Developer account: bouw macOS ARM64 permanent als secundaire *Community Build (Unsigned)* met `SHA256SUMS`/Build Provenance en handmatige `.dmg`-update-CTA (geen Squirrel.Mac), pitch Windows (gratis SignPath OSS) + Linux als hero-platforms, en prioriteer Trust/Distributie vóór nieuwe feature-waves.
+
+14. **Live QA Blind-Spot Closure & `/test` Exhaustive Gate (`v3.1.0`)**
+    - *Incident:* Handmatige gebruikerstests vlak voor `v3.1.0` ontdekten reële defects die eerdere geïsoleerde tests misten (60–200+ borden Live Broadcast lag, DGT `0:00:00` en eenzijdige ontbrekende klokken, `beforeFen` *"Why Not?"* fallback, crèmevlakken/vierkante NAG-kaders in PDF-exports).
+    - *Regel:* Draai vóór iedere lokale `dist:win` release-kandidaat het 7-poorten **`/test`**-protocol (`.agents/skills/test/scripts/run_full_test.ps1`) inclusief `23-exhaustive-click-and-flow-audit.spec.ts` (reële 60-borden broadcast-stress, echte `Analyze Game` + commentaar/NAGs + `Why Not?`-pijlen, pure-white PDF-export, `<select>`-dropdowns, Museum/Worksheet menu-triggers en `First Your Plan` smoke).

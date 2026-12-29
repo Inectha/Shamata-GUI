@@ -1,6 +1,6 @@
 {
   "name": "shamata",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "license": "MIT",
   "author": {
     "name": "Shamata Contributors",
@@ -24,7 +24,9 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "test:e2e:smoke": "playwright test tests/e2e/specs/01-board-and-sparring.spec.ts tests/e2e/specs/02-workspaces-and-drills.spec.ts",
-    "test:e2e:unpacked": "cross-env SHAMATA_E2E_TARGET=unpacked playwright test"
+    "test:e2e:clicks": "playwright test tests/e2e/specs/23-exhaustive-click-and-flow-audit.spec.ts",
+    "test:e2e:unpacked": "cross-env SHAMATA_E2E_TARGET=unpacked playwright test",
+    "test:full-audit": "powershell -ExecutionPolicy Bypass -File .agents/skills/test/scripts/run_full_test.ps1 -AllE2E"
   },
   "build": {
     "appId": "com.shamata.studio",

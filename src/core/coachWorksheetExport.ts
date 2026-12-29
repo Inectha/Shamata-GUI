@@ -160,7 +160,7 @@ export function buildCoachWorksheetHtml(tree: GameTree, lang: LanguageId): strin
   const bodyHtml = `
     <style>
       .ws-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 10px; }
-      .ws-card { border: 1px solid #C9BFB0; border-radius: 3px; padding: 10px; background: #FFFDF9; break-inside: avoid; }
+      .ws-card { border: 1px solid #C9BFB0; border-radius: 3px; padding: 10px; background: #FFFFFF; break-inside: avoid; }
       .ws-card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; padding-bottom: 4px; border-bottom: 1px solid #E2D8C8; }
       .ws-num { font-family: "JetBrains Mono", Consolas, monospace; font-size: 12px; font-weight: 700; color: #1A1612; }
       .ws-stm { font-size: 11px; font-weight: 600; color: #4A433B; }

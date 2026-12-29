@@ -711,6 +711,7 @@ export const TRANSLATIONS = {
     sparThisPosition: 'Spar this position',
     manageShort: 'Manage',
     moveSpeechMenu: 'Move Speech (TTS)',
+    broadcastClockUnavailableHint: 'No clock data provided by this broadcast board',
   },
   nl: {
     // Menubar & TopBar
@@ -1423,6 +1424,7 @@ export const TRANSLATIONS = {
     sparThisPosition: 'Spar deze stelling',
     manageShort: 'Beheer',
     moveSpeechMenu: 'Zettenspraak (TTS)',
+    broadcastClockUnavailableHint: 'Geen klokdata meegezonden door dit broadcastbord',
   },
 } as const;
 

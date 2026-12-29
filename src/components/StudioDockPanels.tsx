@@ -427,6 +427,8 @@ const DockBoardPanel: React.FC = () => {
       if (node.id === s.tree.rootId) continue;
       const clk = extractPgnCommentMeta(node.comment).clockText;
       if (!clk) continue;
+      const clkSec = parseClockToSeconds(clk);
+      if (clkSec === null || clkSec <= 0) continue;
       if (node.turnBefore === 'w') white = clk;
       else if (node.turnBefore === 'b') black = clk;
     }
@@ -583,6 +585,23 @@ const DockBoardPanel: React.FC = () => {
       ? { from: pendingOppUci.slice(0, 2), to: pendingOppUci.slice(2, 4) }
       : null;
 
+  const headerEco = s.tree.headers.ECO?.trim();
+  const headerOpening = s.tree.headers.Opening?.trim();
+  const effectiveOpening =
+    curNode && curNode.ply > 0 && headerEco && headerEco !== '?'
+      ? s.opening && s.opening.eco === headerEco
+        ? s.opening
+        : {
+            eco: headerEco,
+            name:
+              headerOpening && headerOpening !== '?'
+                ? headerOpening
+                : s.opening?.name
+                  ? `${headerEco} (${s.opening.name})`
+                  : headerEco,
+          }
+      : s.opening;
+
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
       <EBoardLiveAnnouncer
@@ -651,7 +670,7 @@ const DockBoardPanel: React.FC = () => {
         blackName={s.tree.headers.Black || t(s.lang, 'black')}
         whiteElo={s.tree.headers.WhiteElo}
         blackElo={s.tree.headers.BlackElo}
-        opening={s.opening}
+        opening={effectiveOpening}
         userArrows={curNode?.userArrows ?? []}
         userHighlights={curNode?.userHighlights ?? []}
         userHighlightColors={curNode?.userHighlightColors}

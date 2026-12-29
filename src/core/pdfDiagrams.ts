@@ -282,7 +282,7 @@ export function renderMiniBoardSvgHtml(
     const pillY = sizePx + 2;
     const dotFill = turn === 'w' ? '#FFFDF8' : '#231F1C';
     turnSvg = `
-      <rect x="${pillX.toFixed(1)}" y="${pillY}" width="${pillW.toFixed(1)}" height="15" rx="7.5" fill="#F2ECE1" stroke="#C9B9A2" stroke-width="0.9" />
+      <rect x="${pillX.toFixed(1)}" y="${pillY}" width="${pillW.toFixed(1)}" height="15" rx="7.5" fill="#FFFFFF" stroke="#BDB6AA" stroke-width="0.9" />
       <circle cx="${(pillX + 10).toFixed(1)}" cy="${pillY + 7.5}" r="4" fill="${dotFill}" stroke="#574F46" stroke-width="1" />
       <text x="${(pillX + pillW / 2 + 5).toFixed(1)}" y="${pillY + 10.5}" font-family="Inter, Segoe UI, sans-serif" font-size="8.5" font-weight="600" text-anchor="middle" fill="#1A1612">${escHtml(label)}</text>
     `;
@@ -293,7 +293,7 @@ export function renderMiniBoardSvgHtml(
   const classAttr = options?.svgClassName ? ` class="${escHtml(options.svgClassName)}"` : '';
   const borderColor = options?.editorialBwPalette ? '#6B665E' : '#967D5E';
   const frameStroke = options?.editorialBwPalette ? '#3D3A35' : '#7A6347';
-  const svgBg = options?.editorialBwPalette ? '#FFFFFF' : '#FAF6F0';
+  const svgBg = '#FFFFFF';
 
   return `<svg xmlns="http://www.w3.org/2000/svg"${classAttr} width="${sizePx}" height="${totalH}" viewBox="0 0 ${sizePx} ${totalH}" style="background:${svgBg};border:1.5px solid ${borderColor};border-radius:4px;display:block;">
     ${defsBlock}
@@ -409,17 +409,17 @@ export function renderEvalGraphSvg(
     .map(({ x, y, point }) => {
       if (!point.marker) return '';
       if (point.marker === 'blunder') {
-        return `<g><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.2" fill="#FFF2F0" stroke="#9E2A22" stroke-width="1.5"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.5" fill="#9E2A22"/></g>`;
+        return `<g><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.2" fill="#FFFFFF" stroke="#9E2A22" stroke-width="1.5"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.5" fill="#9E2A22"/></g>`;
       }
       if (point.marker === 'mistake') {
-        return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.6" fill="#FDF6E8" stroke="#B45309" stroke-width="1.4"/>`;
+        return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.6" fill="#FFFFFF" stroke="#B45309" stroke-width="1.4"/>`;
       }
       if (point.marker === 'inaccuracy') {
-        return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.6" fill="#FDF6E8" stroke="#9C6F34" stroke-width="1.2"/>`;
+        return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.6" fill="#FFFFFF" stroke="#9C6F34" stroke-width="1.2"/>`;
       }
       // brilliant / great emerald diamond
       const d = 4.2;
-      return `<polygon points="${x.toFixed(1)},${(y - d).toFixed(1)} ${(x + d).toFixed(1)},${y.toFixed(1)} ${x.toFixed(1)},${(y + d).toFixed(1)} ${(x - d).toFixed(1)},${y.toFixed(1)}" fill="#1F6E4A" stroke="#FFFDF9" stroke-width="1.1"/>`;
+      return `<polygon points="${x.toFixed(1)},${(y - d).toFixed(1)} ${(x + d).toFixed(1)},${y.toFixed(1)} ${x.toFixed(1)},${(y + d).toFixed(1)} ${(x - d).toFixed(1)},${y.toFixed(1)}" fill="#1F6E4A" stroke="#FFFFFF" stroke-width="1.1"/>`;
     })
     .join('');
 
@@ -433,12 +433,12 @@ export function renderEvalGraphSvg(
     if (target) {
       cursorSvg = `
         <line x1="${target.x.toFixed(1)}" y1="${padTop}" x2="${target.x.toFixed(1)}" y2="${(padTop + innerH).toFixed(1)}" stroke="#9C6F34" stroke-width="1.4" stroke-dasharray="3 2"/>
-        <circle cx="${target.x.toFixed(1)}" cy="${target.y.toFixed(1)}" r="3.2" fill="#9C6F34" stroke="#FFFDF9" stroke-width="1.2"/>
+        <circle cx="${target.x.toFixed(1)}" cy="${target.y.toFixed(1)}" r="3.2" fill="#9C6F34" stroke="#FFFFFF" stroke-width="1.2"/>
       `;
     }
   }
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" style="width:100%;height:${height}px;background:#FAF6F0;border:1px solid #DED3C3;border-radius:6px;display:block;">
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" style="width:100%;height:${height}px;background:#FFFFFF;border:1px solid #D4CEC4;border-radius:6px;display:block;">
     <defs>
       <clipPath id="${clipAboveId}">
         <rect x="${padLeft}" y="${padTop}" width="${innerW}" height="${(innerH / 2).toFixed(2)}" />
@@ -493,8 +493,8 @@ export function renderWdlBarHtml(
         <span class="mono">${wDisp}% / ${dDisp}% / ${lDisp}%</span>
       </div>
       <div class="wdl-bar" role="img" aria-label="${escHtml(isNl ? 'Winst Remise Verlies Balk' : 'Win Draw Loss Bar')}">
-        <div class="wdl-seg-w" style="width:${wNorm.toFixed(2)}%;border-right:1px solid #FFFDF9;"></div>
-        <div class="wdl-seg-d" style="width:${dNorm.toFixed(2)}%;border-right:1px solid #FFFDF9;"></div>
+        <div class="wdl-seg-w" style="width:${wNorm.toFixed(2)}%;border-right:1px solid #FFFFFF;"></div>
+        <div class="wdl-seg-d" style="width:${dNorm.toFixed(2)}%;border-right:1px solid #FFFFFF;"></div>
         <div class="wdl-seg-l" style="width:${lNorm.toFixed(2)}%;"></div>
       </div>
       <div class="proportion-legend">

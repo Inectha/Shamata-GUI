@@ -7,7 +7,7 @@ body:
     id: version
     attributes:
       label: Shamata Version
-      placeholder: "e.g. 3.1.0 (NSIS Setup, Portable ZIP, AppImage, .deb, or macOS DMG)"
+      placeholder: "e.g. 3.1.1 (NSIS Setup, Portable ZIP, AppImage, .deb, or macOS DMG)"
     validations:
       required: true
   - type: dropdown
@@ -48,4 +48,4 @@ body:
     id: context
     attributes:
       label: Environment / Logs / Screenshots
-      description: Optional Windows version, engine name (e.g. Shamata NNUE / Stockfish / Lc0), or screenshots.
+      description: Optional OS & version (Windows / Linux / macOS), engine name (e.g. Shamata NNUE / Stockfish / Lc0), or screenshots.

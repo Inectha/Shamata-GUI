@@ -847,18 +847,59 @@ function makePlayerRoundKey(game: BroadcastBoardGame): string {
   return `${game.white.trim().toLowerCase()}|${game.black.trim().toLowerCase()}|${round}`;
 }
 
+function areBoardGamesEqual(a: BroadcastBoardGame, b: BroadcastBoardGame): boolean {
+  return (
+    a.id === b.id &&
+    a.white === b.white &&
+    a.black === b.black &&
+    a.whiteElo === b.whiteElo &&
+    a.blackElo === b.blackElo &&
+    a.result === b.result &&
+    a.site === b.site &&
+    a.opening === b.opening &&
+    a.eco === b.eco &&
+    a.pgn === b.pgn
+  );
+}
+
+function pushIndex(map: Map<string, number[]>, key: string, idx: number): void {
+  const bucket = map.get(key);
+  if (bucket) bucket.push(idx);
+  else map.set(key, [idx]);
+}
+
 export function mergeBroadcastGamesSnapshot(
   prev: BroadcastBoardGame[],
   incoming: BroadcastBoardGame[]
 ): BroadcastBoardGame[] {
   if (prev.length === 0) return [...incoming];
-  if (incoming.length === 0) return [...prev];
+  if (incoming.length === 0) return prev;
 
   const uniquePrevSites = getUniqueHttpSites(prev);
   const uniqueIncSites = getUniqueHttpSites(incoming);
   const result = [...prev];
   const matchedPrevIndices = new Set<number>();
-  const usedIds = new Set<string>(prev.map((g) => g.id).filter(Boolean));
+  const usedIds = new Set<string>();
+  const byId = new Map<string, number[]>();
+  const bySite = new Map<string, number[]>();
+  const byFallbackKey = new Map<string, number[]>();
+  const byPlayerRoundKey = new Map<string, number[]>();
+
+  for (let i = 0; i < prev.length; i++) {
+    const p = prev[i];
+    if (p.id) {
+      usedIds.add(p.id);
+      pushIndex(byId, p.id, i);
+    }
+    const normSite = p.site?.trim().toLowerCase() ?? '';
+    if (normSite && uniquePrevSites.has(normSite)) {
+      pushIndex(bySite, normSite, i);
+    }
+    pushIndex(byFallbackKey, makeBoardFallbackKey(p, i), i);
+    pushIndex(byPlayerRoundKey, makePlayerRoundKey(p), i);
+  }
+
+  let anyChanged = false;
 
   for (let incIdx = 0; incIdx < incoming.length; incIdx++) {
     const inc = incoming[incIdx];
@@ -866,31 +907,49 @@ export function mergeBroadcastGamesSnapshot(
 
     if (inc.id) {
       const synthetic = isSyntheticSplitId(inc);
-      matchIdx = result.findIndex(
-        (p, idx) =>
-          !matchedPrevIndices.has(idx) &&
-          p.id === inc.id &&
-          (!synthetic || areBroadcastPlayersCompatible(p, inc))
-      );
+      const candidates = byId.get(inc.id);
+      if (candidates) {
+        for (const idx of candidates) {
+          if (
+            !matchedPrevIndices.has(idx) &&
+            (!synthetic || areBroadcastPlayersCompatible(result[idx], inc))
+          ) {
+            matchIdx = idx;
+            break;
+          }
+        }
+      }
     }
 
     if (matchIdx === -1 && inc.site) {
       const incSite = inc.site.trim().toLowerCase();
       if (uniquePrevSites.has(incSite) && uniqueIncSites.has(incSite)) {
-        matchIdx = result.findIndex(
-          (p, idx) =>
-            !matchedPrevIndices.has(idx) &&
-            (p.site?.trim().toLowerCase() ?? '') === incSite &&
-            areBroadcastPlayersCompatible(p, inc)
-        );
+        const candidates = bySite.get(incSite);
+        if (candidates) {
+          for (const idx of candidates) {
+            if (
+              !matchedPrevIndices.has(idx) &&
+              areBroadcastPlayersCompatible(result[idx], inc)
+            ) {
+              matchIdx = idx;
+              break;
+            }
+          }
+        }
       }
     }
 
     if (matchIdx === -1) {
       const incKey = makeBoardFallbackKey(inc, incIdx);
-      matchIdx = result.findIndex(
-        (p, idx) => !matchedPrevIndices.has(idx) && makeBoardFallbackKey(p, idx) === incKey
-      );
+      const candidates = byFallbackKey.get(incKey);
+      if (candidates) {
+        for (const idx of candidates) {
+          if (!matchedPrevIndices.has(idx)) {
+            matchIdx = idx;
+            break;
+          }
+        }
+      }
     }
 
     if (
@@ -900,19 +959,29 @@ export function mergeBroadcastGamesSnapshot(
       !isPlaceholderPlayerName(inc.black)
     ) {
       const prKey = makePlayerRoundKey(inc);
-      matchIdx = result.findIndex(
-        (p, idx) => !matchedPrevIndices.has(idx) && makePlayerRoundKey(p) === prKey
-      );
+      const candidates = byPlayerRoundKey.get(prKey);
+      if (candidates) {
+        for (const idx of candidates) {
+          if (!matchedPrevIndices.has(idx)) {
+            matchIdx = idx;
+            break;
+          }
+        }
+      }
     }
 
     if (matchIdx !== -1) {
       matchedPrevIndices.add(matchIdx);
       const existing = result[matchIdx];
-      result[matchIdx] = {
+      const merged: BroadcastBoardGame = {
         ...existing,
         ...inc,
         id: isSyntheticSplitId(inc) && existing.id ? existing.id : inc.id || existing.id,
       };
+      if (!areBoardGamesEqual(existing, merged)) {
+        result[matchIdx] = merged;
+        anyChanged = true;
+      }
     } else {
       let nextId = inc.id;
       if (!nextId || usedIds.has(nextId)) {
@@ -924,14 +993,20 @@ export function mergeBroadcastGamesSnapshot(
         nextId = `${base}-${suffix}`;
       }
       usedIds.add(nextId);
-      result.push({
+      const inserted: BroadcastBoardGame = {
         ...inc,
         id: nextId,
-      });
+      };
+      const newIdx = result.length;
+      result.push(inserted);
+      pushIndex(byId, nextId, newIdx);
+      pushIndex(byFallbackKey, makeBoardFallbackKey(inserted, newIdx), newIdx);
+      pushIndex(byPlayerRoundKey, makePlayerRoundKey(inserted), newIdx);
+      anyChanged = true;
     }
   }
 
-  return result;
+  return anyChanged || result.length !== prev.length ? result : prev;
 }
 
 export interface StreamBroadcastRoundOptions {
@@ -1026,6 +1101,7 @@ export async function streamBroadcastRound(
     let emitted = 0;
 
     const flushNdjsonLines = (isEnd: boolean) => {
+      let chunkDirty = false;
       let nlIdx = buffer.indexOf('\n');
       while (nlIdx !== -1) {
         const rawLine = buffer.slice(0, nlIdx);
@@ -1033,8 +1109,7 @@ export async function streamBroadcastRound(
         const parsedGames = parseBroadcastRoundStreamLine(rawLine);
         if (parsedGames.length > 0 && !options.signal?.aborted) {
           snapshot = mergeBroadcastGamesSnapshot(snapshot, parsedGames);
-          emitted += 1;
-          options.onGames(snapshot, 'ndjson');
+          chunkDirty = true;
         }
         nlIdx = buffer.indexOf('\n');
       }
@@ -1043,13 +1118,17 @@ export async function streamBroadcastRound(
         buffer = '';
         if (parsedGames.length > 0 && !options.signal?.aborted) {
           snapshot = mergeBroadcastGamesSnapshot(snapshot, parsedGames);
-          emitted += 1;
-          options.onGames(snapshot, 'ndjson');
+          chunkDirty = true;
         }
+      }
+      if (chunkDirty && !options.signal?.aborted) {
+        emitted += 1;
+        options.onGames(snapshot, 'ndjson');
       }
     };
 
     const flushPgnBlocks = (isEnd: boolean) => {
+      let chunkDirty = false;
       const boundaryRe = /\n{2,}(?=\[Event\s+")/;
       while (true) {
         const match = boundaryRe.exec(buffer);
@@ -1060,8 +1139,7 @@ export async function streamBroadcastRound(
           const parsedGames = splitBroadcastRoundPgn(block);
           if (parsedGames.length > 0 && !options.signal?.aborted) {
             snapshot = mergeBroadcastGamesSnapshot(snapshot, parsedGames);
-            emitted += 1;
-            options.onGames(snapshot, 'pgn-stream');
+            chunkDirty = true;
           }
         }
       }
@@ -1070,9 +1148,12 @@ export async function streamBroadcastRound(
         buffer = '';
         if (parsedGames.length > 0 && !options.signal?.aborted) {
           snapshot = mergeBroadcastGamesSnapshot(snapshot, parsedGames);
-          emitted += 1;
-          options.onGames(snapshot, 'pgn-stream');
+          chunkDirty = true;
         }
+      }
+      if (chunkDirty && !options.signal?.aborted) {
+        emitted += 1;
+        options.onGames(snapshot, 'pgn-stream');
       }
     };
 
@@ -1172,9 +1253,12 @@ export function extractLatestBroadcastClocks(tree: GameTree): {
     if (node.id === tree.rootId) continue;
     const meta = extractPgnCommentMeta(node.comment);
     if (meta.clockText) {
-      const turn: PieceColor = node.turnBefore ?? (node.ply % 2 === 1 ? 'w' : 'b');
-      if (turn === 'w') whiteClock = meta.clockText;
-      else blackClock = meta.clockText;
+      const sec = parseClockToSeconds(meta.clockText);
+      if (sec !== null && sec > 0) {
+        const turn: PieceColor = node.turnBefore ?? (node.ply % 2 === 1 ? 'w' : 'b');
+        if (turn === 'w') whiteClock = meta.clockText;
+        else blackClock = meta.clockText;
+      }
     }
   }
 
@@ -1187,8 +1271,35 @@ export function extractLatestBroadcastClocks(tree: GameTree): {
   };
 }
 
+const MAX_BROADCAST_CACHE = 800;
+const parsedTreeCache = new Map<string, GameTree | null>();
+const snapshotCache = new Map<string, BroadcastGameLiveSnapshot>();
+const perGameAlertsCache = new Map<string, BroadcastAlert[]>();
+
+function setBoundedCache<V>(cache: Map<string, V>, key: string, value: V): void {
+  if (cache.has(key)) cache.delete(key);
+  cache.set(key, value);
+  if (cache.size > MAX_BROADCAST_CACHE) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey !== undefined) cache.delete(oldestKey);
+  }
+}
+
+function getCachedBroadcastTree(pgn: string): GameTree | null {
+  if (parsedTreeCache.has(pgn)) {
+    const hit = parsedTreeCache.get(pgn) ?? null;
+    parsedTreeCache.delete(pgn);
+    parsedTreeCache.set(pgn, hit);
+    return hit;
+  }
+  const parsed = importPgnToTree(pgn);
+  setBoundedCache(parsedTreeCache, pgn, parsed);
+  return parsed;
+}
+
 export function extractBroadcastGameLastFen(pgn: string): string | null {
-  const tree = importPgnToTree(pgn);
+  if (!pgn || !pgn.trim()) return null;
+  const tree = getCachedBroadcastTree(pgn);
   if (!tree) return null;
   const mainline = getMainlineNodes(tree);
   return mainline[mainline.length - 1]?.fen ?? tree.nodes[tree.rootId]?.fen ?? null;
@@ -1647,10 +1758,18 @@ export function computeInterpolatedBroadcastClock(
 }
 
 export function extractBroadcastGameSnapshot(game: BroadcastBoardGame): BroadcastGameLiveSnapshot {
+  const cacheKey = `${game.id}\0${game.result}\0${game.pgn}`;
+  const cached = snapshotCache.get(cacheKey);
+  if (cached) {
+    snapshotCache.delete(cacheKey);
+    snapshotCache.set(cacheKey, cached);
+    return cached;
+  }
+
   const isOngoing = isGameOngoing(game);
-  const tree = game.pgn ? importPgnToTree(game.pgn) : null;
+  const tree = game.pgn ? getCachedBroadcastTree(game.pgn) : null;
   if (!tree) {
-    return {
+    const emptySnap: BroadcastGameLiveSnapshot = {
       gameId: game.id,
       fen: INITIAL_FEN,
       plyCount: 0,
@@ -1661,6 +1780,8 @@ export function extractBroadcastGameSnapshot(game: BroadcastBoardGame): Broadcas
       activeTurn: 'w',
       isOngoing,
     };
+    setBoundedCache(snapshotCache, cacheKey, emptySnap);
+    return emptySnap;
   }
 
   const mainline = getMainlineNodes(tree);
@@ -1679,7 +1800,7 @@ export function extractBroadcastGameSnapshot(game: BroadcastBoardGame): Broadcas
     }
   }
 
-  return {
+  const snap: BroadcastGameLiveSnapshot = {
     gameId: game.id,
     fen: lastNode?.fen ?? INITIAL_FEN,
     ...(lastNode && lastNode.ply > 0 ? { lastMove: { from: lastNode.from, to: lastNode.to } } : {}),
@@ -1693,6 +1814,8 @@ export function extractBroadcastGameSnapshot(game: BroadcastBoardGame): Broadcas
     activeTurn: clocks.activeTurn,
     isOngoing,
   };
+  setBoundedCache(snapshotCache, cacheKey, snap);
+  return snap;
 }
 
 export interface BroadcastAlert {
@@ -1812,15 +1935,30 @@ export function computeBroadcastAlerts(
   const criticalEvalSwingCp = thresholds?.criticalEvalSwingCp ?? 300;
   const timeTroubleSec = thresholds?.timeTroubleSec ?? 180;
   const criticalTimeSec = thresholds?.criticalTimeSec ?? 60;
+  const recencyWindowPlies = thresholds?.recencyWindowPlies ?? 6;
+  const thresholdsKey = `${evalSwingCp}|${criticalEvalSwingCp}|${timeTroubleSec}|${criticalTimeSec}|${recencyWindowPlies}`;
   const isNl = lang === 'nl';
 
   const alerts: BroadcastAlert[] = [];
 
   for (const game of games) {
     if (!game.pgn) continue;
-    const tree = importPgnToTree(game.pgn);
-    if (!tree) continue;
+    const gameCacheKey = `${game.id}\0${game.white}\0${game.black}\0${game.result}\0${lang}\0${thresholdsKey}\0${game.pgn}`;
+    const cachedGameAlerts = perGameAlertsCache.get(gameCacheKey);
+    if (cachedGameAlerts) {
+      perGameAlertsCache.delete(gameCacheKey);
+      perGameAlertsCache.set(gameCacheKey, cachedGameAlerts);
+      if (cachedGameAlerts.length > 0) alerts.push(...cachedGameAlerts);
+      continue;
+    }
 
+    const tree = getCachedBroadcastTree(game.pgn);
+    if (!tree) {
+      setBoundedCache(perGameAlertsCache, gameCacheKey, []);
+      continue;
+    }
+
+    const gameAlerts: BroadcastAlert[] = [];
     const mainline = getMainlineNodes(tree);
     const lastPly = mainline[mainline.length - 1]?.ply ?? 0;
 
@@ -1873,7 +2011,6 @@ export function computeBroadcastAlerts(
     }
 
     if (swings.length > 0) {
-      const recencyWindowPlies = thresholds?.recencyWindowPlies ?? 6;
       const activeSwings = swings.filter(
         (s) =>
           !hasEvalSwingAutoExpired(
@@ -1931,7 +2068,7 @@ export function computeBroadcastAlerts(
           ? `${game.white} – ${game.black}: schommeling van ${(chosen.prevCp / 100).toFixed(2)} naar ${(chosen.currCp / 100).toFixed(2)} (Drama ${dramaScore})`
           : `${game.white} – ${game.black}: shifted from ${(chosen.prevCp / 100).toFixed(2)} to ${(chosen.currCp / 100).toFixed(2)} (Drama ${dramaScore})`;
 
-        alerts.push({
+        gameAlerts.push({
           id: `${game.id}:eval:${chosen.ply}`,
           gameId: game.id,
           white: game.white,
@@ -1958,7 +2095,7 @@ export function computeBroadcastAlerts(
       ];
       for (const entry of sides) {
         const sec = parseClockToSeconds(entry.clockText);
-        if (sec !== null && sec <= timeTroubleSec) {
+        if (sec !== null && sec > 0 && sec <= timeTroubleSec) {
           const severity: 'warning' | 'critical' = sec <= criticalTimeSec ? 'critical' : 'warning';
           const playerName = entry.side === 'w' ? game.white : game.black;
           const sideLabel = isNl
@@ -1989,7 +2126,7 @@ export function computeBroadcastAlerts(
             clockSeconds: sec,
           });
 
-          alerts.push({
+          gameAlerts.push({
             id: `${game.id}:clk:${entry.side}`,
             gameId: game.id,
             white: game.white,
@@ -2005,6 +2142,9 @@ export function computeBroadcastAlerts(
         }
       }
     }
+
+    setBoundedCache(perGameAlertsCache, gameCacheKey, gameAlerts);
+    if (gameAlerts.length > 0) alerts.push(...gameAlerts);
   }
 
   alerts.sort((a, b) => {

@@ -1294,11 +1294,12 @@ export function buildGameAnalysisPdfHtml(
                     arrows: extractArrowsForNode(km.node),
                     showTurnIndicator: true,
                     lang,
+                    editorialBwPalette: true,
                   })}
                 </div>
                 <div class="diagram-caption">
                   <span class="mono">${escHtml(moveLabel)}</span>
-                  <span class="q-badge ${meta.badgeClass}" style="margin-left:4px;">${escHtml(meta.glyph)}</span>
+                  <span class="q-badge ${meta.badgeClass}" style="margin-left:1px;">${escHtml(meta.glyph)}</span>
                 </div>
                 ${evalShift ? `<div class="diagram-sub mono">${escHtml(evalShift)}</div>` : ''}
                 ${truncatedNote ? `<div class="diagram-sub">${escHtml(truncatedNote)}</div>` : ''}
@@ -1343,6 +1344,7 @@ export function buildGameAnalysisPdfHtml(
           arrows: curArrows,
           showTurnIndicator: true,
           lang,
+          editorialBwPalette: true,
         })}
       </div>
       <div style="flex:1">
@@ -1584,6 +1586,7 @@ export function buildRepertoirePdfHtml(
                     highlightSquares: b.highlightSquares,
                     showTurnIndicator: true,
                     lang,
+                    editorialBwPalette: true,
                   })}
                 </div>
                 <div class="diagram-caption">${escHtml(b.caption)}</div>
@@ -1613,6 +1616,7 @@ export function buildRepertoirePdfHtml(
           arrows: extractArrowsForNode(featuredNode),
           showTurnIndicator: true,
           lang,
+          editorialBwPalette: true,
         })}
         <div style="font-size:10px;color:#574F46;margin-top:4px;text-align:center;">
           ${escHtml(sidePerspectiveLabel)}

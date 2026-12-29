@@ -333,26 +333,28 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
     return () => clearInterval(id);
   }, [playSession?.engineThinking, playSession?.thinkingStartedAt]);
 
-  const handleStartSparring = () => {
+  const handleStartSparring = (overrides?: { fromCurrent?: boolean; rated?: boolean; color?: PieceColor }) => {
     if (!effectiveEngineId) return;
+    const useCurrentPos = overrides?.fromCurrent ?? fromCurrentPos;
     const playerColor: PieceColor =
-      colorChoice === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : colorChoice;
+      overrides?.color ?? (colorChoice === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : colorChoice);
     const tc = timeControls.find((tcItem) => tcItem.id === timeId)?.value ?? null;
+    const isRated = overrides?.rated ?? effectiveRated;
 
     onStartPlaySession({
       engineId: effectiveEngineId,
       engineKind: effectiveKind,
       playerColor,
-      startFromCurrentPosition: fromCurrentPos,
+      startFromCurrentPosition: useCurrentPos,
       timeControl: tc,
       eloLimit: resolvedEloLimit,
       eloMode,
       adaptiveOffset,
-      rated: effectiveRated,
-      unratedReason: effectiveRated
+      rated: isRated,
+      unratedReason: isRated
         ? undefined
         : ratedDisallowedReason || (isNl ? 'Vrije trainingspartij' : 'Unrated training game'),
-      coachSensitivity: effectiveRated ? 'off' : coachSensitivity,
+      coachSensitivity: isRated ? 'off' : coachSensitivity,
       enginePace,
       humanThinkTime,
       stylePreset,
@@ -1224,6 +1226,18 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                     className="h-4 w-4 shrink-0 accent-[#C99A5B]"
                   />
                 </label>
+
+                {isProgressedPosition && effectiveEngineId && (
+                  <button
+                    type="button"
+                    data-testid="spar-this-position-btn"
+                    onClick={() => handleStartSparring({ fromCurrent: true, rated: false, color: currentTurn })}
+                    className="flex w-full items-center justify-center gap-1.5 rounded-[3px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-[11.5px] font-medium text-[var(--sh-accent-text)] transition hover:border-[var(--sh-accent-text)]"
+                  >
+                    <Swords className="h-3.5 w-3.5 shrink-0" />
+                    <span>{t(lang, 'sparThisPosition')}</span>
+                  </button>
+                )}
               </div>
             )}
           </>
@@ -1895,7 +1909,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
         <div className="shrink-0 border-t border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2.5 py-2">
           <button
             disabled={!effectiveEngineId}
-            onClick={handleStartSparring}
+            onClick={() => handleStartSparring()}
             className="flex w-full items-center justify-center gap-2 rounded-md bg-[#C99A5B] py-2 text-xs font-semibold text-[#161514] shadow transition hover:bg-[#D6A86A] disabled:opacity-40"
           >
             <Play className="h-3.5 w-3.5" />

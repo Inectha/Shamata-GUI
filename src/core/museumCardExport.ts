@@ -26,6 +26,76 @@ export function getMuseumCardAltText(opts: MuseumGameCardOptions): string {
   return `${prompt} — ${opts.whiteName} vs ${opts.blackName}${opts.moveLabel ? ` (${opts.moveLabel})` : ''}`;
 }
 
+function drawRoundedRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+): void {
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rad);
+  ctx.arcTo(x + w, y + h, x, y + h, rad);
+  ctx.arcTo(x, y + h, x, y, rad);
+  ctx.arcTo(x, y, x + w, y, rad);
+  ctx.closePath();
+}
+
+function drawShamataCrownIcon(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+  isDark: boolean
+): void {
+  const s = size / 44;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+
+  // Outer seal frame (matches getInlineFallbackLogoSvg geometry)
+  drawRoundedRectPath(ctx, 0, 0, 44, 44, 12);
+  ctx.fillStyle = isDark ? '#231F1B' : '#F5F0E6';
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = isDark ? '#8C6B3D' : '#B69973';
+  ctx.stroke();
+
+  // Inner hairline frame
+  drawRoundedRectPath(ctx, 3.5, 3.5, 37, 37, 9);
+  ctx.lineWidth = 1.35;
+  ctx.strokeStyle = isDark ? '#C99A5B' : '#7A5218';
+  ctx.stroke();
+
+  // Shamata crown mark + base bar
+  ctx.beginPath();
+  ctx.moveTo(13, 27.5);
+  ctx.lineTo(10.5, 17.5);
+  ctx.lineTo(17.2, 21.5);
+  ctx.lineTo(22, 13.5);
+  ctx.lineTo(26.8, 21.5);
+  ctx.lineTo(33.5, 17.5);
+  ctx.lineTo(31, 27.5);
+  ctx.closePath();
+  ctx.lineWidth = 2.3;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = isDark ? '#C99A5B' : '#6B4718';
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(14, 31);
+  ctx.lineTo(30, 31);
+  ctx.lineWidth = 2.3;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+
+  ctx.restore();
+}
+
 function drawMuseumFrameAndCoords(
   ctx: CanvasRenderingContext2D,
   canvas: HTMLCanvasElement,
@@ -109,10 +179,7 @@ function drawMuseumFrameAndCoords(
   ctx.fillText(coreFen.slice(0, 56), boardX, 1185);
 
   if (opts.includeSignature !== false) {
-    ctx.fillStyle = accent;
-    ctx.font = '500 24px "Cormorant Garamond", Georgia, serif';
-    ctx.textAlign = 'right';
-    ctx.fillText(opts.lang === 'nl' ? 'Shamata · gratis' : 'Shamata · free', boardX + boardSize, 1185);
+    drawShamataCrownIcon(ctx, boardX + boardSize - 42, 1164, 42, isDark);
   }
 
   return { boardX, boardY, boardSize, sqSize, flip, accent, textMuted };

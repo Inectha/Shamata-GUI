@@ -98,3 +98,36 @@ export function deriveRefutationSanMoves(fen: string, arrows: BoardArrow[]): str
 
   return sanMoves;
 }
+
+/**
+ * Resolves the UCI sequence to visualize for a turning point's "Why not X?" toggle.
+ * - On `afterFen` (`tp.refutation.fen === currentFen`): shows the opponent's refutation line directly.
+ * - On `beforeFen` (before the blunder was played): prepends `tp.playedUci` so the arrows show the blunder itself followed by the refutation rather than silently showing `betterLine`.
+ * - Falls back to `tp.betterLine` only when no refutation sequence exists.
+ */
+export function resolveTurningPointRefutationUci(
+  currentFen: string,
+  tp?: {
+    beforeFen?: string;
+    playedUci?: string;
+    refutation?: { fen: string; uciMoves: string[] };
+    betterLine?: { fen: string; uciMoves: string[] };
+  }
+): string[] | null {
+  if (!tp || !currentFen) return null;
+  if (tp.refutation && tp.refutation.fen === currentFen && tp.refutation.uciMoves.length > 0) {
+    return tp.refutation.uciMoves;
+  }
+  if (
+    tp.beforeFen === currentFen &&
+    tp.playedUci &&
+    tp.refutation &&
+    tp.refutation.uciMoves.length > 0
+  ) {
+    return [tp.playedUci, ...tp.refutation.uciMoves];
+  }
+  if (tp.betterLine && tp.betterLine.fen === currentFen && tp.betterLine.uciMoves.length > 0) {
+    return tp.betterLine.uciMoves;
+  }
+  return null;
+}

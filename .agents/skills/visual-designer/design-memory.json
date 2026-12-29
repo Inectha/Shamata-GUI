@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "lastUpdated": "2026-12-28T13:20:00+01:00",
+  "lastUpdated": "2026-12-29T19:56:00+01:00",
   "depthScale": {
     "L0": "Nog niet visueel geaudit met echte screenshots",
     "L1": "Basis-screenshot in hoofdthema (dark/light) op 1280x720",
@@ -10,7 +10,7 @@
   "domains": {
     "01-board-materials-and-pieces": {
       "depth": "L3",
-      "lastAuditedAt": "2026-12-28T13:05:00+01:00",
+      "lastAuditedAt": "2026-12-29T19:56:00+01:00",
       "files": [
         "src/components/ChessPieces.tsx",
         "src/components/ChessBoardPanel.tsx",
@@ -38,7 +38,7 @@
     },
     "02-movetree-and-notation": {
       "depth": "L3",
-      "lastAuditedAt": "2026-12-28T13:05:00+01:00",
+      "lastAuditedAt": "2026-12-29T19:56:00+01:00",
       "files": [
         "src/components/MoveTreePanel.tsx",
         "src/core/gameTree.ts",
@@ -59,7 +59,7 @@
     },
     "03-theme-studio-and-8-environments": {
       "depth": "L3",
-      "lastAuditedAt": "2026-12-28T13:05:00+01:00",
+      "lastAuditedAt": "2026-12-29T19:56:00+01:00",
       "files": [
         "src/components/ThemeStudioModal.tsx",
         "src/components/ui/ModalShell.tsx",
@@ -111,7 +111,7 @@
     },
     "05-studio-analysis-panels": {
       "depth": "L3",
-      "lastAuditedAt": "2026-12-28T13:05:00+01:00",
+      "lastAuditedAt": "2026-12-29T19:56:00+01:00",
       "files": [
         "src/components/UnifiedInsightPanel.tsx",
         "src/components/ShamataStudioPanel.tsx",
@@ -138,7 +138,7 @@
     },
     "06-modals-and-dialogs": {
       "depth": "L3",
-      "lastAuditedAt": "2026-12-28T13:05:00+01:00",
+      "lastAuditedAt": "2026-12-29T19:56:00+01:00",
       "files": [
         "src/components/LiveBroadcastsModal.tsx",
         "src/components/DownloadHubModal.tsx",
@@ -160,7 +160,7 @@
     },
     "07-sparring-match-and-bot-panels": {
       "depth": "L3",
-      "lastAuditedAt": "2026-12-28T13:05:00+01:00",
+      "lastAuditedAt": "2026-12-29T19:56:00+01:00",
       "files": [
         "src/components/PlaySparPanel.tsx",
         "src/components/sparring/SparringMindReplayCard.tsx",
@@ -182,11 +182,11 @@
         "[data-testid=\"engine-match-sprt\"]"
       ],
       "nextLeads": [],
-      "lastSummary": "v2.4.0/v2.5.0 L3-audit: Arena 4 persona pills, DisclosureAdvanced BipolarSlider DynamicContempt with auto-Unrated guard, single-owner HumanPacing (extraDelayMs=0), silent Mind-Replay card, and throttled spoiler-gated SR announcer verified in 19-v240 and arena-cool-accent-1400x900.png."
+      "lastSummary": "v3.1.0 L3-audit: LiveBroadcastStrip 2x2 icon cluster, full-width tournament title, resizable 240-440px vertical rail, flex-wrap filter pills, one-sided --:-- clock stability over 1s ticks, and Arena 4 persona pills + Spar this position."
     },
     "08-pdf-export-and-print": {
       "depth": "L3",
-      "lastAuditedAt": "2026-12-21T21:35:00+01:00",
+      "lastAuditedAt": "2026-12-29T19:56:00+01:00",
       "files": [
         "src/core/pdfExport.ts",
         "src/core/pdfPrintTheme.ts",
@@ -199,11 +199,11 @@
         ".diagram-card"
       ],
       "nextLeads": [],
-      "lastSummary": "v2.2.0 L3-audit: Editorial 2-column FAN A4-PDF (Chromium 136 Route B, 16 suppressed @page margin-boxes, 78mm B&W diagrams) + formatSanToFanHtml regex fix for promotions without check (e8=Q, exd8=N!)."
+      "lastSummary": "v3.1.0 L3-audit: Pure paper-white #FFFFFF PDF exports (zero cream hexes in HTML/CSS/SVGs/pdfWin), unboxed standard inline NAGs (.nag-badge/.q-badge), transparent .eval notation, Museum Card crown emblem (no duplicate PDF footer logos), and verified %PDF- output."
     },
     "09-eboard-hardware-and-simulator": {
       "depth": "L3",
-      "lastAuditedAt": "2026-12-28T13:05:00+01:00",
+      "lastAuditedAt": "2026-12-29T19:56:00+01:00",
       "files": [
         "src/components/eboard/EBoardDockPanel.tsx",
         "src/components/eboard/EBoardActionBar.tsx",

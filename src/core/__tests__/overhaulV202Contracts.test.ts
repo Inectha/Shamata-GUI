@@ -80,7 +80,8 @@ describe('Shamata v2.0.2 UI, Theme, Control & GM-Secondant Overhaul Contracts', 
   it('eliminates legacy SHAMATA CHESS STUDIO branding and old gold/espresso badge from PDF export and main-process fallback', () => {
     const svg = getInlineFallbackLogoSvg(44);
     expect(svg).toContain('rx="12"');
-    expect(svg).toContain('#F5F0E6');
+    expect(svg).toContain('#FFFFFF');
+    expect(svg).not.toContain('#F5F0E6');
     expect(svg).not.toContain('SHAMATA CHESS STUDIO');
 
     const tree = createEmptyGameTree();

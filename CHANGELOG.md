@@ -2,6 +2,22 @@
 
 All notable changes to **Shamata** are documented in this file.
 
+## [3.1.1] — 2026-12-29
+
+### What's new
+- **Live Broadcast Sidebar & Clock Clarity (`LiveBroadcastStrip.tsx`, `useLiveBroadcast.ts`, `liveBroadcasts.ts`):** Compact 2×2 action icon grid (icon-only *Analyze Story* button) so player names stay fully readable, persisted resizable sidebar width (`240–440px`), wrapped filter pills without horizontal scrollbars, and clear `--:--` placeholders with bilingual EN/NL tooltips whenever a tournament PGN omits one or both player clocks.
+- **Pure Paper-White Printer-Friendly PDFs & Museum Card Seal (`pdfPrintTheme.ts`, `pdfDiagrams.ts`, `pdfGameAndRepertoire.ts`, `pdfStudioDossiers.ts`, `coachWorksheetExport.ts`, `museumCardExport.ts`, `electron/main.ts`):** Every PDF dossier, worksheet, table, callout, Eval Graph SVG, and Electron PDF renderer now prints on pure `#FFFFFF` paper with zero cream ink fills, standard unboxed chess annotations (`?!`, `??`, `!`, `?` directly after the move), lighter transparent eval labels, and the subtle Shamata crown seal icon on Museum Print Game Cards (replacing `"Shamata · free"` text with zero duplicate PDF footer logos).
+- **Keyboard SAN Input & 1-Click Thematic Sparring (`BoardSanInput.tsx`, `PlaySparPanel.tsx`):** Type moves directly with the keyboard (including `0-0`/`0-0-0` and Chess960 support) and jump straight from any analyzed position into unrated sparring with *Spar this position*.
+- **Exhaustive `/test` & `/github-audit` Quality Gates (`tests/e2e/specs/23-exhaustive-click-and-flow-audit.spec.ts`):** Added a 7-gate automated deep click-and-flow suite (including real bundled `shamata.exe` analysis, refutation arrows, 60-board broadcast stress, and PDF generation) plus a dual-repo `/github-audit` check covering workflows, links, sample parity, and GitHub Pages.
+
+### Try this first
+- Export any annotated game or Coach Worksheet to PDF to see pure white paper and clean unboxed annotations — or click a played mistake and press *Why Not?* to inspect the exact move and its refutation arrows.
+
+### Fixed
+- **Live Broadcast Clocks & Alerts:** Suppressed `[%clk 0:00:00]` sentinel placeholders from DGT/Lichess feeds, stopped clock ticking on finished rounds, preserved `unavailable: true` (`--:--`) stably across every 1-second tick when only one side has clock data, deduplicated `Time Trouble` / `Eval Swing` quick-jump pills by `${gameId}:${kind}`, kept 60–200+ board clicks responsive, and synced the board-bar ECO badge with the PGN header from move 1.
+- **Shamata Studio *"Why Not?"* Refutation Arrows:** Fixed refutation previews so clicking *Why Not?* on a played mistake accurately draws the played move followed by the direct refutation sequence without moving your notation cursor.
+- **CI & Template Alignment:** Pinned `macos-15` with `continue-on-error` and added Zero-Hotlink Guard coverage in `engine-push-build.yml`, aligned bug report/config templates across Windows, Linux, and macOS, and regenerated pure-white sample PDFs and Museum Card PNGs.
+
 ## [3.1.0] — 2026-12-29
 
 ### What's new

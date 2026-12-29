@@ -803,7 +803,7 @@ function registerIpcHandlers(): void {
 
         const appVersion = app.getVersion();
         const fallbackLogoSvg =
-          '<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44"><rect width="44" height="44" rx="12" fill="#F5F0E6" stroke="#B69973" stroke-width="1.5"/><rect x="3.5" y="3.5" width="37" height="37" rx="9" fill="none" stroke="#7A5218" stroke-width="1.35"/><path d="M13 27.5L10.5 17.5L17.2 21.5L22 13.5L26.8 21.5L33.5 17.5L31 27.5H13Z" fill="none" stroke="#6B4718" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/><line x1="14" y1="31" x2="30" y2="31" stroke="#6B4718" stroke-width="2.3" stroke-linecap="round"/></svg>';
+          '<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44"><rect width="44" height="44" rx="12" fill="#FFFFFF" stroke="#B69973" stroke-width="1.5"/><rect x="3.5" y="3.5" width="37" height="37" rx="9" fill="none" stroke="#7A5218" stroke-width="1.35"/><path d="M13 27.5L10.5 17.5L17.2 21.5L22 13.5L26.8 21.5L33.5 17.5L31 27.5H13Z" fill="none" stroke="#6B4718" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/><line x1="14" y1="31" x2="30" y2="31" stroke="#6B4718" stroke-width="2.3" stroke-linecap="round"/></svg>';
         const logoUri =
           getShamataLogoDataUri() ||
           `data:image/svg+xml;utf8,${encodeURIComponent(fallbackLogoSvg)}`;
@@ -823,6 +823,7 @@ function registerIpcHandlers(): void {
           show: false,
           width: 900,
           height: 1200,
+          backgroundColor: '#FFFFFF',
           webPreferences: {
             sandbox: true,
             javascript: false,

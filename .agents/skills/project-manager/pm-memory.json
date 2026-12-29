@@ -1,7 +1,7 @@
 {
   "version": 2,
-  "lastUpdated": "2026-12-28T14:30:00+01:00",
-  "lastVerifiedRelease": "v3.0.1",
+  "lastUpdated": "2026-12-29T19:56:00+01:00",
+  "lastVerifiedRelease": "v3.1.0-rc",
   "nextReleaseTarget": "Extern: SignPath OSS, remote Inectha/Shamata-NNUE v1.0.0 tag-check & git tag/push (only with explicit approval), physical E-Board Community-Verified traces, online Dependabot majors & macOS notarization",
   "bundledEngine": "Shamata NNUE 1.0.0 (gen13-v2-58m embedded, schema_version=2, avx2, chess960=true)",
   "bundledNet": "<embedded> (gen13-v2-58m)",
@@ -187,13 +187,19 @@
       "area": "src/core/{shamataStory,liveBroadcasts}.ts, src/components/{ShamataStoryPanel,ShamataStudioPanel,UnifiedInsightPanel,ChessBoardPanel,StudioDockPanels,LichessBotPanel}.tsx, src/hooks/{useLiveBroadcast,useLichessBotController}.ts, electron/lichessBot.ts",
       "summary": "Shipped v3.0.1 hotfix: synced Studio/Story move badges with live MultiPV/H board arrows, eliminated frozen slidePhase transform on workspace/Focus resize via mount key init + decoupled deps + 180ms watchdog, and added anchored 1s live clock interpolation for Live Broadcasts (with Shadow-Sync history guard) and Lichess Bot games.",
       "guard": "v301HotfixRegressions.test.ts + 02-workspaces-and-drills piece-centering E2E + pm_status.ps1 (0 warnings)"
+    },
+    {
+      "id": "v310-live-qa-hardening-and-test-skill",
+      "release": "v3.1.0",
+      "area": "src/core/{pdfPrintTheme,pdfDiagrams,pdfGameAndRepertoire,pdfStudioDossiers,coachWorksheetExport,museumCardExport,liveBroadcasts,refutationArrows}.ts, src/hooks/useLiveBroadcast.ts, src/components/{LiveBroadcastStrip,BroadcastGameCard,board/BoardChrome,board/BoardSanInput,PlaySparPanel}.tsx, electron/main.ts, .agents/skills/test/*, tests/e2e/specs/23-exhaustive-click-and-flow-audit.spec.ts",
+      "summary": "Closed v3.1.0 live QA blind spots and created /test exhaustive audit skill: pure-white #FFFFFF PDF exports (zero cream hexes, unboxed NAGs, transparent .eval, Museum Card crown emblem), Live Broadcast 60-200 board caching/progressive rendering + 2x2 icon cluster + resizable 240-440px rail + 0:00:00 sentinel & finished-round suppression + one-sided unavailable:true stability across 1s ticks + gameId:kind alert deduplication, beforeFen Why-Not refutation fix, captured dark piece halo, keyboard SAN input, 1-click Spar this position, and 7-gate /test runner with real Analyze Game (200ms/ply) commentary/badges/PDF verification.",
+      "guard": "run_full_test.ps1 (7/7 GO: tsc x3, build, 65/65 Vitest 426/426, 23-exhaustive-click-and-flow-audit 4/4, pm_status.ps1 0 warnings)"
     }
   ],
   "openLeads": [
-    "P0 v2.3.2: Wire Shamata NNUE 1.0.0 engine contract (Capabilities handshake, embedded-first guard, MoveOverhead spelling fix, full SHAMATA_JSON v2 parser + silent play-worker capture, EngineManagerModal dynamic badge & hex cleanup, pm_status.ps1 Doc Hygiene + sync-engine.yml embedded-first smoke test, runtime AVX2 vs x86-64-v2 portability check)",
-    "P1 v2.4.0: piece_eval positional surplus X-Ray (z-[6], existing X-Ray button), live threat_move (existing Threat button, !isCheck() guard), Best-vs-Human shape coding, enum-driven EN/NL Story, single-owner HumanPacing, <BipolarSlider> DynamicContempt (Analysis=0), silent Mind-Replay (0 live spoilers), Standaard/Pro & Linux AppImage/deb",
-    "P2 v2.5.0: Desktop UCI_Chess960 (native KxR, X-FEN, PGN round-trip, disable ply<=6 book/Polyglot; E-Board stays gated until v3.0), macOS ARM64 + POSIX updater + SIGILL fallback, WebSerial adapters & fair-play Online op hout, and isolated Dependabot npm #4-#8 major pass (electron 36->45+, dockview-core 4->8+)",
+    "EXTERNAL TRUST: Enroll in SignPath Foundation OSS Windows code-signing and verify remote Inectha/Shamata-NNUE release assets/checksums",
     "COMMUNITY VERIFICATION: Collect physical-hardware E-Board Trace reports via .github/ISSUE_TEMPLATE/eboard_trace.yml before promoting DGT LiveChess or Chessnut models from Experimental to Community-Verified",
-    "ANTI-DOWNGRADE GATE: Confirm tagged Inectha/Shamata-NNUE v1.0.0 before running sync-engine.yml or publishing any GUI release (no git push / git tag without explicit user approval)"
+    "ANTI-DOWNGRADE GATE: Confirm tagged Inectha/Shamata-NNUE v1.0.0 before running sync-engine.yml or publishing any GUI release (no git push / git tag without explicit user approval)",
+    "EXTERNAL DEPS: Isolated Dependabot npm major pass (electron 36->45+, dockview-core 4->8+)"
   ]
 }

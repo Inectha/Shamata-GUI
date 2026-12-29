@@ -62,6 +62,7 @@ import { BoardDragGhost, type BoardDragGhostHandle } from './board/BoardDragGhos
 import { BoardEvalBar } from './board/BoardEvalBar';
 import { BoardGrid } from './board/BoardGrid';
 import { BoardOverlaysSvg } from './board/BoardOverlaysSvg';
+import { BoardSanInput } from './board/BoardSanInput';
 import {
   useAppearanceMenuPosition,
   useBoardLayout,
@@ -121,7 +122,7 @@ interface ChessBoardPanelProps {
   userHighlights: string[];
   userHighlightColors?: Record<string, string>;
   playSession: PlaySession | null;
-  liveClocks?: { white?: string; black?: string; activeTurn?: PieceColor; flagFallen?: PieceColor | null } | null;
+  liveClocks?: { white?: string; black?: string; activeTurn?: PieceColor; flagFallen?: PieceColor | null; unavailable?: boolean } | null;
   refutationArrows?: BoardArrow[];
   refutationSanMoves?: string[];
   onClearRefutationArrows?: () => void;
@@ -1135,11 +1136,11 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
                 isNarrowFooter ? (
                   <div className="relative flex min-w-0 max-w-full flex-col gap-1 rounded-[3px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] px-2 py-1" style={{ width: stripWidth }}>
                     <div className="flex w-full min-w-0 items-center border-b border-[var(--sh-border-subtle)] pb-1">{footerStatusContent}</div>
-                    <div className="flex w-full min-w-0 max-w-full flex-wrap items-center justify-between gap-x-1 gap-y-1">{footerTransportControls}{footerStudyTools}</div>
+                    <div className="flex w-full min-w-0 max-w-full flex-wrap items-center justify-between gap-x-1 gap-y-1">{footerTransportControls}<BoardSanInput lang={lang} fen={fen} disabled={Boolean(boardLockReason)} onPlayMove={onPlayMove} />{footerStudyTools}</div>
                   </div>
                 ) : (
                   <div className="relative flex min-w-0 max-w-full flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-[3px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] px-2.5 py-1" style={{ width: stripWidth }}>
-                    {footerStatusContent}{footerTransportControls}{footerStudyTools}
+                    {footerStatusContent}{footerTransportControls}<BoardSanInput lang={lang} fen={fen} disabled={Boolean(boardLockReason)} onPlayMove={onPlayMove} />{footerStudyTools}
                   </div>
                 )
               ) : null}

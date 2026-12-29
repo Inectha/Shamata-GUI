@@ -5,7 +5,9 @@ import {
   buildBroadcastRoundPgnUrl,
   buildBroadcastStreamRoundPgnUrl,
   computeBroadcastAlerts,
+  computeInterpolatedBroadcastClock,
   computePgnContentHash,
+  extractBroadcastGameSnapshot,
   extractLatestBroadcastClocks,
   fetchActiveBroadcasts,
   fetchBroadcastRoundGames,
@@ -759,5 +761,208 @@ describe('liveBroadcasts', () => {
     expect(dedupRes.ok).toBe(true);
     expect(dedupRes.notModified).toBe(true);
     expect(dedupRes.games).toEqual([]);
+  });
+
+  it('preserves structural sharing in mergeBroadcastGamesSnapshot when incoming games are unchanged or partially updated', () => {
+    const initial: BroadcastBoardGame[] = [
+      {
+        id: 'https://lichess.org/b/1-0',
+        white: 'Alpha',
+        black: 'Beta',
+        whiteElo: '2700',
+        blackElo: '2690',
+        result: '*',
+        site: 'https://lichess.org/b/1',
+        pgn: '[Event "Rapid"]\n[Site "https://lichess.org/b/1"]\n[White "Alpha"]\n[Black "Beta"]\n[Result "*"]\n\n1. e4 e5 *',
+      },
+      {
+        id: 'https://lichess.org/b/2-1',
+        white: 'Gamma',
+        black: 'Delta',
+        whiteElo: '2680',
+        blackElo: '2670',
+        result: '*',
+        site: 'https://lichess.org/b/2',
+        pgn: '[Event "Rapid"]\n[Site "https://lichess.org/b/2"]\n[White "Gamma"]\n[Black "Delta"]\n[Result "*"]\n\n1. d4 d5 *',
+      },
+    ];
+
+    const clonedSame = initial.map((g) => ({ ...g }));
+    const mergedSame = mergeBroadcastGamesSnapshot(initial, clonedSame);
+    expect(mergedSame).toBe(initial);
+
+    const withOneUpdate = [
+      { ...initial[0] },
+      { ...initial[1], pgn: `${initial[1].pgn.replace('*', '2. c4 *')}` },
+    ];
+    const mergedPartial = mergeBroadcastGamesSnapshot(initial, withOneUpdate);
+    expect(mergedPartial).not.toBe(initial);
+    expect(mergedPartial[0]).toBe(initial[0]);
+    expect(mergedPartial[1]).not.toBe(initial[1]);
+    expect(mergedPartial[1].pgn).toContain('2. c4');
+  });
+
+  it('batches multiple PGN game blocks in a single stream chunk into one onGames callback', async () => {
+    const encoder = new TextEncoder();
+    const multiBlockChunk = [
+      '[Event "Blitz"]',
+      '[Site "https://lichess.org/b/g1"]',
+      '[White "P1"]',
+      '[Black "P2"]',
+      '[Result "*"]',
+      '',
+      '1. e4 c5 *',
+      '',
+      '[Event "Blitz"]',
+      '[Site "https://lichess.org/b/g2"]',
+      '[White "P3"]',
+      '[Black "P4"]',
+      '[Result "*"]',
+      '',
+      '1. d4 Nf6 *',
+      '',
+      '[Event "Blitz"]',
+      '[Site "https://lichess.org/b/g3"]',
+      '[White "P5"]',
+      '[Black "P6"]',
+      '[Result "*"]',
+      '',
+      '1. c4 e5 *',
+      '',
+    ].join('\n');
+
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode(multiBlockChunk));
+        controller.close();
+      },
+    });
+
+    const emissions: BroadcastBoardGame[][] = [];
+    const res = await streamBroadcastRound('round-pgn-batch', {
+      streamFormat: 'pgn-stream',
+      fetchFn: async () =>
+        new Response(stream, {
+          status: 200,
+          headers: { 'Content-Type': 'application/x-chess-pgn' },
+        }),
+      onGames: (games) => {
+        emissions.push([...games]);
+      },
+    });
+
+    expect(res).toEqual({ ok: true, mode: 'pgn-stream' });
+    // Blocks 1 & 2 share one read chunk (batched into 1 call); block 3 flushes on EOF
+    expect(emissions).toHaveLength(2);
+    expect(emissions[0].map((g) => g.white)).toEqual(['P1', 'P3']);
+    expect(emissions[1].map((g) => g.white)).toEqual(['P1', 'P3', 'P5']);
+  });
+
+  it('reuses cached snapshots and per-game alerts cleanly across 200 games when only 1 game changes', () => {
+    const makeGame = (i: number, extraMove = ''): BroadcastBoardGame => ({
+      id: `perf-game-${i}`,
+      white: `White${i}`,
+      black: `Black${i}`,
+      whiteElo: '2650',
+      blackElo: '2640',
+      result: '*',
+      pgn: [
+        '[Event "FIDE World Rapid & Blitz"]',
+        `[Site "https://lichess.org/b/perf-${i}"]`,
+        `[White "White${i}"]`,
+        `[Black "Black${i}"]`,
+        '[Result "*"]',
+        '',
+        `1. e4 { [%eval 0.25] [%clk 0:03:00] } 1... e5 { [%eval 0.30] [%clk 0:02:55] } 2. Nf3 { [%eval 0.35] [%clk 0:02:45] } 2... Nc6 { [%eval ${i % 5 === 0 ? '2.50' : '0.40'}] [%clk 0:01:20] }${extraMove} *`,
+      ].join('\n'),
+    });
+
+    const games200 = Array.from({ length: 200 }, (_, i) => makeGame(i));
+    // Warm caches
+    for (const g of games200) extractBroadcastGameSnapshot(g);
+    const initialAlerts = computeBroadcastAlerts(games200, undefined, 'en');
+    expect(initialAlerts.length).toBeGreaterThan(0);
+
+    // Update only 1 game and verify warm-cache pass is fast
+    const updated200 = games200.slice();
+    updated200[100] = makeGame(100, ' 3. Bb5 { [%eval 0.50] [%clk 0:02:30] }');
+
+    const t0 = performance.now();
+    for (const g of updated200) extractBroadcastGameSnapshot(g);
+    const nextAlerts = computeBroadcastAlerts(updated200, undefined, 'en');
+    const elapsedMs = performance.now() - t0;
+
+    expect(nextAlerts.length).toBe(initialAlerts.length);
+    expect(extractBroadcastGameSnapshot(updated200[100]).plyCount).toBe(5);
+    expect(elapsedMs).toBeLessThan(250);
+  });
+
+  it('ignores 0:00:00 missing-clock sentinels in extractLatestBroadcastClocks and computeBroadcastAlerts', () => {
+    const glitchGame: BroadcastBoardGame = {
+      id: 'dgt-zero-clock',
+      white: 'Hu, Yifei',
+      black: 'Kulaots, Kaido',
+      result: '*',
+      pgn: [
+        '[Event "54th Rilton Cup"]',
+        '[Site "https://lichess.org/b/zero-clk"]',
+        '[White "Hu, Yifei"]',
+        '[Black "Kulaots, Kaido"]',
+        '[Result "*"]',
+        '',
+        '1. d4 { [%clk 0:59:10] } 1... Nf6 { [%clk 0:00:00] } 2. Nf3 { [%clk 0:00:00] } 2... e6 { [%clk 0:00:00] } *',
+      ].join('\n'),
+    };
+
+    const tree = importPgnToTree(glitchGame.pgn)!;
+    const clocks = extractLatestBroadcastClocks(tree);
+    expect(clocks.whiteClock).toBe('0:59:10');
+    expect(clocks.blackClock).toBeUndefined();
+
+    const snap = extractBroadcastGameSnapshot(glitchGame);
+    expect(snap.whiteClock).toBe('0:59:10');
+    expect(snap.blackClock).toBeUndefined();
+    expect(snap.blackClockSec).toBeNull();
+
+    const alerts = computeBroadcastAlerts([glitchGame], undefined, 'en');
+    expect(alerts.filter((a) => a.kind === 'time-trouble')).toHaveLength(0);
+  });
+
+  it('keeps one-sided missing clock undefined across elapsed ticks without fabricating 0:00:00', () => {
+    const oneSidedGame: BroadcastBoardGame = {
+      id: 'kunz-khandhar',
+      white: 'Kunz, Andre',
+      black: 'Khandhar, Kaushal',
+      result: '*',
+      pgn: [
+        '[Event "54th Rilton Cup | U2200"]',
+        '[Site "https://lichess.org/b/kunz-khandhar"]',
+        '[White "Kunz, Andre"]',
+        '[Black "Khandhar, Kaushal"]',
+        '[Result "*"]',
+        '',
+        '1. e4 { [%clk 0:00:00] } 1... c5 { [%clk 0:15:10] } 2. Nf3 2... e6 { [%clk 0:14:28] } *',
+      ].join('\n'),
+    };
+
+    const tree = importPgnToTree(oneSidedGame.pgn)!;
+    const clocks = extractLatestBroadcastClocks(tree);
+    expect(clocks.whiteClock).toBeUndefined();
+    expect(clocks.blackClock).toBe('0:14:28');
+    expect(clocks.activeTurn).toBe('w');
+
+    const anchor = {
+      signature: 'sig-1',
+      blackBaseMs: parseClockToSeconds(clocks.blackClock)! * 1000,
+      activeTurn: clocks.activeTurn,
+      ongoing: true,
+      plyCount: 4,
+      receivedAtMs: 1_000,
+    };
+
+    const after3s = computeInterpolatedBroadcastClock(anchor, 4_000, true);
+    expect(after3s.white).toBeUndefined();
+    expect(after3s.black).toBe('0:14:28');
+    expect(after3s.activeTurn).toBe('w');
   });
 });

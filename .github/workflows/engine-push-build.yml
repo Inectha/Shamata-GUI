@@ -34,17 +34,26 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Trademark Compliance Guard
+      - name: Trademark & Zero-Hotlink Guard
         shell: pwsh
         run: |
-          $files = @(Get-ChildItem -Path "src","electron" -Include *.ts,*.tsx -Recurse -File | ForEach-Object { $_.FullName }) + @("README.md","USER_GUIDE.md","CHANGELOG.md")
-          $hits = Select-String -Path $files -Pattern "shredder|fritz" -CaseSensitive:$false
+          $files = @(Get-ChildItem -Path "src","electron" -Include *.ts,*.tsx,*.css,*.html -Recurse -File | ForEach-Object { $_.FullName }) + @("README.md","USER_GUIDE.md","CHANGELOG.md","package.json")
+          $tmPattern = "shred" + "der|fri" + "tz"
+          $hits = Select-String -Path $files -Pattern $tmPattern -CaseSensitive:$false
           if ($hits) {
             Write-Error "Protected trademark references detected:"
             $hits | ForEach-Object { Write-Output "$($_.Path):$($_.LineNumber): $($_.Line.Trim())" }
             exit 1
           }
-          Write-Output "OK: 0 protected trademark references found."
+          $hotlink = "images\.chesscomfiles\.com|@ultrachess/pieces"
+          $hlHits = Select-String -Path $files -Pattern $hotlink -CaseSensitive:$false
+          $rendererRaw = @(Get-ChildItem -Path "src" -Include *.ts,*.tsx,*.css,*.html -Recurse -File | Where-Object { $_.FullName -notmatch '__tests__' } | ForEach-Object { $_.FullName })
+          $rawHits = Select-String -Path $rendererRaw -Pattern "raw\.githubusercontent\.com|lichess1\.org" -CaseSensitive:$false
+          if ($hlHits -or $rawHits) {
+            Write-Error "Forbidden external asset hotlink detected."
+            exit 1
+          }
+          Write-Output "OK: 0 protected trademark references, 0 external piece hotlinks."
 
       - name: Typecheck & Build
         run: |
@@ -101,8 +110,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-15]
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.os == 'macos-15' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v7

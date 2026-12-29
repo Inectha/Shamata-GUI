@@ -133,8 +133,8 @@ describe('M2 — buildGameAnalysisPdfHtml', () => {
     expect(enHtml).toContain('+5');
     expect(enHtml).toContain('-5');
 
-    // Featured board highlights (#F2D88F) and clock pills without raw tags
-    expect(enHtml).toContain('#F2D88F');
+    // Featured board highlights (#EAE6DE printer-friendly B&W) and clock pills without raw tags
+    expect(enHtml).toContain('#EAE6DE');
     expect(enHtml).toContain('clock-pill');
     expect(enHtml).toContain('1:30:00');
     expect(enHtml).toContain('<line '); // [%cal] vector arrow rendered
@@ -307,7 +307,7 @@ describe('M2 — buildRepertoirePdfHtml', () => {
     expect(nlHtml).toContain('Leeg hoofdstuk');
   });
 
-  it('renders Line Index table, pre-wrap strategic notes, exclusive SRS mastery bar, #F2D88F highlights, and branching tabiyas', () => {
+  it('renders Line Index table, pre-wrap strategic notes, exclusive SRS mastery bar, #EAE6DE B&W highlights, and branching tabiyas', () => {
     const pgn = `1. e4 c5 2. Nf3 d6 (2... Nc6 3. Bb5 g6 {[%eval +0.35] Positional fianchetto}) 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 {[%eval +0.20] Najdorf tabiya} (5... e5 6. Bb5+ Nbd7 7. Nf5) *`;
     const chapter: RepertoireChapter = {
       id: 'rep-najdorf',
@@ -331,7 +331,7 @@ describe('M2 — buildRepertoirePdfHtml', () => {
     assertCleanDossierHtml(nlHtml, 'nl');
     expect(nlHtml).toContain('Sicilian Najdorf &amp; Rossolimo');
     expect(nlHtml).toContain('Zwart-perspectief');
-    expect(nlHtml).toContain('#F2D88F');
+    expect(nlHtml).toContain('#EAE6DE');
     expect(nlHtml).toContain('Overzicht Repertoirelijnen');
     expect(nlHtml).toContain('Paragraph 1: Control d5 and prepare ...e5.');
     expect(nlHtml).toContain('SRS-Beheersing');
@@ -375,5 +375,34 @@ describe('M2 — buildRepertoirePdfHtml', () => {
     assertCleanDossierHtml(nlHtml, 'nl');
     expect(nlHtml).toContain('Wit-perspectief');
     expect(nlHtml).toContain('Toont de eerste 50 van');
+  });
+
+  it('produces pure white printer-friendly PDFs with unboxed inline NAGs and transparent evals in classic and editorial layouts', () => {
+    const pgn = `[Event "Print Purity Test"]
+[White "White Player"]
+[Black "Black Player"]
+[Result "*"]
+
+1. e4 {[%eval 0.22]} 1... e5 {[%eval 0.18]}
+2. Nf3 {[%eval 0.25]} 2... Nc6 {[%eval 0.24]}
+3. Bc4 {[%eval 0.15]} 3... g5 {[%eval 1.45]?!}
+4. Nxg5 {[%eval 1.50]} 4... Qxg5 {[%eval -2.10]??} *`;
+
+    const tree = importPgnToTree(pgn)!;
+    const classicHtml = buildGameAnalysisPdfHtml(tree, INITIAL_FEN, 'en', { layout: 'classic' });
+    const editorialHtml = buildGameAnalysisPdfHtml(tree, INITIAL_FEN, 'en', { layout: 'editorial' });
+
+    for (const html of [classicHtml, editorialHtml]) {
+      assertCleanDossierHtml(html, 'en');
+      expect(html).not.toContain('#FFFDF9');
+      expect(html).not.toContain('#FAF6F0');
+      expect(html).not.toContain('#F2EAE0');
+      expect(html).not.toContain('#F2ECE1');
+      expect(html).toContain('background:#FFFFFF;border:1px solid #D4CEC4;');
+      expect(html).toContain('fill="#FFFFFF" stroke="#BDB6AA"');
+      expect(html).toMatch(/\.nag-badge\s*\{[^}]*border:\s*none;[^}]*background:\s*transparent;/s);
+      expect(html).toMatch(/\.q-badge\s*\{[^}]*border:\s*none;[^}]*background:\s*transparent;/s);
+      expect(html).toMatch(/\.eval\s*\{[^}]*background:\s*transparent;/s);
+    }
   });
 });

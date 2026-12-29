@@ -59,7 +59,11 @@ import type { BroadcastBoardGame } from './core/liveBroadcasts';
 import { detectOpeningForFenSequence } from './core/openings';
 import { parseMultiGamePgnDatabase } from './core/pgnDatabase';
 import { analyzePositionTelemetry } from './core/positionTelemetry';
-import { buildRefutationOverlayArrows, deriveRefutationSanMoves } from './core/refutationArrows';
+import {
+  buildRefutationOverlayArrows,
+  deriveRefutationSanMoves,
+  resolveTurningPointRefutationUci,
+} from './core/refutationArrows';
 import { BUILTIN_GM_DATABASE_PGN, FEATURED_STUDY_PGN } from './core/sampleGames';
 import { playChessSound } from './core/soundEffects';
 import {
@@ -736,17 +740,9 @@ export const App: React.FC = () => {
     const tp = broadcastReport?.turningPoints.find(
       (item) => item.nodeId === tree.currentNodeId || item.beforeNodeId === tree.currentNodeId
     );
-    const preview =
-      tp?.refutation?.fen === currentFen
-        ? tp.refutation
-        : tp?.betterLine?.fen === currentFen
-          ? tp.betterLine
-          : undefined;
-    if (preview) {
-      const built =
-        preview.uciMoves.length > 0
-          ? buildRefutationOverlayArrows(currentFen, preview.uciMoves, { maxMoves: 4 })
-          : { arrows: preview.arrows.slice(0, 4), sanMoves: preview.sanMoves.slice(0, 4) };
+    const tpUci = resolveTurningPointRefutationUci(currentFen, tp);
+    if (tpUci && tpUci.length > 0) {
+      const built = buildRefutationOverlayArrows(currentFen, tpUci, { maxMoves: 4 });
       if (built.arrows.length > 0) {
         setRefutationOverlay({ fen: currentFen, arrows: built.arrows });
         setRefutationOverlaySanMoves({ fen: currentFen, moves: built.sanMoves });

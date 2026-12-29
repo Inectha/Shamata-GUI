@@ -25,7 +25,7 @@ interface BoardPlayerStripProps {
   adv: number;
   pieceSet: PieceSetId;
   playSession: PlaySession | null;
-  liveClocks: { white?: string; black?: string; activeTurn?: PieceColor; flagFallen?: PieceColor | null } | null;
+  liveClocks: { white?: string; black?: string; activeTurn?: PieceColor; flagFallen?: PieceColor | null; unavailable?: boolean } | null;
   broadcastPresentationActive: boolean;
   stripWidth: number;
   inSideRail?: boolean;
@@ -60,6 +60,9 @@ export const BoardPlayerStrip: React.FC<BoardPlayerStripProps> = ({
         : liveClocks.black
       : undefined;
   const isLiveClockActive = Boolean(liveClockText && liveClocks?.activeTurn === side);
+  const liveClockUnavailable = Boolean(
+    !playSession?.timeControl && !liveClockText && liveClocks?.unavailable
+  );
 
   const sideDotClass = `h-2.5 w-2.5 shrink-0 rounded-full border transition-all ${
     isWhite
@@ -69,7 +72,11 @@ export const BoardPlayerStrip: React.FC<BoardPlayerStripProps> = ({
 
   if (inSideRail) {
     const hasSecondRow =
-      captured.length > 0 || adv > 0 || hasSparringClock || Boolean(liveClockText);
+      captured.length > 0 ||
+      adv > 0 ||
+      hasSparringClock ||
+      Boolean(liveClockText) ||
+      liveClockUnavailable;
 
     return (
       <div className="flex w-full min-w-0 flex-col gap-1 rounded-[3px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] px-2 py-1.5">
@@ -89,9 +96,14 @@ export const BoardPlayerStrip: React.FC<BoardPlayerStripProps> = ({
 
         {hasSecondRow && (
           <div className="flex min-w-0 items-center justify-between gap-1.5">
-            <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden opacity-85">
+            <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden opacity-95">
               {captured.slice(0, 8).map((role, idx) => (
-                <div key={`${role}-${idx}`} className="-ml-1 h-3 w-3 shrink-0 first:ml-0">
+                <div
+                  key={`${role}-${idx}`}
+                  className={`-ml-1 h-3.5 w-3.5 shrink-0 first:ml-0 ${
+                    isWhite ? 'captured-piece-black' : 'captured-piece-white'
+                  }`}
+                >
                   <ChessPieceSvg
                     color={isWhite ? 'b' : 'w'}
                     role={role}
@@ -118,8 +130,7 @@ export const BoardPlayerStrip: React.FC<BoardPlayerStripProps> = ({
                 >
                   {formatClockMs(clockMs)}
                 </div>
-              ) : (
-                liveClockText && (
+              ) : liveClockText ? (
                   <div
                     data-testid={`live-clock-${side}`}
                     className={`inline-flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 font-mono text-[12px] font-semibold tracking-wider tabular-nums transition-colors ${
@@ -137,8 +148,16 @@ export const BoardPlayerStrip: React.FC<BoardPlayerStripProps> = ({
                       </span>
                     )}
                   </div>
-                )
-              )}
+              ) : liveClockUnavailable ? (
+                  <div
+                    data-testid={`live-clock-unavailable-${side}`}
+                    title={t(lang, 'broadcastClockUnavailableHint')}
+                    aria-label={t(lang, 'broadcastClockUnavailableHint')}
+                    className="inline-flex items-center rounded-[2px] border border-[var(--sh-border-subtle)]/70 bg-[var(--sh-bg-surface)]/60 px-1.5 py-0.5 font-mono text-[12px] font-medium tracking-wider tabular-nums text-[var(--sh-text-muted)]/65"
+                  >
+                    --:--
+                  </div>
+              ) : null}
             </div>
           </div>
         )}
@@ -180,9 +199,14 @@ export const BoardPlayerStrip: React.FC<BoardPlayerStripProps> = ({
             {elo}
           </span>
         )}
-        <div className="ml-1 flex min-w-0 items-center gap-0.5 overflow-hidden opacity-80">
+        <div className="ml-1 flex min-w-0 items-center gap-0.5 overflow-hidden opacity-95">
           {captured.slice(0, 10).map((role, idx) => (
-            <div key={`${role}-${idx}`} className="-ml-1 h-3.5 w-3.5 shrink-0 first:ml-0">
+            <div
+              key={`${role}-${idx}`}
+              className={`-ml-1 h-4 w-4 shrink-0 first:ml-0 ${
+                isWhite ? 'captured-piece-black' : 'captured-piece-white'
+              }`}
+            >
               <ChessPieceSvg
                 color={isWhite ? 'b' : 'w'}
                 role={role}
@@ -218,8 +242,7 @@ export const BoardPlayerStrip: React.FC<BoardPlayerStripProps> = ({
           >
             {formatClockMs(clockMs)}
           </div>
-        ) : (
-          liveClockText && (
+        ) : liveClockText ? (
             <div
               data-testid={`live-clock-${side}`}
               className={`inline-flex items-center gap-1.5 ${
@@ -247,8 +270,20 @@ export const BoardPlayerStrip: React.FC<BoardPlayerStripProps> = ({
                 </span>
               )}
             </div>
-          )
-        )}
+        ) : liveClockUnavailable ? (
+            <div
+              data-testid={`live-clock-unavailable-${side}`}
+              title={t(lang, 'broadcastClockUnavailableHint')}
+              aria-label={t(lang, 'broadcastClockUnavailableHint')}
+              className={`inline-flex items-center font-mono tracking-wider tabular-nums text-[var(--sh-text-muted)]/65 ${
+                broadcastPresentationActive
+                  ? 'rounded-md border border-[var(--sh-border-subtle)]/70 bg-[var(--sh-bg-subtle)]/60 px-3 py-1 text-[15px] font-medium'
+                  : 'rounded-[2px] border border-[var(--sh-border-subtle)]/70 bg-[var(--sh-bg-surface)]/60 px-2.5 py-0.5 text-[13px] font-medium'
+              }`}
+            >
+              --:--
+            </div>
+        ) : null}
       </div>
     </div>
   );
@@ -257,7 +292,7 @@ export const BoardPlayerStrip: React.FC<BoardPlayerStripProps> = ({
 interface FloatingClocksProps {
   turn: PieceColor;
   playSession: PlaySession | null;
-  liveClocks: { white?: string; black?: string; activeTurn?: PieceColor; flagFallen?: PieceColor | null } | null;
+  liveClocks: { white?: string; black?: string; activeTurn?: PieceColor; flagFallen?: PieceColor | null; unavailable?: boolean } | null;
 }
 
 export const BoardFloatingClocks: React.FC<FloatingClocksProps> = ({

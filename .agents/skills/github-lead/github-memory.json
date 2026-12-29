@@ -1,11 +1,11 @@
 {
   "version": 2,
-  "lastUpdated": "2026-12-28",
+  "lastUpdated": "2026-12-29",
   "repo": "Inectha/Shamata-GUI",
-  "latestRelease": "v3.0.1",
+  "latestRelease": "v3.1.1",
   "repoAliases": ["Inectha/Shamata"],
   "companionEngineRepo": "Inectha/Shamata-NNUE",
-  "latestAuditReport": "docs/GITHUB_AUDIT_REPORT.md",
+  "latestAuditReport": "docs/archive/GITHUB_AUDIT_REPORT.md",
   "communityStandards": {
     "license": true,
     "readme": true,
@@ -20,6 +20,8 @@
   "workflows": [
     ".github/workflows/ci.yml",
     ".github/workflows/engine-push-build.yml",
+    ".github/workflows/pages.yml",
+    ".github/workflows/release-macos.yml",
     ".github/workflows/release.yml",
     ".github/workflows/sync-engine.yml"
   ],
@@ -108,12 +110,16 @@
       "id": "v301-hotfix-release",
       "area": "CHANGELOG.md, README.md, package.json, src/core/shamataStory.ts, src/components/ChessBoardPanel.tsx, src/core/liveBroadcasts.ts",
       "summary": "Hotfix v3.0.1 synced board arrow badges with Studio/Story, prevented frozen slidePhase pieces on resize/Focus switches, and added anchored 1s live clock ticking for Broadcasts and Lichess Bot games."
+    },
+    {
+      "id": "v311-github-audit-and-pages-polish",
+      "area": ".agents/skills/github-audit/*, README.md, docs/site/*, .github/workflows/{engine-push-build,release}.yml, .github/ISSUE_TEMPLATE/*",
+      "summary": "Added deterministic /github-audit dual-repo audit skill & script checking community standards, workflow guards (pinned macos-15 + continue-on-error + Zero-Hotlink), exact case-sensitive links, test counts, player-first README/Pages jargon hygiene, SHA-256 sample export parity with docs/site/assets/, and OG/favicon/CSP/keyboard tablist accessibility."
     }
   ],
   "openLeads": [
     "EXTERNAL: Configure SIGNPATH_API_TOKEN secret for optional SignPath OSS code-signing step in release.yml",
-    "EXTERNAL: Record 15s best-vs-human GIF and post Trap 1 on r/ComputerChess after explicit git push/tag approval",
-    "v2.4.5 (isolated): Run unsandboxed Dependabot npm #4-#8 major upgrades (electron 36->45+, dockview-core 4->8+), engine-manifest.json, Linux AppImage/deb, and Windows 125%/150% DPI-scaling gate",
+    "EXTERNAL: Record/publish Trap 1 on r/ComputerChess after v3.1.1 release live verification",
     "Verify tagged Inectha/Shamata-NNUE v1.0.0 before any sync-engine.yml run (anti-downgrade gate) and never push/tag without explicit user approval"
   ]
 }

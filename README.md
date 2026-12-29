@@ -5,7 +5,7 @@
 
   <p>
     <a href="https://github.com/Inectha/Shamata-GUI/releases/latest">
-      <img src="https://img.shields.io/badge/version-3.1.0-C99A5B?style=flat-square&logo=github" alt="Version 3.1.0" />
+      <img src="https://img.shields.io/badge/version-3.1.1-C99A5B?style=flat-square&logo=github" alt="Version 3.1.1" />
     </a>
     <a href="https://github.com/Inectha/Shamata-GUI/actions/workflows/ci.yml">
       <img src="https://img.shields.io/github/actions/workflow/status/Inectha/Shamata-GUI/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status" />
@@ -21,7 +21,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/Inectha/Shamata-GUI/releases/latest"><strong>⬇ Download Shamata v3.1.0</strong></a>
+    <a href="https://github.com/Inectha/Shamata-GUI/releases/latest"><strong>⬇ Download Shamata v3.1.1</strong></a>
     &nbsp;•&nbsp;
     <a href="https://inectha.github.io/Shamata-GUI/"><strong>Product Page</strong></a>
     &nbsp;•&nbsp;
@@ -29,7 +29,7 @@
     &nbsp;•&nbsp;
     <a href="#sample-exports">Sample Exports</a>
     &nbsp;•&nbsp;
-    <a href="#whats-new-in-v310">What's New</a>
+    <a href="#whats-new-in-v311">What's New</a>
     &nbsp;•&nbsp;
     <a href="SUPPORTED_EBOARDS.md">Supported E-Boards</a>
     &nbsp;•&nbsp;
@@ -43,7 +43,7 @@
   <a href="#showcase">
     <picture>
       <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/light-studio-xray.png" />
-      <img src="docs/screenshots/dark-studio-analysis.png" alt="Shamata Chess Studio v3.1.0 — Analysis pillar running Shamata NNUE 1.0.0" width="100%" />
+      <img src="docs/screenshots/dark-studio-analysis.png" alt="Shamata Chess Studio v3.1.1 — Analysis pillar running Shamata NNUE 1.0.0" width="100%" />
     </picture>
   </a>
   <p><sub><em>Analysis pillar running bundled <strong>Shamata NNUE 1.0.0</strong> (embedded <code>gen13-v2-58m</code>), Top-3 board arrows, Last Book Move eval graph, and nested <code>[A]</code> variations.</em></sub></p>
@@ -51,13 +51,13 @@
 
 ---
 
-## Download Shamata (`v3.1.0`)
+## Download Shamata (`v3.1.1`)
 
 | Platform | Edition | Features |
 | --- | --- | --- |
-| **Windows (x64)** | **[`Shamata-Setup-3.1.0-win-x64.exe`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | **Recommended.** NSIS installer, `.pgn` file association & SHA-512 verified in-app updates (with formatted Markdown release notes). |
-| **Windows (Portable)** | **[`Shamata-3.1.0-win-x64.zip`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | Extract to any writable folder and run `Shamata.exe` directly. |
-| **Linux (x64)** | **[`Shamata-3.1.0-linux-x64.AppImage`](https://github.com/Inectha/Shamata-GUI/releases/latest)** / **[`.deb`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | Ready-to-run AppImage (`chmod +x`) or Debian/Ubuntu package. For physical E-Boards, copy `resources/linux/99-shamata-eboard.rules` to `/etc/udev/rules.d/`. |
+| **Windows (x64)** | **[`Shamata-Setup-3.1.1-win-x64.exe`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | **Recommended.** NSIS installer, `.pgn` file association & SHA-512 verified in-app updates (with formatted Markdown release notes). |
+| **Windows (Portable)** | **[`Shamata-3.1.1-win-x64.zip`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | Extract to any writable folder and run `Shamata.exe` directly. |
+| **Linux (x64)** | **[`Shamata-3.1.1-linux-x64.AppImage`](https://github.com/Inectha/Shamata-GUI/releases/latest)** / **[`.deb`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | Ready-to-run AppImage (`chmod +x`) or Debian/Ubuntu package. For physical E-Boards, copy `resources/linux/99-shamata-eboard.rules` to `/etc/udev/rules.d/`. |
 
 *Ready out of the box with bundled **Shamata NNUE 1.0.0** (embedded `gen13-v2-58m` net, trained from 58.3M pure-RL self-play positions) and **100% offline SVG piece sets** (zero CDN hotlinks, zero telemetry).*
 
@@ -97,15 +97,12 @@ Most chess setups scatter you across five tools — an engine GUI, a database vi
 
 ---
 
-## What's New in v3.1.0
+## What's New in v3.1.1
 
-- **Grandmaster-Secondant Commentary &amp; 100% `SHAMATA_JSON` v2:** Deterministic broadcast-depth narratives for both White and Black (leaving the engine's `human_move` untouched), 4–6 ply PV-simulated multi-engine disagreement, verified `motifTagger` annotations + strong-move highlights, and full coverage of `piece_eval` MVP/liability pieces, `tension_cp`, `own_gap`, `volatility_cp`, `tb_hit`, `cand.theme`, `root_nodes`, `time_pressure`, and `limit_strength`.
-- **Classical Piece Sets Overhaul &amp; 40+ Piece Sets Browser:** Bundled permissive classical sets (**`Staunton Atelier`**, Apache-2.0 **`Chessnut`**, MIT **`Spatial`**) alongside a searchable **Download Hub → Pieces** browser featuring 40+ open-source sets with live previews, SPDX license badges, and atomic offline storage.
-- **Vector-SVG Print Upgrade (Zero OS Unicode):** All 7 exports (**Game Analysis PDF**, **Repertoire PDF**, **Opponent Scouting Dossier**, **Horizon PDF**, **Engine Match PDF**, **Spoiler-Free Coach Worksheet**, and **1080×1350 Museum Card PNG**) now render crisp Apache-2.0 classical vector pieces, coordinates, Wilson 95% CI bullet charts, and `100.0%` Largest-Remainder WDL bars — see [Sample Exports](#sample-exports) below.
-- **General Move Speech (TTS), Engine Manager Polish &amp; SafeMarkdown Updater:** Bilingual EN/NL Move Speech toggle alongside **Studio Sound** (low-vision friendly, spoiler-locked), uniform TopBar icon heights, Shamata Profile selector, **Multi-Engine Co-Autotune** (*Balance All*), custom 10-swatch + hex board arrow palette, OS-aware **`<SafeMarkdown />`** in-app updater, and a 1-click **10-second example** on Welcome.
-- **Desktop &amp; Physical E-Board Chess960 (`#0–959`):** Native **`X-FEN`** / Chess960 FEN support with `K×R` UCI castling, PGN round-trip, Board Setup `#0–959` / *Random* generator, monochrome `960 · #SP` badge, dashed rook castling ring, and **4-square physical castling on E-Boards**.
-- **Pro-Workflows &amp; Experimental Hardware Expansion:** Repertoire **Health %** &amp; **Anti-Prep Risk** filter, **3–4 Board Live Grid** with throttled swing alerts, sequential **Horizon ↔ Repertoire Batch Queue**, **20–50 game error-pattern summary**, TLS/LAN-guarded **Remote UCI WebSocket** client, plus **Experimental** clean-room **WebSerial** (`Millennium ChessLink`, `DGT Direct Serial`) and **Web Bluetooth** (`Chessnut BLE`, `DGT Pegasus BLE`) E-Board adapters — all with zero native addons.
-- **Multi-Arch Readiness &amp; Static Hub:** Runtime SIMD tier selection (`AVX-512` / `AVX2` / `x86-64-v2` / `ARM64 NEON`), SHA-256 `engine-manifest.json`, `58.3M Pure-RL` provenance badge, Linux AppImage/deb packaging targets + WebHID udev rules, Windows `125%`/`150%` DPI gate, keyboard-playable chessboard, and CSP-safe EN-first GitHub Pages hub (`docs/site/`).
+- **Live Broadcast Reliability & Readable Sidebar:** Compact icon actions and a resizable sidebar (`240–440px`) keep player names fully readable, wrapped filter pills remove awkward scrollbars, bogus `0:00:00` clocks are ignored, finished rounds stop ticking, one-sided or missing tournament clocks show a clear `--:--` tooltip, duplicate alerts are cleaned up, and the opening ECO badge matches the game header from move 1.
+- **Pure Paper-White Printer-Friendly PDFs & Museum Card Seal:** All 7 PDF, worksheet, scouting, and match exports now print cleanly on pure `#FFFFFF` paper with crisp classical vector pieces, unboxed chess annotations (`?!`, `??`, `!`, `?` directly after the move), lighter transparent eval labels, and a subtle Shamata crown seal icon on Museum Print Game Cards.
+- **Accurate *"Why Not?"* Refutations, Keyboard SAN & 1-Click Sparring:** Clicking *Why Not?* on a played mistake now draws the played move and direct refutation sequence accurately without shifting your notation cursor. Type moves straight from the keyboard (including `0-0`/`0-0-0` and Chess960), or click *Spar this position* to practice any critical endgame or middlegame right away.
+- **Built on the v3.1 Flagship Foundation:** Includes plain-language commentary for both White and Black, multi-engine disagreement explanations, 40+ offline open-source piece sets in Download Hub, bilingual EN/NL Move Speech (TTS), Chess960 (`#0–959`) with physical 4-square E-Board castling, formatted in-app release notes, and native Windows, Linux & macOS Apple Silicon Community Builds (`$0` open source).
 
 <details>
 <summary><strong>Previous Highlights (v2.3.1 – v2.3.2: Engine 1.0.0 Contract, Online Games Import &amp; Move Badges)</strong></summary>
@@ -125,7 +122,7 @@ Most chess setups scatter you across five tools — an engine GUI, a database vi
 
 - **v2.3.0 (E-Boards):** Honest 3-tier E-Board support ([`SUPPORTED_EBOARDS.md`](SUPPORTED_EBOARDS.md)) — built-in **`Simulator`** (`E-Board Sim` 64-square grid), **`Experimental`** (**DGT LiveChess** `ws://127.0.0.1:1982` &amp; **Chessnut Air/Pro/Go** clean-room MIT WebHID `0x2D80`), and **`Community-Verified`** promotion path — plus 13-state physical board FSM, OTB FIDE recording, DGT multi-table LiveChess broadcasts, Okabe-Ito haloed overlays, EN/NL Move Speech, sanitized 2,000-entry Debug Traces, and SemVer 2.0.0 prerelease updater support.
 
-- **v2.2 (Phase 3):** Editorial 2-column SVG Figurine Algebraic Notation (**FAN**) A4-PDF dossiers with B&amp;W-laser-safe turning-point diagrams and Route B pagination; offline **SHDB v3 Style &amp; Error Report** (6 dimensions with Wilson 95% CIs, Empirical Bayes shrinkage, *Practical Risk Signature*, Stephen Few bullet charts, `3×2` Phase×Clock heatmap, 1-click *Generate 360-drill*); exact APCA-W3 contrast enforcement across all 8 themes; and full SPDX/copyleft inventory in [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).
+- **v2.2 (Phase 3):** Editorial 2-column SVG Figurine Algebraic Notation (**FAN**) A4-PDF dossiers with B&amp;W-laser-safe turning-point diagrams and Route B pagination; offline **SHDB v3 Style &amp; Error Report** (6 dimensions with Wilson 95% CIs, Empirical Bayes shrinkage, *Practical Risk Signature*, Stephen Few bullet charts, `3×2` Phase×Clock heatmap, 1-click *Generate 360-drill*); exact APCA-W3 contrast enforcement across all 8 themes; and full open-source license inventory in [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).
 - **v2.1 (Phase 2):** Zero-dependency 21-parameter **FSRS-6** repertoire engine with safe one-time `SM-2` backup &amp; per-chapter target retention (`85% / 90% / 94%`), opt-in spoiler-free ***First Your Plan*** &amp; ***360 Decision Drill*** (~75% *Blunder Preventer* + ~25% quiet controls), clean-room 4–6 ply tactical motif tagger with 6 `SHAMATA_JSON` archetypes, and NOC auto-expiring **Broadcast Drama-Triage**.
 - **v2.0.0:** Introduced the 4-pillar workbench (**Analysis**, **Prep**, **Arena**, **Live &amp; Bot**), orthogonal Focus (`F11`) &amp; Broadcast Presentation Mode, named custom workspace presets, unified Insight/Story + Multi-Engine shell, ***"Why not X?"*** (`W`) refutation arrows, guarded **Time-Trouble Risk** pill, always-visible Opening Explorer, `Last Book Move` eval marker, and per-bot Polyglot/Syzygy pickers.
 
@@ -137,7 +134,7 @@ Most chess setups scatter you across five tools — an engine GUI, a database vi
 ## Showcase
 
 <p align="center">
-  <img src="docs/screenshots/shamata-demo-v310.gif" alt="15-second animated tour of Shamata Chess Studio v3.1.0" width="90%" />
+  <img src="docs/screenshots/shamata-demo-v310.gif" alt="15-second animated tour of Shamata Chess Studio v3.1.1" width="90%" />
   <br />
   <sub><em>15-second tour: Welcome &amp; 10s Example → Dark Studio → Warm Parchment X-Ray → Broadcast Studio → E-Boards &amp; Vector Exports.</em></sub>
 </p>
@@ -174,9 +171,9 @@ Most chess setups scatter you across five tools — an engine GUI, a database vi
       <strong>E-Board Studio (<code>E-Board Sim</code> &amp; OTB FIDE)</strong> — Interactive 64-square <code>Simulator</code> grid, topbar connection pill, 13-state FSM, OTB FIDE recording, Move Speech &amp; honest 3-tier hardware support (DGT LiveChess &amp; Chessnut WebHID).
     </td>
     <td width="50%" align="center">
-      <img src="docs/screenshots/welcome-onboarding.png" alt="Shamata v3.1.0 Welcome Screen and Player Profile Onboarding" />
+      <img src="docs/screenshots/welcome-onboarding.png" alt="Shamata v3.1.1 Welcome Screen and Player Profile Onboarding" />
       <br />
-      <strong>Welcome Screen &amp; Player Profile</strong> — Calm <strong>v3.1.0</strong> onboarding with 3 direct task goals, 1-click <strong>Try 10-second example</strong>, dynamic engine badge, collapsible profile, EN/NL switcher &amp; 8 calibrated studio themes.
+      <strong>Welcome Screen &amp; Player Profile</strong> — Calm <strong>v3.1.1</strong> onboarding with 3 direct task goals, 1-click <strong>Try 10-second example</strong>, dynamic engine badge, collapsible profile, EN/NL switcher &amp; 8 calibrated studio themes.
     </td>
   </tr>
 </table>
@@ -241,13 +238,13 @@ Most chess setups scatter you across five tools — an engine GUI, a database vi
 <a id="sample-exports"></a>
 ## Sample Exports (Print-Ready PDFs &amp; Museum Card)
 
-Every dossier and card below was generated directly by **Shamata v3.1.0** using Apache-2.0 classical vector SVG pieces (**zero OS Unicode glyphs**). Click any preview to open the full PDF or high-resolution PNG directly on GitHub.
+Every dossier and card below was generated directly by **Shamata v3.1.1** using pure paper-white (`#FFFFFF`) styling and Apache-2.0 classical vector SVG pieces (**zero OS Unicode glyphs**). Click any preview to open the full PDF or high-resolution PNG directly on GitHub.
 
 <table>
   <tr>
     <td width="50%" align="center" valign="top">
       <a href="docs/samples/Shamata-Game-Analysis-Sample.pdf">
-        <img src="docs/screenshots/samples/sample-game-analysis.png" alt="Sample Editorial 2-Column Game Analysis PDF exported by Shamata v3.1.0" />
+        <img src="docs/screenshots/samples/sample-game-analysis.png" alt="Sample Editorial 2-Column Game Analysis PDF exported by Shamata v3.1.1" />
       </a>
       <br />
       <strong>Editorial 2-Column Game Analysis PDF</strong> — Searchable SVG-FAN scoresheet, eval curve, nested variations &amp; B&amp;W-safe turning-point diagrams.<br />
@@ -273,7 +270,7 @@ Every dossier and card below was generated directly by **Shamata v3.1.0** using 
     </td>
     <td width="50%" align="center" valign="top">
       <a href="docs/samples/Shamata-Museum-Card-Sample.png">
-        <img src="docs/samples/Shamata-Museum-Card-Sample.png" alt="Sample 1080x1350 Museum Print Game Card PNG exported by Shamata v3.1.0" />
+        <img src="docs/samples/Shamata-Museum-Card-Sample.png" alt="Sample 1080x1350 Museum Print Game Card PNG exported by Shamata v3.1.1" />
       </a>
       <br />
       <strong>Museum Print Game Card PNG</strong> — Shareable <code>1080×1350</code> gallery card with classical vector pieces, coordinates, contact shadows &amp; full FEN.<br />
@@ -309,10 +306,10 @@ Every dossier and card below was generated directly by **Shamata v3.1.0** using 
 
 ## Quick Start
 
-### End Users (Windows)
-1. Download **`Shamata-Setup-3.1.0-win-x64.exe`** (recommended) or **`Shamata-3.1.0-win-x64.zip`** from **[Releases](https://github.com/Inectha/Shamata-GUI/releases/latest)**.
-2. Run the English-first installer (or extract and launch **`Shamata.exe`**) — future updates arrive automatically via the built-in **Auto-Updater**.
-3. Open **File → Open-Source Download Hub...** to install **Syzygy 3-4-5** tablebases, additional UCI engines, Polyglot books, and TWIC / GM PGN collections in one click.
+### End Users (Windows, Linux &amp; macOS)
+1. Download **`Shamata-Setup-3.1.1-win-x64.exe`** (recommended), **`Shamata-3.1.1-win-x64.zip`**, Linux **`AppImage`/`.deb`**, or the unsigned macOS Apple Silicon Community Build from **[Releases](https://github.com/Inectha/Shamata-GUI/releases/latest)**.
+2. Run the installer (or extract and launch **`Shamata.exe`**; on macOS run `xattr -cr /Applications/Shamata.app` once) — Windows updates arrive automatically via the built-in **Auto-Updater**.
+3. Open **File → Open-Source Download Hub...** to install **Syzygy 3-4-5** tablebases, 40+ piece sets, additional UCI engines, Polyglot books, and TWIC / GM PGN collections in one click.
 
 ### Running from Source (Developers)
 ```powershell
@@ -332,8 +329,8 @@ npm run test:e2e:smoke # Run Playwright Electron smoke tests
 
 ## Testing &amp; Engineering Quality
 
-- **`65` Vitest suites (`416` unit &amp; contract tests)** covering FSM transitions, FSRS-6 golden vectors, PGN round-trip fidelity, theme/APCA contrast, updater integrity, and clean-room license hygiene.
-- **`52` Playwright Electron E2E specs** verifying real desktop workflows across `1280×720` and `1400×900` viewports, Dark &amp; Light themes, and custom accent overrides.
+- **`65` Vitest suites (`426` unit &amp; contract tests)** covering FSM transitions, FSRS-6 golden vectors, PGN round-trip fidelity, pure-white PDF &amp; Live Broadcast clock invariants, theme/APCA contrast, updater integrity, and clean-room license hygiene.
+- **`27` Playwright Electron E2E specs (`65` desktop workflow tests)** verifying real desktop workflows (including exhaustive click-and-flow audits and real `shamata.exe` analysis) across `1280×720` and `1400×900` viewports, Dark &amp; Light themes, and custom accent overrides.
 - **`7` pinned runtime dependencies · `0` native C++ addons** — reproducible Windows/Linux/macOS packaging without node-gyp toolchains.
 - **WCAG AA + APCA contrast verified** across all **8 calibrated studio themes × EN/NL**.
 - **Automated release audit (`pm_status.ps1`):** checks bundled `Shamata-NNUE` + `.nnue` integrity, recursive Trademark Compliance Guard, doc sync, CSP immutability, E-Board SSRF/dispose guards, and release artifact hygiene.

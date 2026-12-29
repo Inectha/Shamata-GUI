@@ -60,4 +60,4 @@ Presenteer aan de gebruiker één helder, scanbaar overzicht:
 Direct aansluitend bij het sluiten van de vergadering (automatisch, zonder extra akkoordvraag voor docs/roadmaps):
 1. Werk `ROADMAP.md` (`- [x]` / `- [ ]`) bij en synchroniseer `SHAMATA_CONCEPT.md` (en bij `Unified`-besluiten `..\Shamata-NNUE\Docs\CONCEPT.md`) zodra identiteit, architectuur of principes wijzigen, zodat het Concept-Kompas altijd 100% zuiver en actueel blijft.
 2. Leg maximaal `1–2` scherpe, herbruikbare anti-pattern regels vast in de relevante playbooks/memory-files (`pm-memory.json` / `PM_PLAYBOOK.md`, `design-memory.json` / `DESIGN_PLAYBOOK.md`, `hunt-memory.json` / `HUNT_PLAYBOOK.md`) — voorkom prompt-bloat.
-3. Archiveer indien gewenst de volledige notulen als `docs/TEAM_GRILL_YYYY-MM-DD_<onderwerp>.md`.
+3. Archiveer indien gewenst de volledige notulen als `docs/archive/TEAM_GRILL_YYYY-MM-DD_<onderwerp>.md`.

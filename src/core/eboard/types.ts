@@ -36,7 +36,7 @@ export type EBoardFsmState =
   | 'FREE_SETUP'
   | 'PAUSED_EXTERNAL_CONTROL';
 
-/** Canonical 10 error codes aligned with docs/E-board support research report.md. */
+/** Canonical 10 error codes aligned with docs/archive/E-board support research report.md. */
 export type EBoardErrorCode =
   | 'USER_CANCELLED'
   | 'PERMISSION_DENIED'

@@ -44,7 +44,7 @@ export function escHtml(text: unknown): string {
  * Renders reliably even with webPreferences: { javascript: false }.
  */
 export function getInlineFallbackLogoSvg(sizePx = 44): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${sizePx}" height="${sizePx}" viewBox="0 0 44 44" role="img" aria-label="Shamata"><rect width="44" height="44" rx="12" fill="#F5F0E6" stroke="#B69973" stroke-width="1.5"/><rect x="3.5" y="3.5" width="37" height="37" rx="9" fill="none" stroke="#7A5218" stroke-width="1.35"/><path d="M13 27.5L10.5 17.5L17.2 21.5L22 13.5L26.8 21.5L33.5 17.5L31 27.5H13Z" fill="none" stroke="#6B4718" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/><line x1="14" y1="31" x2="30" y2="31" stroke="#6B4718" stroke-width="2.3" stroke-linecap="round"/></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${sizePx}" height="${sizePx}" viewBox="0 0 44 44" role="img" aria-label="Shamata"><rect width="44" height="44" rx="12" fill="#FFFFFF" stroke="#B69973" stroke-width="1.5"/><rect x="3.5" y="3.5" width="37" height="37" rx="9" fill="none" stroke="#7A5218" stroke-width="1.35"/><path d="M13 27.5L10.5 17.5L17.2 21.5L22 13.5L26.8 21.5L33.5 17.5L31 27.5H13Z" fill="none" stroke="#6B4718" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/><line x1="14" y1="31" x2="30" y2="31" stroke="#6B4718" stroke-width="2.3" stroke-linecap="round"/></svg>`;
 }
 
 export function getInlineFallbackLogoDataUri(): string {
@@ -83,6 +83,7 @@ export const WARM_ATELIER_PRINT_CSS = `
   /* Chromium 136 (Electron 36), Route B (X / Y pages, 0 ghost margin-box footers) */
   @page {
     size: A4 portrait;
+    background: #FFFFFF;
     @top-left-corner { content: none !important; }
     @top-left { content: none !important; }
     @top-center { content: none !important; }
@@ -110,7 +111,7 @@ export const WARM_ATELIER_PRINT_CSS = `
   html, body {
     margin: 0;
     padding: 0;
-    background: #FFFDF9;
+    background: #FFFFFF;
     color: #1A1612;
     font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
     font-size: 11px;
@@ -174,7 +175,6 @@ export const WARM_ATELIER_PRINT_CSS = `
   .move-num,
   .move-san,
   .clock-pill,
-  .nag-badge,
   .eval,
   .fen-box,
   .var-badge {
@@ -332,7 +332,7 @@ export const WARM_ATELIER_PRINT_CSS = `
     border: 1px solid #DED3C3;
     border-radius: 6px;
     padding: 6px 9px;
-    background: #FAF6F0;
+    background: #FFFFFF;
   }
 
   .stat-label {
@@ -376,24 +376,24 @@ export const WARM_ATELIER_PRINT_CSS = `
     border: 1px solid #DED3C3;
     border-left: 3.5px solid #9C6F34;
     border-radius: 0 6px 6px 0;
-    background: #FAF6F0;
+    background: #FFFFFF;
     padding: 7px 10px;
     margin-bottom: 9px;
   }
 
   .callout-box.callout-danger {
     border-left-color: #8F2D27;
-    background: #FAF6F0;
+    background: #FFFFFF;
   }
 
   .callout-box.callout-success {
     border-left-color: #5C4628;
-    background: #FAF6F0;
+    background: #FFFFFF;
   }
 
   .callout-box.callout-warn {
     border-left-color: #8A5B14;
-    background: #FAF6F0;
+    background: #FFFFFF;
   }
 
   .callout-title {
@@ -441,7 +441,7 @@ export const WARM_ATELIER_PRINT_CSS = `
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    background: #FAF6F0;
+    background: #FFFFFF;
   }
 
   td {
@@ -501,7 +501,7 @@ export const WARM_ATELIER_PRINT_CSS = `
   }
 
   .vuln {
-    background: #FFF2F0;
+    background: #FFFFFF;
     color: #9E2A22;
     font-weight: 600;
   }
@@ -511,7 +511,7 @@ export const WARM_ATELIER_PRINT_CSS = `
     text-align: center;
     color: #746A5E;
     font-style: italic;
-    background: #FAF6F0;
+    background: #FFFFFF;
     border: 1px dashed #DED3C3;
     border-radius: 6px;
   }
@@ -521,14 +521,14 @@ export const WARM_ATELIER_PRINT_CSS = `
     width: 100%;
     border-collapse: collapse;
     border: 1px solid #DED3C3;
-    background: #FFFDF9;
+    background: #FFFFFF;
     margin-top: 6px;
     margin-bottom: 12px;
     font-size: 10.5px;
   }
 
   .scoresheet-table th {
-    background: #F6F0E6;
+    background: #FFFFFF;
     border-bottom: 1.5px solid #C99A5B;
     padding: 4px 8px;
     font-size: 9px;
@@ -542,7 +542,7 @@ export const WARM_ATELIER_PRINT_CSS = `
   }
 
   .gm-row:nth-child(even) td {
-    background: #FCF9F4;
+    background: #FFFFFF;
   }
 
   .move-num {
@@ -571,9 +571,9 @@ export const WARM_ATELIER_PRINT_CSS = `
     display: inline-block;
     font-size: 8.5px;
     font-weight: 500;
-    color: #574F46;
-    background: #F2ECE1;
-    border: 1px solid #DED3C3;
+    color: #57524B;
+    background: transparent;
+    border: 1px solid #D8D4CE;
     border-radius: 3px;
     padding: 0 4px;
     margin-left: 4px;
@@ -582,31 +582,34 @@ export const WARM_ATELIER_PRINT_CSS = `
   }
 
   .nag-badge {
-    display: inline-block;
-    font-size: 9.5px;
+    display: inline;
+    font-family: inherit;
+    font-size: inherit;
     font-weight: 700;
-    padding: 0 3px;
-    border-radius: 3px;
-    margin-left: 2px;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    margin-left: 1px;
     vertical-align: baseline;
   }
 
   .eval {
-    display: inline-block;
-    font-size: 9px;
-    font-weight: 600;
-    color: #7D551F;
-    background: #F2EAE0;
-    padding: 0 4px;
-    border-radius: 3px;
-    margin-left: 4px;
+    display: inline;
+    font-size: 8.5px;
+    font-weight: 500;
+    color: #5C574F;
+    background: transparent;
+    padding: 0;
+    border-radius: 0;
+    margin-left: 3px;
     white-space: nowrap;
   }
 
   .move-note-row td {
     padding: 0;
     border-bottom: 1px solid #EAE1D3;
-    background: #FAF6F0;
+    background: #FFFFFF;
   }
 
   .move-note {
@@ -617,37 +620,38 @@ export const WARM_ATELIER_PRINT_CSS = `
     font-family: "Cormorant Garamond", "Georgia", "Times New Roman", serif;
     font-size: 12px;
     line-height: 1.45;
-    background: #FAF6F0;
+    background: #FFFFFF;
   }
 
   .side-var-row td {
     padding: 4px 8px;
     border-bottom: 1px solid #EAE1D3;
-    background: #F8F3EB;
+    background: #FFFFFF;
   }
 
   .side-var {
     margin: 3px 0 4px 8px;
     padding: 4px 9px;
     border-left: 2.5px solid #9C6F34;
-    background: #F4EFE6;
+    background: #FFFFFF;
     font-size: 10.5px;
     line-height: 1.5;
     border-radius: 0 4px 4px 0;
   }
 
   .side-var-depth-1 { border-left-color: #9C6F34; margin-left: 8px; }
-  .side-var-depth-2 { border-left-color: #6B7B69; margin-left: 16px; background: #F0ECE3; }
-  .side-var-depth-3 { border-left-color: #5C6F82; margin-left: 24px; background: #EDE8DE; }
-  .side-var-depth-4 { border-left-color: #8A6552; margin-left: 30px; background: #EAE4D9; }
+  .side-var-depth-2 { border-left-color: #6B7B69; margin-left: 16px; background: #FFFFFF; }
+  .side-var-depth-3 { border-left-color: #5C6F82; margin-left: 24px; background: #FFFFFF; }
+  .side-var-depth-4 { border-left-color: #8A6552; margin-left: 30px; background: #FFFFFF; }
 
   .var-badge {
     display: inline-block;
     font-size: 9px;
     font-weight: 700;
-    color: #7D551F;
-    background: #E9DEC9;
-    padding: 0 5px;
+    color: #574F46;
+    background: transparent;
+    border: 1px solid #C8C0B4;
+    padding: 0 4px;
     border-radius: 3px;
     margin-right: 5px;
   }
@@ -656,7 +660,7 @@ export const WARM_ATELIER_PRINT_CSS = `
     font-family: "Cormorant Garamond", "Georgia", "Times New Roman", serif;
     font-size: 12px;
     line-height: 1.65;
-    background: #FAF6F0;
+    background: #FFFFFF;
     border: 1px solid #DED3C3;
     border-radius: 6px;
     padding: 10px 12px;
@@ -666,7 +670,7 @@ export const WARM_ATELIER_PRINT_CSS = `
     font-family: "Inter", "Segoe UI", system-ui, sans-serif;
     font-size: 10.5px;
     line-height: 1.55;
-    background: #FAF6F0;
+    background: #FFFFFF;
     border: 1px solid #DED3C3;
     border-radius: 6px;
     padding: 9px 11px;
@@ -693,86 +697,86 @@ export const WARM_ATELIER_PRINT_CSS = `
 
   .pill-forced {
     color: #1F6E4A;
-    background: #EEF8F2;
+    background: #FFFFFF;
     border-color: #B4DFC8;
   }
 
   .pill-interesting {
     color: #8A5B14;
-    background: #FDF6E8;
+    background: #FFFFFF;
     border-color: #E7CA92;
   }
 
   .pill-forbidden {
     color: #9E2A22;
-    background: #FFF2F0;
+    background: #FFFFFF;
     border-color: #EAB9B4;
   }
 
   .pill-trap {
     color: #9E2A22;
-    background: #FFF2F0;
+    background: #FFFFFF;
     border-color: #EAB9B4;
   }
 
   .pill-target {
     color: #9E2A22;
-    background: #FFF2F0;
+    background: #FFFFFF;
     border-color: #EAB9B4;
   }
 
   .pill-neutral {
     color: #574F46;
-    background: #F2ECE1;
+    background: #FFFFFF;
     border-color: #DED3C3;
   }
 
   .q-badge {
-    display: inline-block;
-    font-family: "JetBrains Mono", "Cascadia Mono", "Consolas", monospace;
-    font-variant-numeric: tabular-nums;
-    font-size: 9px;
+    display: inline;
+    font-family: inherit;
+    font-size: inherit;
     font-weight: 700;
-    padding: 0 4px;
-    border-radius: 3px;
-    border: 1px solid transparent;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
     white-space: nowrap;
   }
 
   .q-brilliant, .q-great {
     color: #1F6E4A;
-    background: #EEF8F2;
-    border-color: #B4DFC8;
+    background: transparent;
+    border: none;
   }
 
   .q-best, .q-good {
-    color: #574F46;
-    background: #F2ECE1;
-    border-color: #DED3C3;
+    color: #4A453E;
+    background: transparent;
+    border: none;
   }
 
   .q-book {
-    color: #746A5E;
-    background: #F4EFE6;
-    border-color: #DED3C3;
+    color: #6B655D;
+    background: transparent;
+    border: none;
   }
 
   .q-inaccuracy {
     color: #8A5B14;
-    background: #FDF6E8;
-    border-color: #E7CA92;
+    background: transparent;
+    border: none;
   }
 
   .q-mistake {
     color: #9E4A16;
-    background: #FDF1E8;
-    border-color: #E6BF9F;
+    background: transparent;
+    border: none;
   }
 
   .q-blunder {
     color: #9E2A22;
-    background: #FFF2F0;
-    border-color: #EAB9B4;
+    background: transparent;
+    border: none;
   }
 
   /* Diagrams & Data Visualization Proportion Bars */
@@ -786,7 +790,7 @@ export const WARM_ATELIER_PRINT_CSS = `
 
   .diagram-card {
     border: 1px solid #DED3C3;
-    background: #FAF6F0;
+    background: #FFFFFF;
     border-radius: 6px;
     padding: 8px;
     text-align: center;
@@ -808,7 +812,7 @@ export const WARM_ATELIER_PRINT_CSS = `
 
   .eval-graph-card {
     border: 1px solid #DED3C3;
-    background: #FAF6F0;
+    background: #FFFFFF;
     border-radius: 6px;
     padding: 6px 8px;
     margin-bottom: 8px;
@@ -816,7 +820,7 @@ export const WARM_ATELIER_PRINT_CSS = `
 
   .proportion-card {
     border: 1px solid #DED3C3;
-    background: #FAF6F0;
+    background: #FFFFFF;
     border-radius: 6px;
     padding: 7px 9px;
     margin-bottom: 8px;
@@ -1033,6 +1037,67 @@ export const WARM_ATELIER_PRINT_CSS = `
     color: #555555;
     text-align: center;
     margin-top: 1.5mm;
+  }
+
+  /* Printer-friendly toner-saving overrides: pure paper-white background, clean hairlines,
+     zero full-page cream halftone spray, while keeping functional chart & diagram readability. */
+  @media print {
+    html,
+    body {
+      background: #FFFFFF !important;
+      color: #111111 !important;
+    }
+
+    .stat-card,
+    .callout-box,
+    .callout-box.callout-danger,
+    .callout-box.callout-success,
+    .callout-box.callout-warn,
+    .diagram-card,
+    .eval-graph-card,
+    .proportion-card,
+    .notes-box,
+    .moves,
+    .empty-state,
+    .scoresheet-table,
+    .scoresheet-table th,
+    .gm-row:nth-child(even) td,
+    .move-note-row td,
+    .move-note,
+    .side-var-row td,
+    .side-var,
+    .side-var-depth-2,
+    .side-var-depth-3,
+    .side-var-depth-4,
+    .vuln,
+    .pill,
+    .ws-card,
+    th,
+    thead th,
+    tbody tr:nth-child(even) {
+      background: #FFFFFF !important;
+      border-color: #C8C0B4 !important;
+    }
+
+    .nag-badge,
+    .q-badge {
+      background: transparent !important;
+      border: none !important;
+      padding: 0 !important;
+    }
+
+    .eval,
+    .clock-pill,
+    .var-badge {
+      background: transparent !important;
+    }
+
+    .brand-banner,
+    .section-title,
+    th,
+    td {
+      border-color: #C8C0B4 !important;
+    }
   }
 `;
 

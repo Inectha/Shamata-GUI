@@ -61,6 +61,22 @@ export interface LiveClocksState {
   whiteMs?: number;
   blackMs?: number;
   flagFallen?: 'w' | 'b' | null;
+  unavailable?: boolean;
+}
+
+function areLiveClocksEqual(
+  a: LiveClocksState | null | undefined,
+  b: LiveClocksState | null | undefined
+): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    a.white === b.white &&
+    a.black === b.black &&
+    a.activeTurn === b.activeTurn &&
+    a.flagFallen === b.flagFallen &&
+    Boolean(a.unavailable) === Boolean(b.unavailable)
+  );
 }
 
 export function formatClockHms(ms: number): string {
@@ -340,6 +356,7 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
   const treeRef = useRef<GameTree>(tree);
   treeRef.current = tree;
   const lastBroadcastTipNodeIdRef = useRef<string | null>(null);
+  const lastSyncedActiveRef = useRef<{ gameId: string; pgn: string } | null>(null);
   const updateLiveTipNodeId = useCallback((nextId: string | null) => {
     lastBroadcastTipNodeIdRef.current = nextId;
     setLiveTipNodeId(nextId);
@@ -428,6 +445,15 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
     if (!activeTour || !selectedRoundId) return null;
     return activeTour.rounds.find((r) => r.id === selectedRoundId)?.name ?? null;
   }, [activeTour, selectedRoundId]);
+  const activeRoundFinished = useMemo(
+    () =>
+      Boolean(
+        activeTour &&
+          selectedRoundId &&
+          activeTour.rounds.find((r) => r.id === selectedRoundId)?.finished
+      ),
+    [activeTour, selectedRoundId]
+  );
 
   const handleLoadTournaments = useCallback(async () => {
     setLoadingList(true);
@@ -481,6 +507,7 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
     setLiveClocksByGameId({});
     setActiveGameId(null);
     lastBroadcastTipNodeIdRef.current = null;
+    lastSyncedActiveRef.current = null;
     setError(null);
     setLoadingGames(false);
     setStreamMode('idle');
@@ -520,6 +547,7 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
           setLiveClocks(null);
           setActiveGameId(null);
           lastBroadcastTipNodeIdRef.current = null;
+          lastSyncedActiveRef.current = null;
         }
       }
     },
@@ -554,6 +582,7 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
       setLiveClocks(null);
       setActiveGameId(null);
       lastBroadcastTipNodeIdRef.current = null;
+      lastSyncedActiveRef.current = null;
       setStreamMode('idle');
     }
 
@@ -573,6 +602,7 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
       setLiveClocks(null);
       setActiveGameId(null);
       lastBroadcastTipNodeIdRef.current = null;
+      lastSyncedActiveRef.current = null;
       setStreamMode('idle');
     }
 
@@ -590,8 +620,13 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
     let initialSnapshotOk = false;
     let streamFinishedOrFallback = false;
     let replaceOnNextEmit = roundChanged;
+    let pendingGames: BroadcastBoardGame[] | null = null;
+    let flushTimer: number | null = null;
+    let lastFlushAt = 0;
+    const STREAM_COALESCE_MS = 300;
 
     const applyGamesUpdate = (incomingGames: BroadcastBoardGame[]) => {
+      lastFlushAt = Date.now();
       if (replaceOnNextEmit) {
         replaceOnNextEmit = false;
         setGames(incomingGames);
@@ -599,6 +634,30 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
         setGames((prev) =>
           prev.length > 0 ? mergeBroadcastGamesSnapshot(prev, incomingGames) : incomingGames
         );
+      }
+      setLastUpdatedAt(lastFlushAt);
+    };
+
+    const scheduleGamesUpdate = (incomingGames: BroadcastBoardGame[]) => {
+      if (replaceOnNextEmit || Date.now() - lastFlushAt >= STREAM_COALESCE_MS) {
+        if (flushTimer !== null) {
+          window.clearTimeout(flushTimer);
+          flushTimer = null;
+        }
+        pendingGames = null;
+        applyGamesUpdate(incomingGames);
+        return;
+      }
+      pendingGames = incomingGames;
+      if (flushTimer === null) {
+        const delay = Math.max(16, STREAM_COALESCE_MS - (Date.now() - lastFlushAt));
+        flushTimer = window.setTimeout(() => {
+          flushTimer = null;
+          if (disposed || controller.signal.aborted || !pendingGames) return;
+          const next = pendingGames;
+          pendingGames = null;
+          applyGamesUpdate(next);
+        }, delay);
       }
     };
 
@@ -631,7 +690,6 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
       initialSnapshotOk = true;
       setError(null);
       applyGamesUpdate(res.games);
-      setLastUpdatedAt(Date.now());
       setStreamMode((prev) => (prev === 'idle' ? 'pgn-fallback' : prev));
     };
 
@@ -641,6 +699,7 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
     if (!followLive) {
       return () => {
         disposed = true;
+        if (flushTimer !== null) window.clearTimeout(flushTimer);
         controller.abort();
       };
     }
@@ -660,9 +719,8 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
         initialSnapshotOk = true;
         setLoadingGames(false);
         setError(null);
-        setStreamMode(mode);
-        applyGamesUpdate(incomingGames);
-        setLastUpdatedAt(Date.now());
+        setStreamMode((prev) => (prev === mode ? prev : mode));
+        scheduleGamesUpdate(incomingGames);
         if (mode === 'pgn-fallback') {
           streamFinishedOrFallback = true;
         }
@@ -701,6 +759,7 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
 
     return () => {
       disposed = true;
+      if (flushTimer !== null) window.clearTimeout(flushTimer);
       window.clearInterval(fallbackInterval);
       controller.abort();
     };
@@ -805,6 +864,7 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
         setLiveClocks(null);
         setActiveGameId(null);
         lastBroadcastTipNodeIdRef.current = null;
+        lastSyncedActiveRef.current = null;
         setStreamMode('idle');
       }
 
@@ -983,6 +1043,7 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
       setLiveClocks(null);
       setActiveGameId(null);
       lastBroadcastTipNodeIdRef.current = null;
+      lastSyncedActiveRef.current = null;
       setStreamMode('idle');
     }
   }, []);
@@ -1340,6 +1401,7 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
       setLiveClocksByGameId({});
       setActiveGameId(null);
       lastBroadcastTipNodeIdRef.current = null;
+      lastSyncedActiveRef.current = null;
       dgtWsTableTreesRef.current.clear();
       setLoadingGames(true);
       setError(null);
@@ -1430,6 +1492,7 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
       setLiveClocksByGameId({});
       setActiveGameId(null);
       lastBroadcastTipNodeIdRef.current = null;
+      lastSyncedActiveRef.current = null;
       setStreamMode('idle');
     }
   }, []);
@@ -1501,7 +1564,9 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
           anchors.delete(g.id);
           continue;
         }
-        const signature = `${snap.plyCount}|${snap.whiteClock ?? ''}|${snap.blackClock ?? ''}|${snap.activeTurn}|${snap.isOngoing ? '1' : '0'}`;
+        const effectiveOngoing =
+          snap.isOngoing && !(sourceKind === 'lichess' && activeRoundFinished);
+        const signature = `${snap.plyCount}|${snap.whiteClock ?? ''}|${snap.blackClock ?? ''}|${snap.activeTurn}|${effectiveOngoing ? '1' : '0'}`;
         const prev = anchors.get(g.id);
         if (!prev || prev.signature !== signature) {
           anchors.set(g.id, {
@@ -1513,7 +1578,7 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
               ? { blackBaseMs: Math.round(snap.blackClockSec * 1000) }
               : {}),
             activeTurn: snap.activeTurn,
-            ongoing: snap.isOngoing,
+            ongoing: effectiveOngoing,
             plyCount: snap.plyCount,
             receivedAtMs: nowMs,
           });
@@ -1523,19 +1588,46 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
         if (!activeIds.has(id)) anchors.delete(id);
       }
 
+      const prevMap = liveClocksByGameIdRef.current;
       const nextMap: Record<string, LiveClocksState> = {};
+      let mapChanged = false;
       for (const [id, anchor] of anchors.entries()) {
         const interp = computeInterpolatedBroadcastClock(anchor, nowMs, followLive);
         if (interp.white || interp.black) {
-          nextMap[id] = interp;
+          const prevEntry = prevMap[id];
+          if (areLiveClocksEqual(prevEntry, interp)) {
+            nextMap[id] = prevEntry;
+          } else {
+            nextMap[id] = interp;
+            mapChanged = true;
+          }
         }
       }
-      setLiveClocksByGameId(nextMap);
-      if (activeGameIdRef.current && nextMap[activeGameIdRef.current]) {
-        setLiveClocks(nextMap[activeGameIdRef.current]);
+      if (!mapChanged && Object.keys(prevMap).length !== Object.keys(nextMap).length) {
+        mapChanged = true;
+      }
+      if (mapChanged) {
+        setLiveClocksByGameId(nextMap);
+      }
+      const curActiveId = activeGameIdRef.current;
+      if (curActiveId) {
+        const entry = nextMap[curActiveId];
+        if (entry) {
+          const nextActive: LiveClocksState =
+            !entry.white || !entry.black ? { ...entry, unavailable: true } : entry;
+          setLiveClocks((prev) => (areLiveClocksEqual(prev, nextActive) ? prev : nextActive));
+        } else {
+          const activeGame = games.find((g) => g.id === curActiveId);
+          const snap = activeGame ? extractBroadcastGameSnapshot(activeGame) : null;
+          const nextActive: LiveClocksState = {
+            activeTurn: snap?.activeTurn ?? 'w',
+            unavailable: true,
+          };
+          setLiveClocks((prev) => (areLiveClocksEqual(prev, nextActive) ? prev : nextActive));
+        }
       }
     }
-  }, [games, sourceKind, followLive]);
+  }, [games, sourceKind, followLive, activeRoundFinished]);
 
   // 1-second live clock interpolation ticker for non-DGT-WS broadcasts (zero PGN parsing!)
   useEffect(() => {
@@ -1547,6 +1639,9 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
     const wasFollowing = prevFollowLiveRef.current;
     prevFollowLiveRef.current = followLive;
     const nowMs = Date.now();
+
+    const withUnavailableFlag = (interp: LiveClocksState): LiveClocksState =>
+      !interp.white || !interp.black ? { ...interp, unavailable: true } : interp;
 
     if (wasFollowing && !followLive) {
       // Snap remaining ms when pausing so clocks freeze in place without jumping backwards
@@ -1561,7 +1656,7 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
       }
       const nextMap: Record<string, LiveClocksState> = {};
       for (const [id, anchor] of clockAnchorsRef.current.entries()) {
-        const interp = computeInterpolatedBroadcastClock(anchor, nowMs, false);
+        const interp = withUnavailableFlag(computeInterpolatedBroadcastClock(anchor, nowMs, false));
         if (interp.white || interp.black) nextMap[id] = interp;
       }
       setLiveClocksByGameId(nextMap);
@@ -1582,21 +1677,76 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
 
     if (!followLive) return;
 
+    let tickStep = 0;
     const tick = () => {
       const anchors = clockAnchorsRef.current;
       if (anchors.size === 0) return;
+      tickStep += 1;
       const tNow = Date.now();
+      const activeId = activeGameIdRef.current;
+      if (activeId) {
+        const activeAnchor = anchors.get(activeId);
+        if (activeAnchor && activeAnchor.ongoing && activeAnchor.plyCount >= 1) {
+          const nextActive = withUnavailableFlag(
+            computeInterpolatedBroadcastClock(activeAnchor, tNow, true)
+          );
+          if (nextActive.white || nextActive.black) {
+            setLiveClocks((prev) => (areLiveClocksEqual(prev, nextActive) ? prev : nextActive));
+          }
+        }
+      }
+
+      const prevMap = liveClocksByGameIdRef.current;
+      const isFullTick = tickStep % 3 === 0;
+      let anyUrgent = false;
       let anyTicking = false;
-      const nextMap: Record<string, LiveClocksState> = {};
+      let mapChanged = false;
+      const nextMap: Record<string, LiveClocksState> = isFullTick ? {} : { ...prevMap };
+
       for (const [id, anchor] of anchors.entries()) {
-        if (anchor.ongoing && anchor.plyCount >= 1) anyTicking = true;
-        const interp = computeInterpolatedBroadcastClock(anchor, tNow, true);
-        if (interp.white || interp.black) nextMap[id] = interp;
+        if (!anchor.ongoing || anchor.plyCount < 1) {
+          if (isFullTick) {
+            const interp: LiveClocksState = withUnavailableFlag(
+              computeInterpolatedBroadcastClock(anchor, tNow, true)
+            );
+            if (interp.white || interp.black) {
+              const prevEntry = prevMap[id];
+              if (areLiveClocksEqual(prevEntry, interp)) {
+                nextMap[id] = prevEntry;
+              } else {
+                nextMap[id] = interp;
+                mapChanged = true;
+              }
+            }
+          }
+          continue;
+        }
+        anyTicking = true;
+        const interp: LiveClocksState = withUnavailableFlag(
+          computeInterpolatedBroadcastClock(anchor, tNow, true)
+        );
+        if (!interp.white && !interp.black) continue;
+        const prevEntry = prevMap[id];
+        const flagChanged = (prevEntry?.flagFallen ?? null) !== (interp.flagFallen ?? null);
+        const isCriticalClock =
+          (interp.whiteMs !== undefined && interp.whiteMs < 60_000) ||
+          (interp.blackMs !== undefined && interp.blackMs < 60_000);
+        if (isFullTick || flagChanged || isCriticalClock) {
+          if (flagChanged || isCriticalClock) anyUrgent = true;
+          if (areLiveClocksEqual(prevEntry, interp)) {
+            nextMap[id] = prevEntry;
+          } else {
+            nextMap[id] = interp;
+            mapChanged = true;
+          }
+        }
       }
       if (!anyTicking) return;
-      setLiveClocksByGameId(nextMap);
-      if (activeGameIdRef.current && nextMap[activeGameIdRef.current]) {
-        setLiveClocks(nextMap[activeGameIdRef.current]);
+      if (isFullTick && !mapChanged && Object.keys(prevMap).length !== Object.keys(nextMap).length) {
+        mapChanged = true;
+      }
+      if (mapChanged && (isFullTick || anyUrgent)) {
+        setLiveClocksByGameId(nextMap);
       }
     };
 
@@ -1612,6 +1762,13 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
     const activeGame = games.find((g) => g.id === activeGameId);
     if (!activeGame) return;
 
+    if (
+      lastSyncedActiveRef.current?.gameId === activeGame.id &&
+      lastSyncedActiveRef.current?.pgn === activeGame.pgn
+    ) {
+      return;
+    }
+
     const res = mergeLiveBroadcastPgnIntoTree(treeRef.current, activeGame.pgn, {
       allowReplaceDifferentGame: false,
       lastBroadcastTipNodeId: lastBroadcastTipNodeIdRef.current,
@@ -1623,6 +1780,7 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
     }
 
     if (res.ok) {
+      lastSyncedActiveRef.current = { gameId: activeGame.id, pgn: activeGame.pgn };
       updateLiveTipNodeId(res.liveTipNodeId);
       const liveTableClock =
         sourceKindRef.current === 'dgt-ws' ? liveClocksByGameIdRef.current[activeGameId] : undefined;
@@ -1631,18 +1789,19 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
       } else {
         const anchor = clockAnchorsRef.current.get(activeGameId);
         if (anchor) {
-          setLiveClocks(computeInterpolatedBroadcastClock(anchor, Date.now(), followLive));
+          const interp = computeInterpolatedBroadcastClock(anchor, Date.now(), followLive);
+          setLiveClocks({
+            ...interp,
+            ...(!interp.white || !interp.black ? { unavailable: true } : {}),
+          });
         } else {
           const clocks = extractLatestBroadcastClocks(res.tree);
-          setLiveClocks(
-            clocks.whiteClock || clocks.blackClock
-              ? {
-                  white: clocks.whiteClock,
-                  black: clocks.blackClock,
-                  activeTurn: clocks.activeTurn,
-                }
-              : null
-          );
+          setLiveClocks({
+            ...(clocks.whiteClock ? { white: clocks.whiteClock } : {}),
+            ...(clocks.blackClock ? { black: clocks.blackClock } : {}),
+            activeTurn: clocks.activeTurn,
+            ...(!clocks.whiteClock || !clocks.blackClock ? { unavailable: true } : {}),
+          });
         }
       }
       if (res.tree !== treeRef.current) {
@@ -1661,6 +1820,7 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
 
   const loadBroadcastGameIntoTree = useCallback(
     (game: BroadcastBoardGame) => {
+      lastSyncedActiveRef.current = { gameId: game.id, pgn: game.pgn };
       setActiveGameId(game.id);
       setAutoSyncMainBoard(true);
       onResetAnalysisOverlays();
@@ -1677,15 +1837,12 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
             ? updateGameHeaders(res.tree, { TimeControl: tcHeader })
             : res.tree;
         const clocks = extractLatestBroadcastClocks(nextTree);
-        setLiveClocks(
-          clocks.whiteClock || clocks.blackClock
-            ? {
-                white: clocks.whiteClock,
-                black: clocks.blackClock,
-                activeTurn: clocks.activeTurn,
-              }
-            : null
-        );
+        setLiveClocks({
+          ...(clocks.whiteClock ? { white: clocks.whiteClock } : {}),
+          ...(clocks.blackClock ? { black: clocks.blackClock } : {}),
+          activeTurn: clocks.activeTurn,
+          ...(!clocks.whiteClock || !clocks.blackClock ? { unavailable: true } : {}),
+        });
         setTree(nextTree);
       } else {
         const parsed = importPgnToTree(game.pgn);
@@ -1696,15 +1853,12 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
           }
           updateLiveTipNodeId(tipped.currentNodeId);
           const clocks = extractLatestBroadcastClocks(tipped);
-          setLiveClocks(
-            clocks.whiteClock || clocks.blackClock
-              ? {
-                  white: clocks.whiteClock,
-                  black: clocks.blackClock,
-                  activeTurn: clocks.activeTurn,
-                }
-              : null
-          );
+          setLiveClocks({
+            ...(clocks.whiteClock ? { white: clocks.whiteClock } : {}),
+            ...(clocks.blackClock ? { black: clocks.blackClock } : {}),
+            activeTurn: clocks.activeTurn,
+            ...(!clocks.whiteClock || !clocks.blackClock ? { unavailable: true } : {}),
+          });
           setTree(tipped);
         }
       }
@@ -1828,6 +1982,7 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
     dgtWsTableTreesRef.current.clear();
     prevRoundKeyRef.current = '';
     updateLiveTipNodeId(null);
+    lastSyncedActiveRef.current = null;
     customUrlMetaRef.current = {};
     sourceKindRef.current = 'lichess';
     prevSourceKindRef.current = 'lichess';

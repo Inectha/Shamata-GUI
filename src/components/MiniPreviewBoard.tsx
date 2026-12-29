@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { getBoardPieces } from '../core/chessRules';
 import type { BoardThemeId, PieceSetId } from '../types/chess';
 import { BOARD_THEMES, ChessPieceSvg } from './ChessPieces';
@@ -12,7 +12,10 @@ interface MiniPreviewBoardProps {
   size?: number;
 }
 
-export const MiniPreviewBoard: React.FC<MiniPreviewBoardProps> = ({
+const ROWS = [0, 1, 2, 3, 4, 5, 6, 7];
+const COLS = [0, 1, 2, 3, 4, 5, 6, 7];
+
+const MiniPreviewBoardInner: React.FC<MiniPreviewBoardProps> = ({
   fen,
   flipped = false,
   pieceSet,
@@ -21,23 +24,28 @@ export const MiniPreviewBoard: React.FC<MiniPreviewBoardProps> = ({
   size = 176,
 }) => {
   const theme = BOARD_THEMES[boardTheme] ?? BOARD_THEMES.walnut;
-  const pieces = getBoardPieces(fen);
-  const pieceMap = new Map(pieces.map((p) => [`${p.file},${p.rank}`, p]));
+  const isThumbnail = size <= 72;
 
-  const rows = [0, 1, 2, 3, 4, 5, 6, 7];
-  const cols = [0, 1, 2, 3, 4, 5, 6, 7];
+  const pieceMap = useMemo(() => {
+    const pieces = getBoardPieces(fen);
+    return new Map(pieces.map((p) => [`${p.file},${p.rank}`, p]));
+  }, [fen]);
 
   return (
     <div
-      className="rounded-[var(--sh-radius-card,4px)] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-panel)] p-2 shadow-2xl"
-      style={{ width: size + 16 }}
+      className={
+        isThumbnail
+          ? 'rounded-[var(--sh-radius-card,3px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] p-0.5'
+          : 'rounded-[var(--sh-radius-card,4px)] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-panel)] p-2 shadow-2xl'
+      }
+      style={{ width: size + (isThumbnail ? 6 : 16) }}
     >
       <div
         className="grid grid-cols-8 grid-rows-8 overflow-hidden rounded-[2px] border border-[var(--sh-border-subtle)]"
         style={{ width: size, height: size }}
       >
-        {rows.map((visualRow) =>
-          cols.map((visualCol) => {
+        {ROWS.map((visualRow) =>
+          COLS.map((visualCol) => {
             const file = flipped ? 7 - visualCol : visualCol;
             const rank = flipped ? visualRow : 7 - visualRow;
             const isLight = (file + rank) % 2 === 1;
@@ -69,3 +77,5 @@ export const MiniPreviewBoard: React.FC<MiniPreviewBoardProps> = ({
     </div>
   );
 };
+
+export const MiniPreviewBoard = React.memo(MiniPreviewBoardInner);

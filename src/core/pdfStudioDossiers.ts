@@ -449,7 +449,7 @@ function renderWilsonBulletSvg(
       : '';
   const valDot =
     value !== null
-      ? `<circle cx="${x(value).toFixed(1)}" cy="7" r="3.4" fill="#1A1612" stroke="#FFFDF9" stroke-width="0.9"/>`
+      ? `<circle cx="${x(value).toFixed(1)}" cy="7" r="3.4" fill="#1A1612" stroke="#FFFFFF" stroke-width="0.9"/>`
       : '';
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true" style="display:block;">
     <rect x="0" y="5" width="${w}" height="4" rx="1" fill="#EAE2D6"/>
@@ -542,8 +542,8 @@ function renderWilsonBulletSvg(
                       : 'Normal';
                 const acc = cell.accuracy !== null ? Math.round(cell.accuracy) : null;
                 const intensity = acc !== null ? Math.max(0, Math.min(1, (100 - acc) / 60)) : 0;
-                const shade = Math.round(252 - intensity * 64);
-                const bg = acc !== null ? `rgb(${shade}, ${shade - 4}, ${shade - 10})` : '#F6F2EA';
+                const shade = Math.round(255 - intensity * 26);
+                const bg = acc !== null ? `rgb(${shade}, ${shade}, ${shade})` : '#FFFFFF';
                 return `<tr>
                   <td>${phaseLabel}</td>
                   <td>${clockLabel}</td>
@@ -613,7 +613,11 @@ function renderWilsonBulletSvg(
 
     <div class="header-grid">
       <div>
-        ${renderMiniBoardSvgHtml(safeFen, 172, { showTurnIndicator: true, lang })}
+        ${renderMiniBoardSvgHtml(safeFen, 172, {
+          showTurnIndicator: true,
+          lang,
+          editorialBwPalette: true,
+        })}
       </div>
       <div style="flex:1">
         <h2 style="margin-top:0;">${isNl ? 'Zetten in Huidige Stelling' : 'Moves Played in Current Position'}</h2>
@@ -914,6 +918,7 @@ export function buildHorizonDossierPdfHtml(params: {
           ${renderMiniBoardSvgHtml(leafFen, 152, {
             orientation: rootTurn,
             highlightSquares: lastHighlights,
+            editorialBwPalette: true,
           })}
         </div>
         <div class="diagram-caption">${escHtml(safeClean(b.candidateSan))} → ${escHtml(safeFormatEval(b.minimaxCp, b.minimaxMate))}</div>
@@ -956,6 +961,7 @@ export function buildHorizonDossierPdfHtml(params: {
           orientation: rootTurn,
           showTurnIndicator: true,
           lang,
+          editorialBwPalette: true,
         })}
       </div>
       <div style="flex:1">
@@ -1239,7 +1245,7 @@ export function buildEngineMatchPdfHtml(
             return `<svg width="100%" height="18" viewBox="0 0 360 18" preserveAspectRatio="xMidYMid meet" aria-hidden="true" style="margin:6px 0;">
               <rect x="4" y="5" width="352" height="8" rx="2" fill="#EAE2D6" stroke="#C9BFB0" stroke-width="0.8"/>
               <line x1="${(4 + (zeroPct / 100) * 352).toFixed(1)}" y1="2" x2="${(4 + (zeroPct / 100) * 352).toFixed(1)}" y2="16" stroke="#4A433B" stroke-width="1"/>
-              <circle cx="${(4 + (pct / 100) * 352).toFixed(1)}" cy="9" r="4.5" fill="#1A1612" stroke="#FFFDF9" stroke-width="1"/>
+              <circle cx="${(4 + (pct / 100) * 352).toFixed(1)}" cy="9" r="4.5" fill="#1A1612" stroke="#FFFFFF" stroke-width="1"/>
             </svg>`;
           })()
         : '';

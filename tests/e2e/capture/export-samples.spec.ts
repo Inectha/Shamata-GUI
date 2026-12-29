@@ -225,7 +225,7 @@ function countPdfPages(pdfBuffer: Buffer): number {
   return matches ? matches.length : 0;
 }
 
-test.describe('v3.1.0 Export Samples for GitHub README', () => {
+test.describe('v3.1.1 Export Samples for GitHub README', () => {
   test('generates 3 print-ready A4 PDFs, 3 Page-1 PNG previews, and 1080x1350 Museum Card PNG', async () => {
     fs.mkdirSync(SAMPLES_DIR, { recursive: true });
     fs.mkdirSync(PREVIEWS_DIR, { recursive: true });
@@ -235,7 +235,7 @@ test.describe('v3.1.0 Export Samples for GitHub README', () => {
     const tmpPdfPath = path.join(tmpDir, 'export.pdf');
 
     const session = await launchShamata({
-      hudLabel: 'v3.1.0 Export Sample Generator',
+      hudLabel: 'v3.1.1 Export Sample Generator',
       viewport: { width: 1280, height: 720 },
       dialogs: {
         'files:exportPdf': tmpPdfPath,
@@ -401,10 +401,50 @@ test.describe('v3.1.0 Export Samples for GitHub README', () => {
           ctx.textAlign = 'left';
           ctx.fillText(fen.split(/\s+/).slice(0, 4).join(' ').slice(0, 56), boardX, 1185);
 
-          ctx.fillStyle = accent;
-          ctx.font = '500 24px "Cormorant Garamond", Georgia, serif';
-          ctx.textAlign = 'right';
-          ctx.fillText('Shamata · free', boardX + boardSize, 1185);
+          // Shamata crown seal icon (matches src/core/museumCardExport.ts)
+          ctx.save();
+          ctx.translate(boardX + boardSize - 42, 1164);
+          ctx.scale(42 / 44, 42 / 44);
+          const sealRect = (rx: number, ry: number, rw: number, rh: number, rr: number) => {
+            ctx.beginPath();
+            ctx.moveTo(rx + rr, ry);
+            ctx.arcTo(rx + rw, ry, rx + rw, ry + rh, rr);
+            ctx.arcTo(rx + rw, ry + rh, rx, ry + rh, rr);
+            ctx.arcTo(rx, ry + rh, rx, ry, rr);
+            ctx.arcTo(rx, ry, rx + rw, ry, rr);
+            ctx.closePath();
+          };
+          sealRect(0, 0, 44, 44, 12);
+          ctx.fillStyle = '#F5F0E6';
+          ctx.fill();
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = '#B69973';
+          ctx.stroke();
+          sealRect(3.5, 3.5, 37, 37, 9);
+          ctx.lineWidth = 1.35;
+          ctx.strokeStyle = '#7A5218';
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(13, 27.5);
+          ctx.lineTo(10.5, 17.5);
+          ctx.lineTo(17.2, 21.5);
+          ctx.lineTo(22, 13.5);
+          ctx.lineTo(26.8, 21.5);
+          ctx.lineTo(33.5, 17.5);
+          ctx.lineTo(31, 27.5);
+          ctx.closePath();
+          ctx.lineWidth = 2.3;
+          ctx.lineJoin = 'round';
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = '#6B4718';
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(14, 31);
+          ctx.lineTo(30, 31);
+          ctx.lineWidth = 2.3;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+          ctx.restore();
 
           const loadImg = (svg: string) =>
             new Promise<HTMLImageElement>((resolve, reject) => {
@@ -463,7 +503,7 @@ test.describe('v3.1.0 Export Samples for GitHub README', () => {
       for (const job of pdfJobs) {
         const previewHtml = job.html
           .replace(/__SHAMATA_LOGO_DATA_URI__/g, logoDataUri)
-          .replace(/__SHAMATA_APP_VERSION__/g, '3.1.0');
+          .replace(/__SHAMATA_APP_VERSION__/g, '3.1.1');
         await page.setContent(previewHtml, { waitUntil: 'load' });
         await page.addStyleTag({
           content:

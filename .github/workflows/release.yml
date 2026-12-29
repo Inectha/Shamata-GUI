@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v3.1.0)'
+        description: 'Release tag (e.g. v3.1.1)'
         required: true
-        default: 'v3.1.0'
+        default: 'v3.1.1'
       engine_tag:
         description: 'Inectha/Shamata-NNUE release tag for cross-OS binaries (e.g. v1.0.0)'
         required: false
@@ -17,7 +17,7 @@ on:
   workflow_call:
     inputs:
       tag:
-        description: 'Release tag (e.g. v3.1.0)'
+        description: 'Release tag (e.g. v3.1.1)'
         required: true
         type: string
       engine_tag:

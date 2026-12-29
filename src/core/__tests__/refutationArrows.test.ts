@@ -4,7 +4,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { ChessBoardPanel } from '../../components/ChessBoardPanel';
 import type { BoardArrow } from '../../types/chess';
 import { INITIAL_FEN } from '../chessRules';
-import { buildRefutationOverlayArrows, deriveRefutationSanMoves } from '../refutationArrows';
+import {
+  buildRefutationOverlayArrows,
+  deriveRefutationSanMoves,
+  resolveTurningPointRefutationUci,
+} from '../refutationArrows';
 
 function extractSvgBlock(html: string, testId: string): string | null {
   const marker = `data-testid="${testId}"`;
@@ -238,5 +242,45 @@ describe('refutationArrows (M4)', () => {
     expect(defaultHtml).not.toContain('data-testid="broadcast-player-strip-w"');
     expect(defaultHtml).toContain('Go to start (Home)');
     expect(defaultHtml).toContain('Flip board (F)');
+  });
+
+  it('resolveTurningPointRefutationUci shows [playedUci, ...refutation] on beforeFen instead of betterLine', () => {
+    const beforeFen = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2';
+    const afterBlunderFen = 'rnbqkbnr/pppp2pp/5p2/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3';
+    const tp = {
+      beforeFen,
+      playedUci: 'f7f6',
+      refutation: {
+        fen: afterBlunderFen,
+        uciMoves: ['f3e5', 'f6e5', 'd1h5'],
+      },
+      betterLine: {
+        fen: beforeFen,
+        uciMoves: ['b8c6', 'f1b5', 'a7a6'],
+      },
+    };
+
+    // On beforeFen: must start with the blunder move (f7f6) followed by the refutation
+    const beforeUci = resolveTurningPointRefutationUci(beforeFen, tp);
+    expect(beforeUci).toEqual(['f7f6', 'f3e5', 'f6e5', 'd1h5']);
+    const beforeOverlay = buildRefutationOverlayArrows(beforeFen, beforeUci!, { maxMoves: 4 });
+    expect(beforeOverlay.sanMoves).toEqual(['f6', 'Nxe5', 'fxe5', 'Qh5+']);
+    expect(beforeOverlay.arrows).toHaveLength(4);
+
+    // On afterFen: shows the opponent refutation directly
+    expect(resolveTurningPointRefutationUci(afterBlunderFen, tp)).toEqual([
+      'f3e5',
+      'f6e5',
+      'd1h5',
+    ]);
+
+    // When no refutation exists, falls back cleanly to betterLine
+    expect(
+      resolveTurningPointRefutationUci(beforeFen, {
+        beforeFen,
+        playedUci: 'f7f6',
+        betterLine: tp.betterLine,
+      })
+    ).toEqual(['b8c6', 'f1b5', 'a7a6']);
   });
 });
