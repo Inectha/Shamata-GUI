@@ -1,0 +1,205 @@
+name: Release macOS (Auto-Retry Community Build)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  schedule:
+    # Unattended hourly retry while the latest release is missing macos-arm64.dmg
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to attach macOS assets to (blank = latest release)'
+        required: false
+        default: ''
+      engine_tag:
+        description: 'Inectha/Shamata-NNUE release tag for ARM64 engine binary'
+        required: false
+        default: 'v1.0.0'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-macos
+  cancel-in-progress: false
+
+jobs:
+  check-pending:
+    name: Check if macOS ARM64 build is still needed
+    runs-on: ubuntu-latest
+    outputs:
+      should_build: ${{ steps.check.outputs.should_build }}
+      tag: ${{ steps.check.outputs.tag }}
+    steps:
+      - name: Check latest release for macos-arm64.dmg
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ inputs.tag }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ -n "${INPUT_TAG}" ]; then
+            TAG="${INPUT_TAG}"
+          elif [ "${EVENT_NAME}" = "push" ] && [[ "${REF_NAME}" == v* ]]; then
+            TAG="${REF_NAME}"
+          else
+            TAG=$(gh release view --repo "${REPO}" --json tagName --jq '.tagName' 2>/dev/null || echo "")
+          fi
+
+          if [ -z "${TAG}" ]; then
+            echo "No published release found yet; skipping."
+            echo "should_build=false" >> "$GITHUB_OUTPUT"
+            echo "tag=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+          # On tag push, build even before Windows+Linux create the release entry.
+          if [ "${EVENT_NAME}" = "push" ]; then
+            echo "Tag push for ${TAG}; scheduling macOS build."
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          HAS_DMG=$(gh release view "${TAG}" --repo "${REPO}" --json assets --jq '[.assets[].name | select(endswith("-macos-arm64.dmg"))] | length' 2>/dev/null || echo "0")
+          if [ "${HAS_DMG}" -gt 0 ]; then
+            echo "${TAG} already includes macos-arm64.dmg; nothing to retry."
+            echo "should_build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "${TAG} is missing macos-arm64.dmg; launching unattended macOS build."
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build-mac:
+    name: Build macOS (ARM64 Community Build — Unsigned, $0 OSS)
+    needs: [check-pending]
+    if: needs.check-pending.outputs.should_build == 'true'
+    runs-on: macos-15
+    permissions:
+      contents: read
+    env:
+      ENGINE_TAG: ${{ inputs.engine_tag || 'v1.0.0' }}
+      TARGET_TAG: ${{ needs.check-pending.outputs.tag }}
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TARGET_TAG }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Fetch & Verify macOS ARM64 Engine Binary (Exclude Windows .exe)
+        run: |
+          set -euo pipefail
+          rm -f resources/engines/shamata.exe
+          VER="${ENGINE_TAG#v}"
+          ARCHIVE="Shamata-NNUE-${VER}-macOS-arm64-neon.tar.gz"
+          BASE_URL="https://github.com/Inectha/Shamata-NNUE/releases/download/${ENGINE_TAG}"
+          if curl -fsSL "${BASE_URL}/${ARCHIVE}" -o "/tmp/${ARCHIVE}"; then
+            if curl -fsSL "${BASE_URL}/SHA256SUMS.txt" -o /tmp/nnue-sums.txt; then
+              EXPECTED=$(grep -E "[[:space:]]${ARCHIVE}\$" /tmp/nnue-sums.txt | awk '{print $1}' | head -n1 || true)
+              if [ -n "${EXPECTED}" ]; then
+                ACTUAL=$(shasum -a 256 "/tmp/${ARCHIVE}" | awk '{print $1}')
+                if [ "${ACTUAL}" != "${EXPECTED}" ]; then
+                  echo "::error::SHA-256 mismatch for ${ARCHIVE} (expected ${EXPECTED}, got ${ACTUAL})"
+                  exit 1
+                fi
+                echo "OK: SHA-256 verified (${ACTUAL})"
+              fi
+            fi
+            rm -rf /tmp/shamata-mac-extract && mkdir -p /tmp/shamata-mac-extract
+            tar -xzf "/tmp/${ARCHIVE}" -C /tmp/shamata-mac-extract
+            BIN=$(find /tmp/shamata-mac-extract -type f -name "shamata*" | head -n1)
+            test -n "${BIN}"
+            cp "${BIN}" resources/engines/shamata
+            chmod +x resources/engines/shamata
+            node -e "const { spawn } = require('child_process'); const p = spawn('./resources/engines/shamata', [], { stdio: ['pipe','pipe','pipe'] }); let out = ''; const timer = setTimeout(() => { p.kill(); process.exit(1); }, 30000); p.stdout.on('data', (d) => { out += d.toString(); if (/^bestmove\s+/m.test(out)) { p.stdin.write('quit\n'); } }); p.on('close', () => { clearTimeout(timer); if (!/^uciok\b/m.test(out) || !/SHAMATA_JSON/.test(out) || !/^bestmove\s+/m.test(out)) { console.error('macOS smoke failed:\n' + out.slice(0, 1000)); process.exit(1); } console.log('OK: macOS ARM64 shamata smoke test passed.'); }); p.stdin.write('uci\nsetoption name HumanMode value true\nsetoption name BroadcastJson value true\nisready\nposition startpos\ngo depth 4\n');"
+          else
+            echo "::warning::${ARCHIVE} not yet published under Inectha/Shamata-NNUE ${ENGINE_TAG}; packaging GUI without bundled macOS binary."
+          fi
+
+      - name: Typecheck & Build
+        run: |
+          npx tsc --noEmit
+          npx tsc -p tsconfig.electron.json --noEmit
+          npm run build
+
+      - name: Package macOS ARM64 Community Build (Unsigned, identity null)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --mac --arm64 --publish never
+
+      - name: Upload macOS Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: shamata-release-mac
+          if-no-files-found: error
+          path: |
+            release/Shamata-*-macos-arm64.dmg
+            release/Shamata-*-macos-arm64.zip
+
+  attach-mac:
+    name: Attach macOS Assets & Refresh SHA256SUMS.txt
+    needs: [check-pending, build-mac]
+    if: needs.build-mac.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TARGET_TAG: ${{ needs.check-pending.outputs.tag }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Download macOS Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: shamata-release-mac
+          path: dist-mac
+
+      - name: Attest Build Provenance (macOS)
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist-mac/Shamata-*
+
+      - name: Upload macOS Assets & Regenerate Complete SHA256SUMS.txt
+        run: |
+          set -euo pipefail
+          # Ensure release exists (wait up to 10 min on simultaneous tag push)
+          for i in $(seq 1 20); do
+            if gh release view "${TARGET_TAG}" --repo "${REPO}" >/dev/null 2>&1; then
+              break
+            fi
+            echo "Waiting for ${TARGET_TAG} release to be created by Windows+Linux workflow (${i}/20)..."
+            sleep 30
+          done
+
+          gh release upload "${TARGET_TAG}" --repo "${REPO}" --clobber dist-mac/Shamata-*
+
+          mkdir -p dist-all
+          gh release download "${TARGET_TAG}" --repo "${REPO}" --pattern 'Shamata-*' --dir dist-all --clobber
+          (cd dist-all && sha256sum Shamata-* > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          gh release upload "${TARGET_TAG}" --repo "${REPO}" --clobber dist-all/SHA256SUMS.txt
+
+          # Remove temporary "Pending GitHub Actions macos-15" notice if present
+          BODY=$(gh release view "${TARGET_TAG}" --repo "${REPO}" --json body --jq '.body')
+          CLEANED=$(printf '%s\n' "${BODY}" | sed '/^> \*Pending GitHub Actions `macos-15` runner capacity/d')
+          if [ "${CLEANED}" != "${BODY}" ]; then
+            printf '%s\n' "${CLEANED}" > /tmp/release-body.md
+            gh release edit "${TARGET_TAG}" --repo "${REPO}" --notes-file /tmp/release-body.md
+          fi
