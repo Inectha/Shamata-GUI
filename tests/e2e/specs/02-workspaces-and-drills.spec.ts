@@ -198,22 +198,22 @@ test.describe('02 — Workspace Presets, Command Palette & Layout Audit', () => 
       await expect(page.getByTestId('pillar-btn-analysis')).toHaveAttribute('aria-pressed', 'true');
       await expect(page.getByTestId('move-tree-panel')).toBeVisible();
 
-      // Switch to Prep, toggle Shamata Studio / Story open via Workspace menu, then close it cleanly
+      // Switch to Prep, toggle Studio / Story open via Workspace menu, then close it cleanly
       await page.getByTestId('pillar-btn-prep').click();
       await wsMenuBtn.click();
       await page
         .locator('header nav > div')
         .nth(3)
-        .getByRole('button', { name: /^(Shamata Studio|Move Story)$/i })
+        .getByRole('button', { name: /^(Shamata Studio|Studio|Move Story)$/i })
         .click();
 
-      const storyTab = page.locator('.dv-tab', { hasText: /^(Shamata Studio|Story)$/i }).first();
+      const storyTab = page.locator('.dv-tab', { hasText: /^(Shamata Studio|Studio|Story)$/i }).first();
       await expect(storyTab).toBeVisible();
       const storyCloseBtn = storyTab.locator('.dv-default-tab-action').first();
       await expect(storyCloseBtn).toBeVisible();
       await storyCloseBtn.click();
 
-      await expect(page.locator('.dv-tab', { hasText: /^(Shamata Studio|Story)$/i })).toHaveCount(0);
+      await expect(page.locator('.dv-tab', { hasText: /^(Shamata Studio|Studio|Story)$/i })).toHaveCount(0);
       await expect(page.getByTestId('pillar-btn-prep')).toHaveAttribute('aria-pressed', 'true');
 
       session.assertNoRuntimeErrors();
@@ -306,10 +306,10 @@ test.describe('02 — Workspace Presets, Command Palette & Layout Audit', () => 
       await expect(page.getByTestId('pillar-btn-analysis')).toHaveAttribute('aria-pressed', 'true');
 
       // 2. Close Move Tree via its × tab button and Chessboard via right-click -> Close
-      const treeTab = page.locator('.dv-tab', { hasText: /Move Tree & Notation/i }).first();
+      const treeTab = page.locator('.dv-tab', { hasText: /^(Move Tree & Notation|Notation)$/i }).first();
       await expect(treeTab.locator('.dv-default-tab-action').first()).toBeVisible();
       await treeTab.locator('.dv-default-tab-action').first().click();
-      await expect(page.locator('.dv-tab', { hasText: /Move Tree & Notation/i })).toHaveCount(0);
+      await expect(page.locator('.dv-tab', { hasText: /^(Move Tree & Notation|Notation)$/i })).toHaveCount(0);
 
       const boardTab = page.locator('.dv-tab', { hasText: /^Chessboard$/i }).first();
       await boardTab.click({ button: 'right' });
@@ -334,15 +334,15 @@ test.describe('02 — Workspace Presets, Command Palette & Layout Audit', () => 
       await page.getByTestId('empty-workspace-open-board-btn').click();
       await expect(page.locator('.dv-tab', { hasText: /^Chessboard$/i }).first()).toBeVisible();
       await wsMenuBtn.click();
-      await wsMenuContainer.getByRole('button', { name: /Move Tree & Notation/i }).click();
-      await expect(page.locator('.dv-tab', { hasText: /Move Tree & Notation/i }).first()).toBeVisible();
+      await wsMenuContainer.getByRole('button', { name: /^(Move Tree & Notation|Notation)$/i }).click();
+      await expect(page.locator('.dv-tab', { hasText: /^(Move Tree & Notation|Notation)$/i }).first()).toBeVisible();
 
       await closeAllTabs();
       await expect(watermark).toBeVisible();
       await page.getByTestId('empty-workspace-restore-btn').click();
       await expect(watermark).toHaveCount(0);
       await expect(page.locator('.dv-tab', { hasText: /^Chessboard$/i }).first()).toBeVisible();
-      await expect(page.locator('.dv-tab', { hasText: /Move Tree & Notation/i }).first()).toBeVisible();
+      await expect(page.locator('.dv-tab', { hasText: /^(Move Tree & Notation|Notation)$/i }).first()).toBeVisible();
 
       // 4. Focus Mode (F11): dragging Engines into board group reveals board tab header;
       // closing Chessboard while Move Tree stays open renders FocusExitFallbackPill (exit-focus-pill);

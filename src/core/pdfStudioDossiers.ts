@@ -417,6 +417,48 @@ export function buildOpponentScoutingPdfHtml(
     })
     .join('');
 
+function localizeDiagnosticDimLabel(id: string, isNl: boolean): string {
+  const map: Record<string, [string, string]> = {
+    opening: ['Opening', 'Opening'],
+    tactics: ['Tactics', 'Tactiek'],
+    endgame: ['Endgame', 'Eindspel'],
+    conversion: ['Advantage Conversion', 'Voordeel Benutten'],
+    resourcefulness: ['Resourcefulness', 'Vindingrijkheid'],
+    time_management: ['Time Management', 'Tijdmanagement'],
+  };
+  const found = map[id];
+  if (found) return isNl ? found[1] : found[0];
+  return id
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function renderWilsonBulletSvg(
+  value: number | null,
+  ciLower: number | null,
+  ciUpper: number | null,
+  peer: number
+): string {
+  const w = 128;
+  const h = 14;
+  const x = (pct: number) => Math.max(0, Math.min(w, (pct / 100) * w));
+  const peerX = x(peer).toFixed(1);
+  const ciBand =
+    ciLower !== null && ciUpper !== null
+      ? `<rect x="${x(ciLower).toFixed(1)}" y="3" width="${Math.max(2, x(ciUpper) - x(ciLower)).toFixed(1)}" height="8" rx="1.5" fill="#B8AD9E" fill-opacity="0.55" stroke="#4A433B" stroke-width="0.6"/>`
+      : '';
+  const valDot =
+    value !== null
+      ? `<circle cx="${x(value).toFixed(1)}" cy="7" r="3.4" fill="#1A1612" stroke="#FFFDF9" stroke-width="0.9"/>`
+      : '';
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true" style="display:block;">
+    <rect x="0" y="5" width="${w}" height="4" rx="1" fill="#EAE2D6"/>
+    ${ciBand}
+    <line x1="${peerX}" y1="1.5" x2="${peerX}" y2="12.5" stroke="#4A433B" stroke-width="1.3"/>
+    ${valDot}
+  </svg>`;
+}
+
     const diagnosticSectionHtml =
       ctx?.diagnosticReport && ctx.diagnosticReport.dimensions.length > 0
         ? `
@@ -425,11 +467,11 @@ export function buildOpponentScoutingPdfHtml(
         <thead>
           <tr>
             <th>${isNl ? 'Dimensie' : 'Dimension'}</th>
+            <th>${isNl ? 'Profiel (95% CI vs. ref.)' : 'Profile (95% CI vs. ref.)'}</th>
             <th class="num">${isNl ? 'Waarde' : 'Value'}</th>
-            <th class="num">95% CI / IQR</th>
-            <th class="num">Peer</th>
+            <th class="num">${isNl ? 'Referentie' : 'Reference'}</th>
             <th class="num">n / min</th>
-            <th>Status</th>
+            <th>${isNl ? 'Status' : 'Status'}</th>
           </tr>
         </thead>
         <tbody>
@@ -438,7 +480,7 @@ export function buildOpponentScoutingPdfHtml(
               const ciStr =
                 d.ciLower !== null && d.ciUpper !== null
                   ? `${Math.round(d.ciLower)}–${Math.round(d.ciUpper)}%`
-                  : '—';
+                  : '';
               const valStr = d.shrunkValue !== null ? `${Math.round(d.shrunkValue)}%` : '—';
               const tierLabel =
                 d.confidenceTier === 'reliable'
@@ -453,9 +495,9 @@ export function buildOpponentScoutingPdfHtml(
                       ? 'Onvoldoende'
                       : 'Insufficient';
               return `<tr>
-                <td><strong>${escHtml(d.id)}</strong></td>
+                <td><strong>${escHtml(localizeDiagnosticDimLabel(d.id, isNl))}</strong></td>
+                <td>${renderWilsonBulletSvg(d.shrunkValue, d.ciLower, d.ciUpper, d.peerBenchmark)}${ciStr ? `<span class="mono" style="font-size:8.5px;color:#4A433B;">${ciStr}</span>` : ''}</td>
                 <td class="num mono">${valStr}</td>
-                <td class="num mono">${ciStr}</td>
                 <td class="num mono">${d.peerBenchmark}%</td>
                 <td class="num mono">${d.sampleSize} / ${d.minSampleSize}</td>
                 <td>${tierLabel}</td>
@@ -464,6 +506,57 @@ export function buildOpponentScoutingPdfHtml(
             .join('')}
         </tbody>
       </table>
+      ${
+        Array.isArray(ctx.diagnosticReport.phaseClockGrid) && ctx.diagnosticReport.phaseClockGrid.length > 0
+          ? `
+        <h3 style="margin:8px 0 4px;font-size:11px;color:#1A1612;">${isNl ? 'Nauwkeurigheid per Fase &amp; Klokdruk (3×2)' : 'Accuracy by Phase &amp; Clock Pressure (3×2)'}</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>${isNl ? 'Fase' : 'Phase'}</th>
+              <th>${isNl ? 'Klokdruk' : 'Clock'}</th>
+              <th class="num">${isNl ? 'Nauwkeurigheid' : 'Accuracy'}</th>
+              <th class="num">${isNl ? 'Zetten' : 'Moves'}</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${ctx.diagnosticReport.phaseClockGrid
+              .map((cell) => {
+                const phaseLabel =
+                  cell.phase === 'opening'
+                    ? 'Opening'
+                    : cell.phase === 'middlegame'
+                      ? isNl
+                        ? 'Middenspel'
+                        : 'Middlegame'
+                      : isNl
+                        ? 'Eindspel'
+                        : 'Endgame';
+                const clockLabel =
+                  cell.clockBucket === 'trouble'
+                    ? isNl
+                      ? 'Tijdnood'
+                      : 'Time Trouble'
+                    : isNl
+                      ? 'Normaal'
+                      : 'Normal';
+                const acc = cell.accuracy !== null ? Math.round(cell.accuracy) : null;
+                const intensity = acc !== null ? Math.max(0, Math.min(1, (100 - acc) / 60)) : 0;
+                const shade = Math.round(252 - intensity * 64);
+                const bg = acc !== null ? `rgb(${shade}, ${shade - 4}, ${shade - 10})` : '#F6F2EA';
+                return `<tr>
+                  <td>${phaseLabel}</td>
+                  <td>${clockLabel}</td>
+                  <td class="num mono" style="background:${bg};font-weight:700;">${acc !== null ? `${acc}%` : '—'}</td>
+                  <td class="num mono">${cell.moveCount}</td>
+                </tr>`;
+              })
+              .join('')}
+          </tbody>
+        </table>
+      `
+          : ''
+      }
     `
         : '';
 
@@ -625,19 +718,33 @@ function formatConsensusModeLabel(
   }
 }
 
-function renderHorizonBranchPills(branch: HorizonBranchResult): string {
+function renderHorizonBranchPills(branch: HorizonBranchResult, isNl = false): string {
   const pills: string[] = [];
   if (branch.tag === 'forced') {
-    pills.push('<span class="pill pill-forced">FORCED</span>');
+    pills.push(`<span class="pill pill-forced">${isNl ? 'GEDWONGEN' : 'FORCED'}</span>`);
   } else if (branch.tag === 'interesting') {
-    pills.push('<span class="pill pill-interesting">INTERESTING</span>');
+    pills.push(`<span class="pill pill-interesting">${isNl ? 'INTERESSANT' : 'INTERESTING'}</span>`);
   } else if (branch.tag === 'forbidden') {
-    pills.push('<span class="pill pill-forbidden">FORBIDDEN</span>');
+    pills.push(`<span class="pill pill-forbidden">${isNl ? 'UITGESLOTEN' : 'FORBIDDEN'}</span>`);
   }
   if (safeNum(branch.swingCp) <= -110) {
-    pills.push('<span class="pill pill-trap">TRAP</span>');
+    pills.push(`<span class="pill pill-trap">${isNl ? 'VALKUIL' : 'TRAP'}</span>`);
   }
   return pills.join(' ');
+}
+
+function renderHorizonSwingSvg(swingCp: number): string {
+  const clamped = Math.max(-300, Math.min(300, swingCp));
+  const w = 84;
+  const mid = w / 2;
+  const barW = (Math.abs(clamped) / 300) * mid;
+  const x = clamped >= 0 ? mid : mid - barW;
+  const fill = clamped <= -110 ? '#9E2A22' : clamped >= 80 ? '#1F6E4A' : '#4A433B';
+  return `<svg width="${w}" height="10" viewBox="0 0 ${w} 10" aria-hidden="true" style="display:block;margin-top:2px;">
+    <rect x="0" y="3" width="${w}" height="4" rx="1" fill="#EAE2D6"/>
+    <rect x="${x.toFixed(1)}" y="1.5" width="${Math.max(1.5, barW).toFixed(1)}" height="7" rx="1" fill="${fill}"/>
+    <line x1="${mid}" y1="0" x2="${mid}" y2="10" stroke="#1A1612" stroke-width="0.9"/>
+  </svg>`;
 }
 
 function extractLastMoveSquares(uciList: string[] | undefined): string[] | undefined {
@@ -760,7 +867,7 @@ export function buildHorizonDossierPdfHtml(params: {
       const swingCp = safeNum(b.swingCp);
       const swingStr = `${swingCp >= 0 ? '+' : ''}${(swingCp / 100).toFixed(2)}`;
       const isTrap = swingCp <= -110;
-      const pillsHtml = renderHorizonBranchPills(b);
+      const pillsHtml = renderHorizonBranchPills(b, isNl);
       const pvText = formatHorizonPvSan(b.principalLineSan, safeRootFen);
       const cleanNote = formatDisplayComment(b.note ?? '');
 
@@ -784,7 +891,7 @@ export function buildHorizonDossierPdfHtml(params: {
         <td class="mono" style="font-weight:700;">${escHtml(safeClean(b.candidateSan))}</td>
         <td class="mono">${escHtml(immediateStr)}</td>
         <td class="mono" style="font-weight:700;">${escHtml(horizonStr)}</td>
-        <td class="mono">${escHtml(swingStr)}</td>
+        <td class="mono">${escHtml(swingStr)}${renderHorizonSwingSvg(swingCp)}</td>
         <td>
           ${pillsHtml ? `<div style="margin-bottom:2px;">${pillsHtml}</div>` : ''}
           <div class="mono" style="font-size:10px;">${escHtml(pvText)}</div>
@@ -1123,7 +1230,20 @@ export function buildEngineMatchPdfHtml(
           ? `<span class="pill pill-forbidden">${isNl ? 'H0 Geaccepteerd' : 'H0 Accepted'}</span>`
           : `<span class="pill pill-interesting">${isNl ? 'Lopend' : 'Running'}</span>`;
 
-    const breakdownHtml = isPaired
+    const sprtGaugeHtml =
+      sprtValid && boundsValid
+        ? (() => {
+            const span = Math.max(0.01, sprt.upperBound - sprt.lowerBound);
+            const pct = Math.max(0, Math.min(100, ((sprt.llr - sprt.lowerBound) / span) * 100));
+            const zeroPct = Math.max(0, Math.min(100, ((0 - sprt.lowerBound) / span) * 100));
+            return `<svg width="100%" height="18" viewBox="0 0 360 18" preserveAspectRatio="xMidYMid meet" aria-hidden="true" style="margin:6px 0;">
+              <rect x="4" y="5" width="352" height="8" rx="2" fill="#EAE2D6" stroke="#C9BFB0" stroke-width="0.8"/>
+              <line x1="${(4 + (zeroPct / 100) * 352).toFixed(1)}" y1="2" x2="${(4 + (zeroPct / 100) * 352).toFixed(1)}" y2="16" stroke="#4A433B" stroke-width="1"/>
+              <circle cx="${(4 + (pct / 100) * 352).toFixed(1)}" cy="9" r="4.5" fill="#1A1612" stroke="#FFFDF9" stroke-width="1"/>
+            </svg>`;
+          })()
+        : '';
+    const breakdownHtml = `${sprtGaugeHtml}` + (isPaired
       ? `
         <table>
           <thead>
@@ -1171,7 +1291,7 @@ export function buildEngineMatchPdfHtml(
             </tr>
           </tbody>
         </table>
-      `;
+      `);
 
     sprtHtml = `
       <h2>${isNl ? 'SPRT Kansverhoudingstoets' : 'SPRT Sequential Probability Ratio Test'}</h2>

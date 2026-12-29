@@ -319,8 +319,17 @@ export function useIncomingMoveSlide(params: {
   squarePx: number;
   focusActive: boolean;
   broadcastPresentationActive: boolean;
+  suppressSlideMoveRef?: React.RefObject<{ from: string; to: string } | null>;
 }): { to: string; dx: number; dy: number } | null {
-  const { fen, lastMove, flipped, squarePx, focusActive, broadcastPresentationActive } = params;
+  const {
+    fen,
+    lastMove,
+    flipped,
+    squarePx,
+    focusActive,
+    broadcastPresentationActive,
+    suppressSlideMoveRef,
+  } = params;
   const [slidePhase, setSlidePhase] = useState<{ to: string; dx: number; dy: number } | null>(null);
   const prevLastMoveKeyRef = useRef<string>(makeLastMoveSlideKey(lastMove, fen));
   const slideLayoutContextRef = useRef({
@@ -348,6 +357,17 @@ export function useIncomingMoveSlide(params: {
       return;
     }
     prevLastMoveKeyRef.current = key;
+    const suppressed = suppressSlideMoveRef?.current;
+    if (
+      suppressed &&
+      lastMove?.from === suppressed.from &&
+      lastMove?.to === suppressed.to
+    ) {
+      if (suppressSlideMoveRef) suppressSlideMoveRef.current = null;
+      setSlidePhase((cur) => (cur !== null ? null : cur));
+      return;
+    }
+    if (suppressSlideMoveRef) suppressSlideMoveRef.current = null;
     const ctx = slideLayoutContextRef.current;
     if (prefersReducedMotion() || ctx.broadcastPresentationActive || ctx.squarePx <= 0) {
       setSlidePhase((cur) => (cur !== null ? null : cur));

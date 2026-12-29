@@ -3,6 +3,7 @@ import {
   BookOpen,
   Check,
   Copy,
+  ExternalLink,
   Globe,
   Lightbulb,
   Search,
@@ -312,6 +313,30 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              data-testid="help-send-feedback-btn"
+              onClick={() => {
+                const osName =
+                  (typeof window !== 'undefined' && window.shamata?.platform) ||
+                  (typeof navigator !== 'undefined' ? navigator.platform : 'unknown');
+                const body = encodeURIComponent(
+                  `Shamata Version: v3.1.0\nOS: ${osName}\n\nWhat happened or what would you like to improve?\n`
+                );
+                const title = encodeURIComponent('[Feedback] ');
+                const url = `https://github.com/Inectha/Shamata-GUI/issues/new?title=${title}&body=${body}`;
+                if (window.shamata?.openExternalHttps) {
+                  void window.shamata.openExternalHttps(url);
+                } else {
+                  window.open(url, '_blank', 'noopener,noreferrer');
+                }
+              }}
+              title={t(lang, 'feedbackIssueHint')}
+              className="btn-ghost inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-[var(--sh-accent-text)]"
+            >
+              <ExternalLink className="h-3 w-3 shrink-0" />
+              <span className="hidden sm:inline">{t(lang, 'feedbackIssueCta')}</span>
+            </button>
             {/* Inline Language Switcher */}
             <div className="flex items-center gap-0.5 rounded-[3px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-0.5 text-[11px]">
               <Globe className="mr-0.5 ml-1.5 h-3.5 w-3.5 text-[var(--sh-text-muted)]" />

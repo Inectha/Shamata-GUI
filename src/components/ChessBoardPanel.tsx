@@ -9,6 +9,7 @@ import {
   getTurnFromFen,
 } from '../core/chessRules';
 import { evalToWhiteBarPercent, formatEval } from '../core/gmMetrics';
+import { useMoveSpeechEnabled } from '../hooks/useMoveSpeech';
 import { t } from '../core/i18n';
 import type { StrategicTelemetry } from '../core/positionTelemetry';
 import { getClassificationMeta } from '../core/moveClassification';
@@ -348,6 +349,7 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
     setRightDragCurrent(null);
   }, [fen]);
 
+  const suppressSlideMoveRef = useRef<{ from: string; to: string } | null>(null);
   const slidePhase = useIncomingMoveSlide({
     fen,
     lastMove,
@@ -355,9 +357,11 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
     squarePx,
     focusActive,
     broadcastPresentationActive,
+    suppressSlideMoveRef,
   });
 
-  // Polite screen-reader announcer (throttled 1.5s, spoiler-suppressed)
+  // Polite screen-reader announcer (throttled 1.5s, spoiler-suppressed, deduplicated vs Move Speech TTS)
+  const [ttsActive] = useMoveSpeechEnabled();
   const srRawAnnouncement = useMemo(() => {
     const parts: string[] = [];
     if (lastMove?.from && lastMove?.to) {
@@ -374,7 +378,7 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
   }, [lastMove?.from, lastMove?.to, checkedKingSquare, lang]);
   const srAnnouncement = useThrottledLiveRegion(
     srRawAnnouncement,
-    spoilerLock.suppressLiveRegion,
+    spoilerLock.suppressLiveRegion || ttsActive,
     1500
   );
 
@@ -483,6 +487,7 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
       if (active) {
         const targetSq = getSquareRef.current(e.clientX, e.clientY);
         if (active.moved && targetSq && targetSq !== active.square) {
+          suppressSlideMoveRef.current = { from: active.square, to: targetSq };
           attemptMoveRef.current(active.square, targetSq);
         } else if (!active.moved && active.wasAlreadySelected) {
           setSelectedSquare(null);
@@ -491,7 +496,10 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
       setDragging(null);
     };
 
-    const handlePointerCancel = () => setDragging(null);
+    const handlePointerCancel = () => {
+      suppressSlideMoveRef.current = null;
+      setDragging(null);
+    };
 
     window.addEventListener('pointermove', handlePointerMove);
     window.addEventListener('pointerup', handlePointerUp);
@@ -512,7 +520,7 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
       setRightDragCurrent(getSquareAtClientPoint(e.clientX, e.clientY));
     };
     const finishRightDrag = (e?: PointerEvent) => {
-      if (e && e.type === 'pointerup' && e.button !== 2) return;
+      if (e && e.type === 'pointerup' && e.button !== 2 && !(e.button === 0 && e.ctrlKey)) return;
       const targetSq = e ? getSquareAtClientPoint(e.clientX, e.clientY) : null;
       if (targetSq) {
         if (rightDragFrom === targetSq) {
@@ -556,7 +564,8 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
   }, [rightDragFrom, flipped, getSquareAtClientPoint, userArrows, userHighlights, onUpdateUserShapes]);
 
   const handleSquarePointerDown = (e: React.PointerEvent, square: string) => {
-    if (e.button === 2) {
+    // Handle macOS Ctrl+Click before left-drag piece selection so arrows draw cleanly
+    if (e.button === 2 || (e.button === 0 && e.ctrlKey)) {
       e.preventDefault();
       setRightDragFrom(square);
       setRightDragCurrent(square);

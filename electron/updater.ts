@@ -22,7 +22,7 @@ export interface UpdateCheckResult {
   downloadUrl: string | null;
   assetName: string | null;
   assetSize: number | null;
-  assetType?: 'nsis' | 'zip' | null;
+  assetType?: 'nsis' | 'zip' | 'appimage' | 'deb' | 'dmg' | null;
   htmlUrl: string;
   isPackaged: boolean;
   platformSupported: boolean;
@@ -157,6 +157,76 @@ function fetchJson<T>(url: string, redirects = 0): Promise<T> {
   });
 }
 
+let activeDownloadRequest: http.ClientRequest | null = null;
+let activeDownloadPath: string | null = null;
+
+export function cancelActiveUpdateDownload(): boolean {
+  let canceled = false;
+  if (activeDownloadRequest) {
+    try {
+      activeDownloadRequest.destroy(new Error('DOWNLOAD_CANCELED'));
+      canceled = true;
+    } catch {
+      // ignore
+    }
+    activeDownloadRequest = null;
+  }
+  if (activeDownloadPath) {
+    try {
+      if (fs.existsSync(activeDownloadPath)) fs.unlinkSync(activeDownloadPath);
+    } catch {
+      // ignore
+    }
+    activeDownloadPath = null;
+  }
+  return canceled;
+}
+
+export function selectAssetForPlatform(
+  assets: GitHubReleaseAsset[],
+  platform: NodeJS.Platform,
+  preferNsis = false
+): {
+  asset: GitHubReleaseAsset | null;
+  assetType: 'nsis' | 'zip' | 'appimage' | 'deb' | 'dmg' | null;
+} {
+  if (!Array.isArray(assets) || assets.length === 0) {
+    return { asset: null, assetType: null };
+  }
+  if (platform === 'linux') {
+    const appImage = assets.find((a) => /\.appimage$/i.test(a.name)) ?? null;
+    const deb = assets.find((a) => /\.deb$/i.test(a.name)) ?? null;
+    if (appImage) return { asset: appImage, assetType: 'appimage' };
+    if (deb) return { asset: deb, assetType: 'deb' };
+    return { asset: null, assetType: null };
+  }
+  if (platform === 'darwin') {
+    const dmgArm = assets.find((a) => /arm64\.dmg$/i.test(a.name)) ?? null;
+    const dmgAny = assets.find((a) => /\.dmg$/i.test(a.name)) ?? null;
+    const macZip = assets.find((a) => /macos|darwin/i.test(a.name) && /\.zip$/i.test(a.name)) ?? null;
+    if (dmgArm) return { asset: dmgArm, assetType: 'dmg' };
+    if (dmgAny) return { asset: dmgAny, assetType: 'dmg' };
+    if (macZip) return { asset: macZip, assetType: 'zip' };
+    return { asset: null, assetType: null };
+  }
+  const nsisAsset =
+    assets.find((a) => /-setup-.*win-x64\.exe$/i.test(a.name)) ??
+    assets.find((a) => /setup.*\.exe$/i.test(a.name)) ??
+    assets.find((a) => a.name.toLowerCase().endsWith('.exe')) ??
+    null;
+  const winZipAsset =
+    assets.find((a) => a.name.toLowerCase().endsWith('-win-x64.zip')) ??
+    assets.find((a) => a.name.toLowerCase().endsWith('.zip')) ??
+    null;
+  const chosen = preferNsis ? (nsisAsset ?? winZipAsset) : (winZipAsset ?? nsisAsset);
+  const assetType: 'nsis' | 'zip' | null = chosen
+    ? chosen.name.toLowerCase().endsWith('.exe')
+      ? 'nsis'
+      : 'zip'
+    : null;
+  return { asset: chosen, assetType };
+}
+
 function downloadFile(
   url: string,
   destPath: string,
@@ -168,6 +238,7 @@ function downloadFile(
       reject(new Error('Too many redirects during download'));
       return;
     }
+    activeDownloadPath = destPath;
     const req = getTransport(url).get(
       url,
       {
@@ -207,6 +278,8 @@ function downloadFile(
         });
         res.pipe(fileStream);
         fileStream.on('finish', () => {
+          activeDownloadRequest = null;
+          activeDownloadPath = null;
           fileStream.close(() => {
             onPercent(100);
             resolve();
@@ -539,25 +612,11 @@ export async function checkForUpdates(options?: {
     const updateAvailable = compareSemver(latestVersion, currentVersion) > 0;
 
     const assets = Array.isArray(release.assets) ? release.assets : [];
-    const nsisAsset =
-      assets.find((a) => /-setup-.*win-x64\.exe$/i.test(a.name)) ??
-      assets.find((a) => /setup.*\.exe$/i.test(a.name)) ??
-      assets.find((a) => a.name.toLowerCase().endsWith('.exe')) ??
-      null;
-    const winZipAsset =
-      assets.find((a) => a.name.toLowerCase().endsWith('-win-x64.zip')) ??
-      assets.find((a) => a.name.toLowerCase().endsWith('.zip')) ??
-      null;
-
-    // Prefer NSIS installer for installed builds (keeps .pgn association & shortcuts fresh);
-    // prefer portable zip for portable zip builds (or fall back to whichever asset exists).
-    const preferNsis = isNsisInstalled();
-    const chosenAsset = preferNsis ? (nsisAsset ?? winZipAsset) : (winZipAsset ?? nsisAsset);
-    const assetType: 'nsis' | 'zip' | null = chosenAsset
-      ? chosenAsset.name.toLowerCase().endsWith('.exe')
-        ? 'nsis'
-        : 'zip'
-      : null;
+    const { asset: chosenAsset, assetType } = selectAssetForPlatform(
+      assets,
+      process.platform,
+      isNsisInstalled()
+    );
 
     return {
       currentVersion,

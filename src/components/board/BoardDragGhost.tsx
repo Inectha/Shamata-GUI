@@ -39,7 +39,7 @@ export const BoardDragGhost = React.forwardRef<BoardDragGhostHandle, BoardDragGh
           if (!el) return;
           const half = piecePxRef.current / 2;
           const { x, y } = pendingPosRef.current;
-          el.style.transform = `translate3d(${x - half}px, ${y - half}px, 0) scale(1.12)`;
+          el.style.transform = `translate3d(${x - half}px, ${y - half}px, 0) scale(1.07)`;
         });
       },
     }));
@@ -63,8 +63,9 @@ export const BoardDragGhost = React.forwardRef<BoardDragGhostHandle, BoardDragGh
         style={{
           width: piecePx,
           height: piecePx,
-          transform: `translate3d(${initialX - piecePx / 2}px, ${initialY - piecePx / 2}px, 0) scale(1.12)`,
+          transform: `translate3d(${initialX - piecePx / 2}px, ${initialY - piecePx / 2}px, 0) scale(1.07)`,
           willChange: 'transform',
+          transition: 'filter 70ms ease-out',
         }}
       >
         <ChessPieceSvg color={color} role={role} set={pieceSet} elevated className="h-full w-full" />

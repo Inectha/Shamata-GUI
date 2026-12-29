@@ -131,9 +131,23 @@ export async function launchShamata(options: LaunchShamataOptions = {}): Promise
 
   let app: ElectronApplication;
   if (target === 'unpacked') {
-    const exePath = path.join(APP_ROOT, 'release', 'win-unpacked', 'Shamata.exe');
-    if (!fs.existsSync(exePath)) {
-      throw new Error(`Unpacked executable not found at ${exePath}. Run "npm run dist:win" first.`);
+    const candidateExes =
+      process.platform === 'win32'
+        ? [path.join(APP_ROOT, 'release', 'win-unpacked', 'Shamata.exe')]
+        : process.platform === 'darwin'
+          ? [
+              path.join(APP_ROOT, 'release', 'mac-arm64', 'Shamata.app', 'Contents', 'MacOS', 'Shamata'),
+              path.join(APP_ROOT, 'release', 'mac', 'Shamata.app', 'Contents', 'MacOS', 'Shamata'),
+            ]
+          : [
+              path.join(APP_ROOT, 'release', 'linux-unpacked', 'shamata'),
+              path.join(APP_ROOT, 'release', 'linux-unpacked', 'Shamata'),
+            ];
+    const exePath = candidateExes.find((p) => fs.existsSync(p));
+    if (!exePath) {
+      throw new Error(
+        `Unpacked executable not found (checked: ${candidateExes.join(', ')}). Build the app for ${process.platform} first.`
+      );
     }
     app = await electron.launch({
       executablePath: exePath,

@@ -1,6 +1,7 @@
 {
   "name": "shamata",
-  "version": "3.0.1",
+  "version": "3.1.0",
+  "license": "MIT",
   "author": "Shamata Contributors",
   "repository": {
     "type": "git",
@@ -14,6 +15,8 @@
     "dev": "npm run build:electron && concurrently -k \"npm run dev:vite\" \"wait-on tcp:5173 && cross-env VITE_DEV_SERVER_URL=http://localhost:5173 electron .\"",
     "build": "npm run build:electron && vite build",
     "dist:win": "npm run build && electron-builder --win",
+    "dist:linux": "npm run build && electron-builder --linux",
+    "dist:mac": "npm run build && electron-builder --mac",
     "start": "npm run build && electron .",
     "test": "vitest run",
     "test:e2e": "playwright test",
@@ -31,7 +34,9 @@
     "files": [
       "dist/**/*",
       "dist-electron/**/*",
-      "package.json"
+      "package.json",
+      "LICENSE",
+      "THIRD_PARTY_LICENSES.md"
     ],
     "extraResources": [
       {
@@ -66,6 +71,28 @@
       ],
       "artifactName": "${productName}-${version}-linux-x64.${ext}"
     },
+    "mac": {
+      "icon": "resources/icon.icns",
+      "category": "public.app-category.games",
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "artifactName": "${productName}-${version}-macos-arm64.${ext}"
+    },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
@@ -83,7 +110,6 @@
     }
   },
   "dependencies": {
-    "@ultrachess/pieces": "^1.1.1",
     "chessops": "^0.15.2",
     "cm-chessboard": "^8.15.8",
     "dockview": "^4.11.0",

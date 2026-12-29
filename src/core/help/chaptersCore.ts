@@ -169,6 +169,7 @@ export const CORE_CHAPTERS_EN: HelpChapter[] = [
         paragraphs: [
           'Repertoire Studio includes a Health score pill and an Anti-Prep Risk filter in the Novelty Scanner. Live Broadcasts supports a 3–4 board compact grid with throttled swing announcements. Horizon Minimax includes a collapsible Repertoire Batch Queue (sequential worker isolation with Pause/Resume/Cancel), and Style & Error Report adds a 20–50 game recurring error-pattern summary.',
           'Shamata v3.0 adds the clean-room geometric Atelier Minimal piece set, secure Remote/LAN UCI WebSocket support (wss:// or loopback/LAN ws://), 4-square physical Chess960 castling on E-Boards, and Experimental Web Bluetooth adapters for Chessnut BLE and DGT Pegasus.',
+          'Shamata v3.1.0 replaces modern geometric placeholders with a classical offline bundle (Staunton Atelier, Chessnut Apache-2.0, Spatial MIT), adds a searchable 40+ open-source Piece Sets browser inside Download Hub (sanitized offline storage with live preview & SPDX badges), unifies all 7 PDF/Coach Worksheet/Scouting/Museum Card exports onto crisp classical vector SVG pieces (zero OS Unicode), adds general Move Speech (TTS) alongside Studio Sound for low-vision play, adds multi-engine Co-Autotune in Engine Manager, and ships Linux AppImage/.deb + macOS ARM64 Community Builds ($0 unsigned, run xattr -cr /Applications/Shamata.app once).',
         ],
       },
     ],
@@ -546,6 +547,7 @@ export const CORE_CHAPTERS_NL: HelpChapter[] = [
         paragraphs: [
           'Repertoire Studio toont een Gezondheidsscore en een Anti-Prep Risico filter in de Nieuwtjes-scanner. Live Broadcasts biedt een compact 3–4 borden raster met gedoseerde swing-meldingen. Horizon Minimax bevat een inklapbare Repertoire Batch-wachtrij (sequentieel met Pauze/Hervat/Annuleer), en het Stijl- & Foutenrapport voegt een terugkerende foutenanalyse over 20–50 partijen toe.',
           'Shamata v3.0 voegt de clean-room geometrische stukkenset Atelier Minimaal, beveiligde Remote/LAN UCI WebSocket-ondersteuning (wss:// of loopback/LAN ws://), fysieke 4-velds Chess960-rokade op E-Boards en Experimentele Web Bluetooth-adapters (Chessnut BLE en DGT Pegasus) toe.',
+          'Shamata v3.1.0 vervangt de moderne geometrische sets door een klassieke offline basis (Staunton Atelier, Chessnut Apache-2.0, Spatial MIT), voegt een doorzoekbare 40+ open-source stukkensets-browser toe in de Download Hub (gesanitized offline opslag met live preview & SPDX-badges), trekt alle 7 PDF-/Werkblad-/Scouting-/Museumkaart-exports gelijk op scherpe klassieke vector-SVG stukken (nul OS-Unicode), voegt algemene Zettenspraak (TTS) toe naast Studio Sound voor slechtzienden, breidt Engine Manager uit met multi-engine Co-Autotune, en levert Linux AppImage/.deb + macOS ARM64 Community Builds ($0 ongesigneerd, eenmalig xattr -cr /Applications/Shamata.app).',
         ],
       },
     ],

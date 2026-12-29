@@ -42,7 +42,8 @@ export const ShamataStoryPanel: React.FC<ShamataStoryPanelProps> = ({
     const enabledIds = new Set(engineConfigs.filter((c) => c.enabled).map((c) => c.id));
     return computeEngineDisagreement(
       engineStates.filter((s) => enabledIds.has(s.engineId) && s.fen === fen),
-      lang
+      lang,
+      fen
     );
   }, [engineConfigs, engineStates, fen, lang]);
 
@@ -103,6 +104,13 @@ export const ShamataStoryPanel: React.FC<ShamataStoryPanelProps> = ({
                 {disagreement.reasoning}
               </p>
             )}
+            {disagreement.bullets && disagreement.bullets.length > 1 && (
+              <ul className="mt-1 space-y-0.5 pl-4 text-[10.5px] leading-snug text-[var(--sh-text-muted)] list-disc">
+                {disagreement.bullets.slice(1).map((b, i) => (
+                  <li key={i}>{b}</li>
+                ))}
+              </ul>
+            )}
           </div>
         )}
 
@@ -120,6 +128,60 @@ export const ShamataStoryPanel: React.FC<ShamataStoryPanelProps> = ({
           <p className="mt-1.5 text-[11.5px] leading-relaxed text-[var(--sh-text-secondary)]">
             {story.practicalSummary}
           </p>
+          {story.threatNote && (
+            <div
+              data-testid="story-threat-note"
+              className="mt-2 flex items-start gap-1.5 rounded-[var(--sh-radius-btn,3px)] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-[11px] text-[var(--sh-text-primary)]"
+            >
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--sh-status-warning)]" />
+              <span>{story.threatNote}</span>
+            </div>
+          )}
+          {story.pieceImpactSummary && (
+            <div
+              data-testid="story-piece-impact"
+              className="mt-2 space-y-1 rounded-[var(--sh-radius-btn,3px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-[11px] text-[var(--sh-text-secondary)]"
+            >
+              {story.pieceImpactBadges && story.pieceImpactBadges.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1">
+                  {story.pieceImpactBadges.map((badge) => (
+                    <span
+                      key={`${badge.color}-${badge.piece}-${badge.sq}`}
+                      className={`inline-flex items-center gap-1 rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold tabular-nums ${
+                        badge.kind === 'mvp'
+                          ? 'text-[var(--sh-accent-text)]'
+                          : 'text-[var(--sh-status-warning)]'
+                      }`}
+                    >
+                      <span>{badge.kind === 'mvp' ? '▲' : '▼'}</span>
+                      <span>
+                        {badge.piece.toUpperCase()} {badge.sq} {badge.surplusCp >= 0 ? '+' : ''}
+                        {(badge.surplusCp / 100).toFixed(2)}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              )}
+              <p className="leading-snug text-[var(--sh-text-secondary)]">
+                {story.pieceImpactSummary}
+              </p>
+            </div>
+          )}
+          {story.positionSignals && story.positionSignals.length > 0 && (
+            <div
+              data-testid="story-position-signals"
+              className="mt-2 flex flex-wrap gap-1"
+            >
+              {story.positionSignals.map((sig, i) => (
+                <span
+                  key={i}
+                  className="rounded-[var(--sh-radius-btn,3px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-2 py-0.5 text-[10.5px] leading-snug text-[var(--sh-text-secondary)]"
+                >
+                  {sig}
+                </span>
+              ))}
+            </div>
+          )}
           <div className="mt-2 flex items-start gap-1.5 rounded-[var(--sh-radius-btn,3px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-2.5 py-2 text-[11.5px] text-[var(--sh-text-primary)]">
             <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--sh-accent-text)]" />
             <span>{story.choiceSummary}</span>
@@ -163,8 +225,22 @@ export const ShamataStoryPanel: React.FC<ShamataStoryPanelProps> = ({
                 >
                   {cs.boardBadge}
                 </span>
-                <div className="min-w-0 flex-1 text-[11.5px] leading-relaxed text-[var(--sh-text-secondary)]">
-                  {cs.summary}
+                <div className="min-w-0 flex-1 space-y-1">
+                  {cs.motifTags && cs.motifTags.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1">
+                      {cs.motifTags.slice(0, 3).map((tag) => (
+                        <span
+                          key={tag}
+                          className="rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 text-[9.5px] font-semibold tracking-wide text-[var(--sh-accent-text)] uppercase"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <div className="text-[11.5px] leading-relaxed text-[var(--sh-text-secondary)]">
+                    {cs.summary}
+                  </div>
                 </div>
                 {cs.computerMove && (
                   <span title={isNl ? 'Typische computerzet' : 'Computer Move'}>

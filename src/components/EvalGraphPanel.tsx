@@ -310,13 +310,19 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
             <svg
               viewBox="0 0 1000 100"
               preserveAspectRatio="none"
+              role="meter"
+              aria-label={t(lang, 'gameFlowReview')}
+              aria-valuenow={currentPoint?.node.evalCp ?? 0}
+              aria-valuemin={-1000}
+              aria-valuemax={1000}
+              aria-valuetext={currentPoint ? `${currentPoint.moveLabel}: ${currentPoint.evalLabel}` : '0.00'}
               onClick={(e) => {
                 const pt = points[getIndexFromEvent(e)];
                 if (pt) onSelectNode(pt.node.id);
               }}
               onMouseMove={(e) => setHoveredIdx(getIndexFromEvent(e))}
               onMouseLeave={() => setHoveredIdx(null)}
-              className="h-full w-full cursor-pointer overflow-visible rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)]"
+              className="h-full w-full cursor-pointer overflow-visible rounded-[var(--sh-radius-btn,3px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)]"
             >
               <defs>
                 <clipPath id="shamata-white-half">
@@ -369,7 +375,7 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
                         data-testid="eval-sharpness-band"
                         d={svgPaths.sharpnessBandPath}
                         fill="var(--sh-status-warning, #F2C172)"
-                        fillOpacity="0.16"
+                        fillOpacity="0.24"
                       />
                       {points.map((pt, i) => {
                         if (i === 0 || !pt.hasEval || !points[i - 1].hasEval) return null;
@@ -380,10 +386,11 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
                           <polygon
                             key={`vol-${pt.node.id}`}
                             data-testid="eval-volatility-diamond"
-                            points={`${pt.x},${pt.y - 4.5} ${pt.x + 5.5},${pt.y} ${pt.x},${pt.y + 4.5} ${pt.x - 5.5},${pt.y}`}
+                            points={`${pt.x},${pt.y - 4.5} ${pt.x + 2.5},${pt.y} ${pt.x},${pt.y + 4.5} ${pt.x - 2.5},${pt.y}`}
                             fill="var(--sh-status-warning)"
                             stroke="var(--sh-bg-panel)"
                             strokeWidth="1"
+                            vectorEffect="non-scaling-stroke"
                           />
                         );
                       })}
@@ -392,13 +399,13 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
                   <path
                     d={svgPaths.areaPath}
                     fill="var(--dv-activegroup-visiblepanel-tab-color, #9A938A)"
-                    fillOpacity="0.14"
+                    fillOpacity="0.22"
                     clipPath="url(#shamata-white-half)"
                   />
                   <path
                     d={svgPaths.areaPath}
                     fill="var(--shamata-accent, #C99A5B)"
-                    fillOpacity="0.16"
+                    fillOpacity="0.24"
                     clipPath="url(#shamata-black-half)"
                   />
                   <path
@@ -406,6 +413,8 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
                     fill="none"
                     stroke="var(--shamata-accent, #C99A5B)"
                     strokeWidth="2.2"
+                    strokeLinejoin="round"
+                    strokeLinecap="round"
                     vectorEffect="non-scaling-stroke"
                   />
                 </>

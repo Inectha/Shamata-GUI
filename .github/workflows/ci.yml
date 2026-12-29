@@ -45,6 +45,20 @@ jobs:
           }
           Write-Output "OK: 0 protected trademark references found."
 
+      - name: Zero-Hotlink Guard
+        shell: pwsh
+        run: |
+          $hotlink = "images\.chesscomfiles\.com|@ultrachess/pieces"
+          $srcFiles = @(Get-ChildItem -Path "src","electron" -Include *.ts,*.tsx,*.css,*.html -Recurse -File | ForEach-Object { $_.FullName }) + @("package.json")
+          $hits = Select-String -Path $srcFiles -Pattern $hotlink -CaseSensitive:$false
+          $rendererRaw = @(Get-ChildItem -Path "src" -Include *.ts,*.tsx,*.css,*.html -Recurse -File | ForEach-Object { $_.FullName })
+          $rawHits = Select-String -Path $rendererRaw -Pattern "raw\.githubusercontent\.com|lichess1\.org" -CaseSensitive:$false
+          if ($hits -or $rawHits) {
+            Write-Error "Forbidden external asset hotlink detected."
+            exit 1
+          }
+          Write-Output "OK: 0 external piece hotlinks found."
+
       - name: Typecheck (Renderer, Electron & E2E)
         run: |
           npx tsc --noEmit
@@ -128,3 +142,34 @@ jobs:
       - name: PM Status & Bundled Engine Audit
         shell: pwsh
         run: powershell -ExecutionPolicy Bypass -File .\.agents\skills\project-manager\scripts\pm_status.ps1
+
+  cross-os-verify:
+    name: Cross-OS Typecheck, Build & Contract Tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-14]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck & Build
+        run: |
+          npx tsc --noEmit
+          npx tsc -p tsconfig.electron.json --noEmit
+          npm run build
+
+      - name: Cross-OS Unit & Hygiene Tests
+        run: npx vitest run src/core/__tests__/engineManifestAndPlatform.test.ts src/core/__tests__/licenseHygiene.test.ts src/core/__tests__/safeMarkdown.test.ts src/core/__tests__/updaterRelaunch.test.ts src/core/__tests__/themePresets.test.ts src/core/__tests__/themeParityAndReliefs.test.ts

@@ -6,7 +6,6 @@ Shamata's own application code is licensed under the **MIT License** (see [LICEN
 
 | Package | Version | SPDX License | Copyleft Notice |
 | --- | --- | --- | --- |
-| `@ultrachess/pieces` | `1.1.1` | `MIT` | Permissive |
 | `chessops` | `0.15.2` | `GPL-3.0-or-later` | **Copyleft (GPL-3.0-or-later):** Distribution of combined binaries containing `chessops` must comply with GPL-3.0 source-availability and notice obligations. |
 | `cm-chessboard` | `8.15.8` | `MIT` | Permissive |
 | `dockview` | `4.13.1` | `MIT` | Permissive |
@@ -19,8 +18,14 @@ Shamata's own application code is licensed under the **MIT License** (see [LICEN
 
 - **`src/core/repertoireFsrs.ts` (FSRS-6):** Clean-room zero-dependency TypeScript implementation of the published FSRS-6 mathematical formula (default 21-parameter set). Validated against golden vectors without importing `ts-fsrs` at runtime.
 - **`src/core/motifTagger.ts` (Tactical Motif Detector):** Clean-room MIT implementation built on `chessops` attack bitboards and Static Exchange Evaluation (SEE). Contains zero copied source from Lichess's AGPL puzzle tagger.
-- **Inline SVG-FAN Figurines (`src/core/pdfPrintTheme.ts`):** Custom vector silhouettes (`#fan-K`, `#fan-Q`, `#fan-R`, `#fan-B`, `#fan-N`) aligned with `pdfDiagrams.ts`. Rejected non-MIT/non-commercial chess fonts (`Chess Merida`, `Chess Alpha`) are explicitly excluded from the repository.
-- **Clean-Room `Atelier Minimal` Piece Set (`src/core/minimalPiecesSvg.ts`):** Original CC0/MIT geometric 12-piece SVG set authored specifically for Shamata with zero third-party sprite dependencies.
+- **Inline SVG-FAN Figurines & Bundled Piece Sprites (`src/core/pdfPrintTheme.ts`, `src/core/exportPieceVectors.ts`, `src/components/ChessPieces.tsx`):** Crisp classical vector silhouettes derived from bundled MIT `cm-chessboard` sprites, unified across all PDF dossiers, Coach Worksheet, and Museum Card PNG exports with zero OS Unicode glyphs:
+  - `cm-chessboard/assets/pieces/standard.svg` (`Classic Parchment` and `Ink Engraving` / default print diagrams): Wikimedia Commons standard chess pieces by **Colin M.L. Burnett (`User:Cburnett`)** & `User:Rfc1394`, modified by Stefan Haack — **`CC BY-SA 3.0`** (permits free open-source distribution with attribution and share-alike).
+  - `cm-chessboard/assets/pieces/staunty.svg` (`Staunty Atelier` and studio finishes): `lichess-org/lila` Staunty by **sadsnake1**, modified by Stefan Haack — **`CC BY-NC-SA 4.0`** (non-commercial share-alike).
+  - Rejected non-MIT/non-commercial chess fonts (`Chess Merida`, `Chess Alpha`) are explicitly excluded from the repository.
+- **Bundled Permissive Classical Piece Sets (`src/core/bundledClassicalPiecesSvg.ts`):** Offline, sanitized, ID-scoped 12-piece SVG sets sourced from `lichess-org/lila/public/piece/`:
+  - **Chessnut** by Alexis Luengas — **`Apache-2.0`**
+  - **Spatial** by Maurizio Monge — **`MIT`**
+- **Optional User-Downloaded Piece Sets (`<userData>/piece-sets/<id>/`):** Shamata's Download Hub lets users optionally download third-party open-source piece sets (e.g., `GPL-2.0+`, `CC-BY-NC-SA-4.0`, `CC-BY-SA-4.0`, `CC0-1.0`, `MIT`, `Apache-2.0`) directly onto their own machine at runtime via the sanitized Electron main-process hub (`electron/pieceSetHub.ts`). These sets are **not bundled** inside Shamata's repository or installers; their respective licenses and authors are displayed before download.
 - **Bundled Typography (`src/assets/fonts/`):** `Inter`, `JetBrains Mono`, and `Cormorant Garamond` variable `.woff2` webfonts (SIL OFL 1.1).
 
 ## Clean-Room E-Board Protocol References (MIT)

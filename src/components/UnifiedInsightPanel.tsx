@@ -241,7 +241,7 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
     const activeStates = [...engineStates, ...cloudEngineStates].filter(
       (s) => enabledIds.has(s.engineId) && (s.fen === fen || s.fen === analysisFen)
     );
-    return computeEngineDisagreement(activeStates, lang);
+    return computeEngineDisagreement(activeStates, lang, analysisFen || fen);
   }, [engineConfigs, cloudEngineConfigs, engineStates, cloudEngineStates, fen, analysisFen, lang]);
 
   const primaryLine = useMemo(() => {
@@ -585,6 +585,27 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
                         <span>{isNl ? 'Praktische Valstrik' : 'Practical Trap'}</span>
                       </span>
                     )}
+                  {report?.tb_hit === true && (
+                    <span
+                      data-testid="story-tb-hit-badge"
+                      className="inline-flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--sh-accent-text)]"
+                    >
+                      <span>Syzygy TB</span>
+                    </span>
+                  )}
+                  {report &&
+                    typeof report.time_pressure === 'number' &&
+                    report.time_pressure >= 35 && (
+                      <span
+                        data-testid="story-time-pressure-badge"
+                        className="inline-flex items-center gap-1 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-2 py-0.5 font-mono text-[10.5px] tabular-nums text-[var(--sh-text-secondary)]"
+                      >
+                        <Clock className="h-3 w-3 shrink-0 text-[var(--sh-accent-text)]" />
+                        <span>
+                          {isNl ? 'Tijdnood' : 'Time'} {Math.round(report.time_pressure)}%
+                        </span>
+                      </span>
+                    )}
                 </div>
                 <div className="flex items-center gap-2 font-mono text-[10.5px] tabular-nums text-[var(--sh-text-muted)]">
                   <span>
@@ -673,6 +694,18 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
                 <span>{t(lang, 'disagreementLabel')}</span>
               </div>
               <p className="mt-1 text-[var(--sh-text-primary)]">{liveDisagreement.summary}</p>
+              {liveDisagreement.reasoning && (
+                <p className="mt-1 text-[11px] text-[var(--sh-text-secondary)]">
+                  {liveDisagreement.reasoning}
+                </p>
+              )}
+              {liveDisagreement.bullets && liveDisagreement.bullets.length > 1 && (
+                <ul className="mt-0.5 space-y-0.5 pl-4 text-[10.5px] text-[var(--sh-text-secondary)] list-disc">
+                  {liveDisagreement.bullets.slice(1).map((b, i) => (
+                    <li key={i}>{b}</li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
 
@@ -717,7 +750,21 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
                     </div>
                     <div>
                       <span className="text-[var(--sh-text-muted)]">tension: </span>
-                      <span>{typeof report.tension_cp === 'number' ? `${report.tension_cp}cp` : '—'}</span>
+                      <span>
+                        {(() => {
+                          const effectiveTension =
+                            typeof report.tension_cp === 'number'
+                              ? report.tension_cp
+                              : report.candidates.reduce<number>(
+                                  (max, c) =>
+                                    typeof c.tension_cp === 'number' && c.tension_cp > max
+                                      ? c.tension_cp
+                                      : max,
+                                  -1
+                                );
+                          return effectiveTension >= 0 ? `${Math.round(effectiveTension)}cp` : '—';
+                        })()}
+                      </span>
                     </div>
                     <div>
                       <span className="text-[var(--sh-text-muted)]">nodes: </span>

@@ -1,4 +1,4 @@
-# Shamata — Comprehensive Technical User Guide (v3.0.1)
+# Shamata — Comprehensive Technical User Guide (v3.1.0)
 
 Welcome to **Shamata — Grandmaster Studio**, a local-first desktop chess analysis, opening preparation, broadcast commentary, database, and sparring workstation featuring a modular docking workbench and the bundled **Shamata-NNUE** engine (`shamata.exe` with embedded `gen13-v2-58m` net).
 
@@ -17,9 +17,11 @@ flowchart LR
 ## 1. Installation, First Run & Welcome Screen (Player Profile)
 - **Windows NSIS Installer (Recommended):** Download **`Shamata-Setup-<version>-win-x64.exe`** from GitHub Releases (`Inectha/Shamata-GUI`). The installer defaults to **English (`en`)** regardless of Windows OS locale and enables native **`.pgn` file association** (double-click `.pgn` files to open directly in Shamata), Start Menu/Desktop shortcuts, and silent in-app updates.
 - **Windows Portable ZIP:** Download **`Shamata-<version>-win-x64.zip`**, extract anywhere, and launch **`Shamata.exe`**. Includes the bundled **Shamata NNUE 1.0.0** engine (embedded `gen13-v2-58m` net) and opening book (`gm2001.bin`).
-- **From Source:** Double-click **`Start Shamata.bat`** or run `npm install && npm start`.
+- **Linux (`x64`, Hero Platform):** Download **`Shamata-<version>-linux-x64.AppImage`** (`chmod +x` and run) or **`Shamata-<version>-linux-x64.deb`**. For WebHID/serial E-Boards on Linux, copy `resources/linux/99-shamata-eboard.rules` to `/etc/udev/rules.d/` and reload udev (`sudo udevadm control --reload-rules && sudo udevadm trigger`).
+- **macOS (`arm64` Apple Silicon — Community Build, Unsigned `$0`):** Download **`Shamata-<version>-macos-arm64.dmg`**, drag `Shamata.app` to Applications, verify `SHA256SUMS.txt` if desired, and run `xattr -cr /Applications/Shamata.app` once to clear Gatekeeper quarantine (no paid Apple Developer account required).
+- **From Source:** Double-click **`Start Shamata.bat`** (Windows) or run `npm install && npm start`.
 - **Welcome Screen & Player Profile (`shamata.userProfile.v1`):**
-  - On first launch, Shamata opens the **Welcome & Player Profile** screen showing the universal espresso-and-gold crown seal, language switcher (**EN / NL**), quick studio environment pills (**Espresso / Midnight / Parchment / Porcelain**, with all **8 Studio Environments** available in the Theme Studio), and your **Player Profile**:
+  - On first launch, Shamata opens the **Welcome & Player Profile** screen showing the Warm Parchment crown seal, language switcher (**EN / NL**), quick studio environment pills (**Espresso / Midnight / Parchment / Porcelain**, with all **8 Studio Environments** available in the Theme Studio), and your **Player Profile**:
     - **Player Name** (`Last, First`), **Elo Rating**, **FIDE Title** (`GM`–`WCM`), **Default Site / City**, and **Club / Federation**.
     - When **Automatically apply defaults** is enabled, your details are automatically filled in on **New Games**, **Play & Spar sessions**, **PGN Saves (`Ctrl+S`)**, and **PGN Copies**.
   - Edit anytime later via **`File → Player Profile & Welcome...`** or **`Help → Welcome & What's New...`**.
@@ -53,8 +55,8 @@ Every tool lives in an independent dockable panel that can be dragged, split hor
   - **`!!` (diamond):** Brilliant
   - Toggle anytime via **`Board → Board badge`**, the board appearance palette button, or **`Ctrl+K`**, and toggle **`?! Badges`** independently inside the Move Tree toolbar. Automatically hidden during *"Why not X?"* refutation arrows, Blind Calc (`B`), and Broadcast Presentation Mode.
 - **8 Studio Environments, Status Tokens, Reduced Motion & Contrast-Safe Accents:** **Dark Studio (Warm Slate)**, **Dark Studio (Cool Midnight)**, **Dark Studio (Forest Study)**, **Dark Studio (Burgundy Salon)**, **Dark Studio (Obsidian Pure)**, **Light Studio (Warm Parchment)**, **Light Studio (Cool Porcelain)**, and **Light Studio (Botanical Linen)** — all equipped with WCAG AA (`>= 4.5:1`) semantic `--sh-status-*` tokens, `@media (prefers-reduced-motion: reduce)` support, and automatic custom-accent contrast clamping (`validateAndClampAccent`) with a non-blocking low-contrast warning in **Theme & Style Studio**.
-- **10 Board Themes (incl. Custom Studio), 9 Piece Sets & Textures:** Open **`Board → Custom Theme & Color Studio...`** for *Warm Walnut*, *Warm Slate*, *Classic Olive*, *Obsidian Night*, *Tournament Green*, *Royal Mahogany*, *Nordic Ice*, *Golden Amber*, *Newspaper Print*, and *Custom Studio* — with **Woodgrain**, **Marble**, **Slate**, **Linen**, and **Newspaper** textures, the geometric **`Atelier Minimal`** set, plus live color pickers.
-- **Studio Sound:** Toggle move, capture, check, castle, promotion, and game-end audio via **`Board → Studio Sound`**.
+- **10 Board Themes (incl. Custom Studio), 10 Classical Built-in Piece Sets + 40+ Offline Download Hub Sets:** Open **`Board → Custom Theme & Color Studio...`** for the 3 flagship bundles (*Grandmaster Salon*, *Grandmaster Daylight*, *Tournament Matte*), *More Themes*, *Warm Walnut*, *Warm Slate*, *Classic Olive*, *Obsidian Night*, *Tournament Green*, *Royal Mahogany*, *Nordic Ice*, *Golden Amber*, *Newspaper Print*, and *Custom Studio* — with **Woodgrain**, **Marble**, **Slate**, **Linen**, and **Newspaper** textures, bundled classical **Staunton Atelier**, **Chessnut** (`Apache-2.0`), and **Spatial** (`MIT`) sets, plus a **Download Hub → Pieces** browser offering 40+ sanitized offline open-source sets (`Merida`, `cburnett`, `Alpha`, `California`, `Maestro`, etc.) with live preview and license badges. Zero live external hotlinks.
+- **Studio Sound & General Move Speech (TTS):** Toggle wood move audio and spoken moves (**`Board → Studio Sound`** / **`Board → Move Speech (TTS)`**) for sparring, computer responses, and low-vision / audio-first play (with spoiler-lock and screen-reader deduplication).
 
 ---
 
@@ -132,8 +134,9 @@ Shamata supports physical and virtual electronic chessboards under an honest **3
 
 ---
 
-## 9. In-App Auto-Updater & Windows `.pgn` Settings
-- **Auto-Updater (`Help → Check for Updates`):** Displays English (`en`) progress and error dialogs by default and automatically detects whether you are running the **NSIS installed build** (downloads `Shamata-Setup-<ver>-win-x64.exe` and installs silently via `/S /D=...`) or the **portable ZIP build** (downloads `Shamata-<ver>-win-x64.zip`, verifies directory writability, extracts with `.NET ZipFile`, replaces safely via `robocopy`, and relaunches).
+## 9. In-App Auto-Updater, SafeMarkdown Release Notes & `.pgn` Settings
+- **Auto-Updater (`Help → Check for Updates`):** Renders formatted, zero-dependency Markdown release notes (`SafeMarkdown`, `https://`-only links, stops at `<!-- in-app-end -->`), supports download cancellation, and adapts to your OS: **Windows NSIS** (silent `/S /D=...`), **Windows portable ZIP** (`robocopy` swap + relaunch), **Linux AppImage/`.deb`**, and **macOS Community Build** (opens release page with copyable `xattr -cr` tip).
+- **Privacy-First Feedback:** Open **`Help → Send Feedback / Report Issue`** to file a bug or idea directly on GitHub Issues with only OS and app version pre-filled (zero telemetry).
 - **Diagnostics Log:** Both PowerShell installer/copy errors and pre-PowerShell Node errors are logged to **`%TEMP%\shamata-update-last.log`**.
 - **Default `.pgn` App Shortcut:** Click **`File → Set as Default .pgn Opener...`** to jump directly to Windows Default Apps (`ms-settings:defaultapps`).
 
@@ -153,7 +156,7 @@ Shamata supports physical and virtual electronic chessboards under an honest **3
 | `X` | Toggle Strategic X-Ray overlay |
 | `B` | Toggle Blindfold Calculation mode |
 | `F` | Flip chessboard |
-| `F11` | Toggle orthogonal Focus Mode |
+| `F11` / `Shift+Cmd/Ctrl+F` | Toggle orthogonal Focus Mode |
 | `Alt+1`–`Alt+4` | Switch between the 4 pillars (**Analysis**, **Prep**, **Arena**, **Live & Bot**) |
 | `Esc` | Close active modal/menu, clear *"Why not X?"* arrows, or exit Presentation/Focus |
 | `Ctrl+K` / `Cmd+K` | Open Command Palette |
@@ -161,4 +164,4 @@ Shamata supports physical and virtual electronic chessboards under an honest **3
 | `Ctrl+O` / `Ctrl+S` | Open / Save `.pgn` file |
 | `Ctrl+V` | Paste FEN or PGN from clipboard |
 | `F1` | Open Comprehensive User Guide |
-| Right-Click / Drag | Highlight square / draw analysis arrow |
+| Right-Click / Drag (macOS: `Ctrl+Click`) | Highlight square / draw analysis arrow |

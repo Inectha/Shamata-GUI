@@ -1158,16 +1158,27 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
         <div className="border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-3 py-1.5">
           <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--sh-text-muted)]">
             <span className="truncate">
-              <strong className="font-medium text-[var(--sh-text-primary)]">
-                {tree.headers.White || t(lang, 'white')}
-              </strong>
-              {tree.headers.WhiteElo ? ` (${tree.headers.WhiteElo})` : ''}
-              {' – '}
-              <strong className="font-medium text-[var(--sh-text-primary)]">
-                {tree.headers.Black || t(lang, 'black')}
-              </strong>
-              {tree.headers.BlackElo ? ` (${tree.headers.BlackElo})` : ''}
-              {tree.headers.Event ? ` · ${tree.headers.Event}` : ''}
+              {(!tree.headers.White || tree.headers.White === '?' || tree.headers.White === 'White') &&
+              (!tree.headers.Black || tree.headers.Black === '?' || tree.headers.Black === 'Black') ? (
+                <strong className="font-display text-[13.5px] font-semibold tracking-wide text-[var(--sh-text-primary)]">
+                  {tree.headers.Event && tree.headers.Event !== '?'
+                    ? tree.headers.Event
+                    : t(lang, 'untitledStudy')}
+                </strong>
+              ) : (
+                <>
+                  <strong className="font-medium text-[var(--sh-text-primary)]">
+                    {tree.headers.White || t(lang, 'white')}
+                  </strong>
+                  {tree.headers.WhiteElo ? ` (${tree.headers.WhiteElo})` : ''}
+                  {' – '}
+                  <strong className="font-medium text-[var(--sh-text-primary)]">
+                    {tree.headers.Black || t(lang, 'black')}
+                  </strong>
+                  {tree.headers.BlackElo ? ` (${tree.headers.BlackElo})` : ''}
+                  {tree.headers.Event ? ` · ${tree.headers.Event}` : ''}
+                </>
+              )}
             </span>
             <div className="flex shrink-0 items-center gap-2">
               {tree.headers.ECO && (

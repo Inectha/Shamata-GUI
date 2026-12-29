@@ -217,7 +217,7 @@ export function useStudioKeyboardShortcuts(deps: UseStudioKeyboardShortcutsDeps)
         return;
       }
 
-      if (e.key === 'F11') {
+      if (e.key === 'F11' || (e.shiftKey && (e.metaKey || e.ctrlKey) && e.code === 'KeyF')) {
         if (!inInput && !anyModalOpen) {
           e.preventDefault();
           onToggleFocus?.();
@@ -611,24 +611,32 @@ export function useStudioKeyboardShortcuts(deps: UseStudioKeyboardShortcutsDeps)
         }
         case 'f':
         case 'F':
-          e.preventDefault();
-          setFlipped((v) => !v);
+          if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+            e.preventDefault();
+            setFlipped((v) => !v);
+          }
           break;
         case 't':
         case 'T':
-          e.preventDefault();
-          setIsThreatMode((v) => !v);
-          if (!isAnalyzing) setIsAnalyzing(true);
+          if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+            e.preventDefault();
+            setIsThreatMode((v) => !v);
+            if (!isAnalyzing) setIsAnalyzing(true);
+          }
           break;
         case 'x':
         case 'X':
-          e.preventDefault();
-          setShowXRay((v) => !v);
+          if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+            e.preventDefault();
+            setShowXRay((v) => !v);
+          }
           break;
         case 'b':
         case 'B':
-          e.preventDefault();
-          setBlindCalcMode((v) => !v);
+          if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+            e.preventDefault();
+            setBlindCalcMode((v) => !v);
+          }
           break;
         case 'w':
         case 'W':

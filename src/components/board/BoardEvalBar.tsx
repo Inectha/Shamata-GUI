@@ -59,17 +59,17 @@ export const BoardEvalBar: React.FC<BoardEvalBarProps> = ({
     ) : (
       <>
         <div
-          className="w-full transition-all duration-300 ease-out"
-          style={{
-            height: `${flipped ? whiteBarPct : 100 - whiteBarPct}%`,
-            backgroundColor: flipped ? 'var(--sh-wdl-win)' : 'var(--sh-wdl-loss)',
-          }}
+          className="h-full w-full"
+          style={{ backgroundColor: flipped ? 'var(--sh-wdl-win)' : 'var(--sh-wdl-loss)' }}
         />
         <div
-          className="w-full flex-1 transition-all duration-300 ease-out"
-          style={{ backgroundColor: flipped ? 'var(--sh-wdl-loss)' : 'var(--sh-wdl-win)' }}
+          className="absolute inset-x-0 bottom-0 h-full w-full origin-bottom transition-transform duration-[220ms] ease-out motion-reduce:transition-none"
+          style={{
+            transform: `scaleY(${Math.max(0, Math.min(1, (flipped ? 100 - whiteBarPct : whiteBarPct) / 100))})`,
+            backgroundColor: flipped ? 'var(--sh-wdl-loss)' : 'var(--sh-wdl-win)',
+          }}
         />
-        <div className="pointer-events-none absolute top-1/2 right-0 left-0 h-[1px] bg-[var(--sh-accent-text)]/50" />
+        <div className="pointer-events-none absolute top-1/2 right-0 left-0 h-[1px] bg-[var(--sh-accent-text)]/55" />
         <div
           className={`pointer-events-none absolute right-0 left-0 text-center font-mono text-[9px] font-semibold tracking-tighter tabular-nums ${
             (evalCp ?? 0) >= 0 && (evalMate === null || evalMate > 0)

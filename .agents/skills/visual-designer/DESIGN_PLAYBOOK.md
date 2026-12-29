@@ -154,6 +154,19 @@ Dit playbook legt bewezen visuele valkuilen, materiaaleisen en CSS-contracten in
   2. **Anti-Dunglish Enums:** Render nooit rauwe Engelse `headline`/`reason`-strings in NL; laat `sharpness_tier`, `risk_tier`, `theme` en `trades_queen` alle EN/NL-proza sturen vanuit `i18n.ts` / `shamataStory.ts`.
   3. **`color-mix` & Invarianten:** Koppel `--sh-primary-*` aan `color-mix(in srgb, var(--shamata-accent) ...)` onder `(0,3,1)` custom-accent specificity; forceer Analyse-modus op `DynamicContempt = 0`, single-owner `HumanPacing` (`extraDelayMs = 0`), exclusieve overlay-prioriteit `W > T > user > live threat > PV`, en `computeSpoilerLockState()`-gating op `hidePieceEval` + `suppressLiveRegion`.
 
+## 21. Hero Board Stage, Borderless Quiet Chrome & Tactile Micro-Craft (`2026-12-29` Vormgevings-`/vergadering`)
+- **Defectklassen uit screenshot-audit:** (1) Loszwevende spelerbalken met ~90px loze ruimte boven/onder het bord + overbodige `Chessboard ×`-tab; (2) *Border-soup* (harde 1px-randen om vrijwel elke knop in 3-rijige `Engines` en 4-rijige `MoveTreePanel` headers + overlappende toasts); (3) Drag-drop dubbel-sprong door `useIncomingMoveSlide` en machinale `1.0` audio-pitch.
+- **Ontwerpregels:**
+  1. **Hero Board Stage:** Veranker spelerbalken (`Cormorant Garamond` namen + materiaalbalans `+N` + aan-zet-indicator) strak aan de exacte bordbreedte met subtiele bordlijst/bevel en contactschaduw; verberg `Chessboard ×` in standaard-presets.
+  2. **Borderless Quiet Chrome + A11y-vangrail:** Scheid lagen via 3-traps oppervlakte-luminantie (`canvas → panel → card`) en borderless `.btn-ghost` toolbars (kader pas bij hover/actief, `>= 3:1` WCAG 1.4.11, en 1px-herstel onder `@media (prefers-contrast: more)`). Houd `isAnalyzing` en moduslock-escapes altijd 1-klik zichtbaar.
+  3. **Tactiele micro-craft:** Onderdruk `useIncomingMoveSlide` na handmatige drag-drop (met reset-guard op cancel/remount), gebruik GPU `scaleY()` op `BoardEvalBar` (`prefers-reduced-motion`-safe) en ±3% `playbackRate`-variatie op houtgeluiden.
+
+## 22. Palet-Elevatie, Rim-Contrast & Offline-Only Stukkensets (`2026-12-29` Thema/Stukken-`/vergadering`)
+- **Defectklassen uit code-audit:** (1) `@ultrachess/pieces` hotlinkte externe `images.chesscomfiles.com` PNG's (offline- & licentierisico); (2) Light-thema's hadden omgekeerde elevatie (`--sh-bg-elevated` donkerder dan `--sh-bg-panel`); (3) Donkere stukken op `obsidian` zakten onder `1.3:1` en bordcoördinaten op `walnut`/`nordic`/`obsidian` onder `4.5:1`.
+- **Ontwerpregels:**
+  1. **Zero-Hotlink & Echte Offline SVG's:** Gebruik uitsluitend 100% lokale, geverifieerde MIT/CC0/clean-room SVG-stukkensets (`THIRD_PARTY_LICENSES.md`, Zero-Hotlink Guard in `licenseHygiene.test.ts` + `pm_status.ps1`).
+  2. **Juiste Oppervlakte-Elevatie & Rim-Contrast:** In Light-thema's is `elevated` altijd *lichter* dan `panel` (`#E8E0D2`→`#F6F2EA`→`#FAF7F1`→`#FFFDF9`); geef alle schaakstukken een statische 2-laags contactschaduw (`0 1px 1px` + `0 4px 6px`) + adaptieve rim-stroke (`>= 3.0:1` op donkere borden) en houd bordcoördinaten `>= 4.5:1`.
+
 ## 18. `v2.4.0`–`v2.5.0` — Gedeelde Primitieven, DPI-Veilige Toolbar, Desktop `UCI_Chess960` & Museumdruk (`2026-12-28`)
 - **Defectklasse 1 (Secondary toolbar clipping bij `125%`/`150%` DPI):** `overflow-x-auto whitespace-nowrap` op de secundaire toolbar in `MoveTreePanel.tsx` sneed `× Collapse` af op `1280×720` bij `1.25×`/`1.5×` zoom.
 - **Defectklasse 2 (Legacy raw hexes in dialogs & panels):** Hardcoded `#C99A5B`/`#E6DDD0`/`#84BE92`/`#EB8F89` in `BoardSetupModal.tsx` en `ShamataStudioPanel.tsx` omzeilden custom-accent en de 3 Light-thema's.

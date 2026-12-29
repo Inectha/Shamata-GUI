@@ -17,6 +17,7 @@ import { parseClockToSeconds } from './liveBroadcasts';
 import {
   buildPositionFactBundle,
   detectTacticalMotifs,
+  getMotifBadgeLabel,
   type MotifEvidence,
   type ShamataArchetypeId,
 } from './motifTagger';
@@ -538,39 +539,118 @@ export function buildBroadcastAnalysisReport(
     const beforeLabel = formatEvalDisplay(beforeEval.scoreCp, beforeEval.scoreMate);
     const afterLabel = formatEvalDisplay(afterEval.scoreCp, afterEval.scoreMate);
 
-    const secondantEval =
-      classification === 'inaccuracy' || classification === 'mistake' || classification === 'blunder'
-        ? commentaryTracker.evaluateMove(
-            {
-              ply: node.ply,
-              moveNumber: moveNum,
-              isWhiteMove,
-              san: node.san,
-              uci: node.uci,
-              classification,
-              beforeFen: beforeEval.fen,
-              afterFen: afterEval.fen,
-              beforeCpWhite: beforeCp,
-              afterCpWhite: afterCp,
-              beforeMateWhite: beforeEval.scoreMate ?? null,
-              afterMateWhite: afterEval.scoreMate ?? null,
-              beforeLabel,
-              afterLabel,
-              lossCp,
-              bestMoveUci: beforeEval.bestMoveUci ?? undefined,
-              beforePvUci: beforeEval.pvUci,
-              afterPvUci: afterEval.pvUci,
-            },
-            lang
-          )
+    const errorClass: 'inaccuracy' | 'mistake' | 'blunder' | null =
+      classification === 'inaccuracy' ||
+      classification === 'mistake' ||
+      classification === 'blunder'
+        ? classification
         : null;
+    const isErrorMove = errorClass !== null;
 
+    const tpSharpness =
+      isErrorMove || (classification === 'best' && node.ply > 6)
+        ? computeBatchPositionSharpness({
+            fen: beforeEval.fen,
+            wdl: beforeEval.wdl ?? afterEval.wdl,
+            prevCp: beforeCp,
+            currCp: afterEval.scoreCp ?? null,
+            currMate: afterEval.scoreMate ?? null,
+            san: node.san,
+          })
+        : 0;
+
+    const punishMotifs =
+      isErrorMove && afterEval.pvUci && afterEval.pvUci.length > 0
+        ? detectTacticalMotifs(afterEval.fen, afterEval.pvUci)
+        : [];
+    const missedMotifs =
+      isErrorMove &&
+      beforeEval.pvUci &&
+      beforeEval.pvUci.length >= 2 &&
+      beforeEval.pvUci[0]?.trim().toLowerCase() !== node.uci.trim().toLowerCase()
+        ? detectTacticalMotifs(beforeEval.fen, beforeEval.pvUci)
+        : [];
+    const factBundle = isErrorMove
+      ? buildPositionFactBundle({
+          beforeFen: beforeEval.fen,
+          moveUci: node.uci,
+          beforeCpWhite: beforeCp,
+          afterCpWhite: afterCp,
+          beforeMateWhite: beforeEval.scoreMate ?? null,
+          afterMateWhite: afterEval.scoreMate ?? null,
+          pvUciAfterMove: afterEval.pvUci,
+          sharpness: tpSharpness,
+        })
+      : null;
+
+    const secondantEval = errorClass
+      ? commentaryTracker.evaluateMove(
+          {
+            ply: node.ply,
+            moveNumber: moveNum,
+            isWhiteMove,
+            san: node.san,
+            uci: node.uci,
+            classification: errorClass,
+            beforeFen: beforeEval.fen,
+            afterFen: afterEval.fen,
+            beforeCpWhite: beforeCp,
+            afterCpWhite: afterCp,
+            beforeMateWhite: beforeEval.scoreMate ?? null,
+            afterMateWhite: afterEval.scoreMate ?? null,
+            beforeLabel,
+            afterLabel,
+            lossCp,
+            bestMoveUci: beforeEval.bestMoveUci ?? undefined,
+            beforePvUci: beforeEval.pvUci,
+            afterPvUci: afterEval.pvUci,
+            punishMotifs,
+            missedMotifs,
+            archetype: factBundle?.archetype ?? null,
+            sharpness: tpSharpness,
+          },
+          lang
+        )
+      : null;
+
+    let strongMoveNote: string | null = null;
     if (
-      (classification === 'inaccuracy' ||
-        classification === 'mistake' ||
-        classification === 'blunder') &&
-      secondantEval
+      classification === 'best' &&
+      node.ply > 6 &&
+      lossCp <= 12 &&
+      config.addBroadcastComments &&
+      beforeEval.pvUci &&
+      beforeEval.pvUci.length >= 2 &&
+      beforeEval.pvUci[0]?.trim().toLowerCase() === node.uci.trim().toLowerCase()
     ) {
+      const strongMotifs = detectTacticalMotifs(beforeEval.fen, beforeEval.pvUci);
+      const strongBundle = buildPositionFactBundle({
+        beforeFen: beforeEval.fen,
+        moveUci: node.uci,
+        beforeCpWhite: beforeCp,
+        afterCpWhite: afterCp,
+        beforeMateWhite: beforeEval.scoreMate ?? null,
+        afterMateWhite: afterEval.scoreMate ?? null,
+        pvUciAfterMove: beforeEval.pvUci,
+        sharpness: tpSharpness,
+      });
+      strongMoveNote = commentaryTracker.evaluateStrongMove(
+        {
+          ply: node.ply,
+          moveNumber: moveNum,
+          isWhiteMove,
+          san: node.san,
+          beforeFen: beforeEval.fen,
+          pvUci: beforeEval.pvUci,
+          motifs: strongMotifs,
+          sharpness: tpSharpness,
+          archetype: strongBundle.archetype,
+        },
+        lang
+      );
+    }
+
+    if (errorClass && secondantEval) {
       const headline = secondantEval.headline;
 
       const bestUci = beforeEval.bestMoveUci?.trim();
@@ -613,29 +693,8 @@ export function buildBroadcastAnalysisReport(
         }
       }
 
-      const tpSharpness = computeBatchPositionSharpness({
-        fen: beforeEval.fen,
-        wdl: beforeEval.wdl ?? afterEval.wdl,
-        prevCp: beforeCp,
-        currCp: afterEval.scoreCp ?? null,
-        currMate: afterEval.scoreMate ?? null,
-        san: node.san,
-      });
-      const punishMotifs =
-        afterEval.pvUci && afterEval.pvUci.length > 0
-          ? detectTacticalMotifs(afterEval.fen, afterEval.pvUci)
-          : [];
-      const factBundle = buildPositionFactBundle({
-        beforeFen: beforeEval.fen,
-        moveUci: node.uci,
-        beforeCpWhite: beforeCp,
-        afterCpWhite: afterCp,
-        beforeMateWhite: beforeEval.scoreMate ?? null,
-        afterMateWhite: afterEval.scoreMate ?? null,
-        pvUciAfterMove: afterEval.pvUci,
-        sharpness: tpSharpness,
-      });
-      const resolvedMotifs = punishMotifs.length > 0 ? punishMotifs : factBundle.primaryMotifs;
+      const resolvedMotifs =
+        punishMotifs.length > 0 ? punishMotifs : factBundle?.primaryMotifs ?? [];
 
       turningCandidates.push({
         nodeId: node.id,
@@ -651,13 +710,13 @@ export function buildBroadcastAnalysisReport(
         evalAfterCp: afterCp,
         lossCp,
         winLossPct: secondantEval.winLossPct,
-        classification,
+        classification: errorClass,
         headline,
         ...(betterMoveSan ? { betterMoveSan } : {}),
         ...(refutation ? { refutation } : {}),
         ...(betterLine ? { betterLine } : {}),
         ...(resolvedMotifs.length > 0 ? { primaryMotifs: resolvedMotifs } : {}),
-        archetype: factBundle.archetype,
+        archetype: factBundle?.archetype ?? null,
       });
     }
 
@@ -715,6 +774,8 @@ export function buildBroadcastAnalysisReport(
     }
     if (config.addBroadcastComments && secondantEval?.broadcastComment) {
       parts.push(secondantEval.broadcastComment);
+    } else if (config.addBroadcastComments && strongMoveNote) {
+      parts.push(strongMoveNote);
     }
     const thresholdRank = REFUTATION_THRESHOLD_RANK[config.refutationThreshold] ?? 2;
     const classificationRank =
@@ -791,17 +852,36 @@ export function buildBroadcastAnalysisReport(
   const blackAcpl = blackMovesCount > 0 ? Math.round(blackLossSum / blackMovesCount) : 0;
   const totalAnalyzed = whiteMovesCount + blackMovesCount;
 
+  const motifCounts = new Map<string, number>();
+  for (const tp of turningCandidates) {
+    for (const m of tp.primaryMotifs ?? []) {
+      if (m.id === 'quietMove') continue;
+      const lbl = getMotifBadgeLabel(m.id, lang);
+      motifCounts.set(lbl, (motifCounts.get(lbl) ?? 0) + 1);
+    }
+  }
+  const topThemes = [...motifCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 2)
+    .map(([lbl]) => lbl);
+  const themeTail =
+    topThemes.length > 0
+      ? isNl
+        ? ` Belangrijkste thema's: ${topThemes.join(', ')}.`
+        : ` Key themes: ${topThemes.join(', ')}.`
+      : '';
+
   const summaryText = isNl
     ? totalAnalyzed === 0
       ? 'Geen zetten geanalyseerd binnen het gekozen bereik.'
       : turningPoints.length === 0
         ? `Zeer solide partij zonder grote fouten (Wit ${reviewed.whiteAccuracy}% · ${whiteAcpl} ACPL, Zwart ${reviewed.blackAccuracy}% · ${blackAcpl} ACPL).`
-        : `Wit noteerde ${reviewed.whiteAccuracy}% nauwkeurigheid (${whiteAcpl} ACPL) en Zwart ${reviewed.blackAccuracy}% (${blackAcpl} ACPL). Het grootste keerpunt viel bij ${turningPoints[0].headline}.`
+        : `Wit noteerde ${reviewed.whiteAccuracy}% nauwkeurigheid (${whiteAcpl} ACPL) en Zwart ${reviewed.blackAccuracy}% (${blackAcpl} ACPL). Het grootste keerpunt viel bij ${turningPoints[0].headline}.${themeTail}`
     : totalAnalyzed === 0
       ? 'No moves analyzed inside the selected range.'
       : turningPoints.length === 0
         ? `Very solid game without major errors (White ${reviewed.whiteAccuracy}% · ${whiteAcpl} ACPL, Black ${reviewed.blackAccuracy}% · ${blackAcpl} ACPL).`
-        : `White scored ${reviewed.whiteAccuracy}% accuracy (${whiteAcpl} ACPL) and Black ${reviewed.blackAccuracy}% (${blackAcpl} ACPL). The biggest turning point came at ${turningPoints[0].headline}.`;
+        : `White scored ${reviewed.whiteAccuracy}% accuracy (${whiteAcpl} ACPL) and Black ${reviewed.blackAccuracy}% (${blackAcpl} ACPL). The biggest turning point came at ${turningPoints[0].headline}.${themeTail}`;
 
   return {
     tree: workingTree,

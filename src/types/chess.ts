@@ -86,16 +86,20 @@ export interface PendingCoachAlert {
 }
 export type PieceColor = 'w' | 'b';
 export type PieceRole = 'pawn' | 'knight' | 'bishop' | 'rook' | 'queen' | 'king';
-export type PieceSetId =
+export type BuiltinPieceSetId =
   | 'atelier'
   | 'staunty'
+  | 'chessnut'
+  | 'spatial'
   | 'tournament'
   | 'royal_wood'
   | 'obsidian_gold'
   | 'nordic_frost'
   | 'ink_print'
-  | 'minimal'
   | 'custom_tint';
+export type PieceSetId = BuiltinPieceSetId | `hub:${string}`;
+export type PieceSilhouetteId = 'staunty' | 'chessnut' | 'spatial' | 'tournament';
+export type PieceFinishId = 'ivory_ebony' | 'boxwood_rosewood' | 'porcelain_slate' | 'obsidian_gold' | 'ink_print' | 'custom';
 export type BoardTextureId = 'none' | 'wood' | 'marble' | 'newspaper' | 'linen' | 'slate';
 export type BoardFrameStyleId = 'none' | 'slim' | 'classic' | 'beveled' | 'gold';
 export type CoordsPlacementId = 'inside' | 'outside' | 'hidden';
@@ -1338,11 +1342,57 @@ export interface ShamataElectronAPI {
   windowMaximizeToggle: () => Promise<void>;
   windowClose: () => Promise<void>;
   setTitleBarOverlay?: (payload: { color: string; symbolColor: string }) => Promise<void>;
+  setNativeTheme?: (mode: 'light' | 'dark' | 'system') => Promise<void>;
+  openExternalHttps?: (url: string) => Promise<boolean>;
+  platform?: string;
   importPieceSetFolder?: () => Promise<{
     canceled: boolean;
     name?: string;
     images?: Record<string, string>;
     count?: number;
+    error?: string;
+  }>;
+  hubListInstalledPieceSets?: () => Promise<
+    Array<{
+      id: string;
+      name: string;
+      author: string;
+      license: string;
+      installedAt: number;
+      previews: Record<string, string>;
+    }>
+  >;
+  hubPreviewPieceSet?: (id: string) => Promise<{
+    ok: boolean;
+    previews?: Record<string, string>;
+    error?: string;
+  }>;
+  hubDownloadPieceSet?: (payload: {
+    id: string;
+    name: string;
+    license: string;
+    author: string;
+  }) => Promise<{
+    ok: boolean;
+    id?: string;
+    images?: Record<string, string>;
+    meta?: {
+      id: string;
+      name: string;
+      author: string;
+      license: string;
+      installedAt: number;
+      previews: Record<string, string>;
+    };
+    error?: string;
+  }>;
+  hubLoadPieceSet?: (id: string) => Promise<{
+    ok: boolean;
+    images?: Record<string, string>;
+    error?: string;
+  }>;
+  hubRemovePieceSet?: (id: string) => Promise<{
+    ok: boolean;
     error?: string;
   }>;
   importBoardImage?: () => Promise<{
@@ -1362,7 +1412,7 @@ export interface ShamataElectronAPI {
     downloadUrl: string | null;
     assetName: string | null;
     assetSize: number | null;
-    assetType?: 'nsis' | 'zip' | null;
+    assetType?: 'nsis' | 'zip' | 'appimage' | 'deb' | 'dmg' | null;
     htmlUrl: string;
     isPackaged: boolean;
     platformSupported: boolean;
@@ -1372,6 +1422,7 @@ export interface ShamataElectronAPI {
     downloadUrl: string;
     assetName: string;
   }) => Promise<{ ok: boolean; error?: string }>;
+  updaterCancelDownload?: () => Promise<boolean>;
   updaterOpenReleasePage: (url: string) => Promise<boolean>;
   onUpdaterProgress: (
     callback: (prog: {

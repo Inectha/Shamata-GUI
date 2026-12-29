@@ -7,6 +7,7 @@ import {
 import { Crown, X } from 'lucide-react';
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { AHA_SAMPLE_PGN } from '../core/ahaSamplePosition';
 import {
   computeBatchPositionSharpness,
   type BroadcastAnalysisReport,
@@ -30,6 +31,7 @@ import type { FirstYourPlanItem, ThinkingSkipTag } from '../core/drill360';
 import type { FsrsRating } from '../core/repertoireFsrs';
 import type { DiagnosticDimensionId } from '../core/playerDiagnosticReport';
 import type { UseEBoardControllerResult } from '../hooks/useEBoardController';
+import { getMoveSpeechEnabled, MOVE_SPEECH_EVENT, useMoveSpeech } from '../hooks/useMoveSpeech';
 import type { LiveClocksState, LiveShadowSyncStatus } from '../hooks/useLiveBroadcast';
 import type { ActiveDrillState } from '../hooks/useRepertoireWorkflow';
 import type {
@@ -333,6 +335,7 @@ export interface StudioContextValue {
   handleLichessAbortOrResign: (gameId: string) => Promise<void>;
   handleLichessSendChat: (gameId: string, text: string) => Promise<void>;
   handleLichessClearLogs: () => Promise<void>;
+  showToast: (text: string, tone?: 'success' | 'info' | 'error', durationMs?: number) => void;
 }
 
 export const StudioContext = createContext<StudioContextValue | null>(null);
@@ -491,6 +494,49 @@ const DockBoardPanel: React.FC = () => {
     [isChess960, rootFen]
   );
 
+  const [moveSpeechEnabled, setMoveSpeechEnabledState] = useState<boolean>(() =>
+    getMoveSpeechEnabled()
+  );
+  useEffect(() => {
+    const syncSpeech = (evt: Event) => {
+      const detail = (evt as CustomEvent<{ enabled?: boolean }>).detail;
+      setMoveSpeechEnabledState(
+        typeof detail?.enabled === 'boolean' ? detail.enabled : getMoveSpeechEnabled()
+      );
+    };
+    const onApplyPieceSet = (evt: Event) => {
+      const next = (evt as CustomEvent<{ pieceSet?: PieceSetId }>).detail?.pieceSet;
+      if (next) s.handleChangePieceSet(next);
+    };
+    window.addEventListener(MOVE_SPEECH_EVENT, syncSpeech);
+    window.addEventListener('shamata:apply-piece-set', onApplyPieceSet);
+    return () => {
+      window.removeEventListener(MOVE_SPEECH_EVENT, syncSpeech);
+      window.removeEventListener('shamata:apply-piece-set', onApplyPieceSet);
+    };
+  }, [s.handleChangePieceSet]);
+
+  const activeNodeForSpeech = s.tree.nodes[s.tree.currentNodeId];
+  useMoveSpeech({
+    enabled: moveSpeechEnabled,
+    lang: s.lang,
+    moveId: activeNodeForSpeech?.id ?? '',
+    san: activeNodeForSpeech?.san ?? null,
+    uci: activeNodeForSpeech?.uci ?? null,
+    colorMoved: getTurnFromFen(s.currentFen) === 'w' ? 'b' : 'w',
+    evalSpoilerLocked: spoilerLock.evalSpoilerLocked,
+    suppressBecauseEBoardSpeaking: Boolean(s.eboard.isActive && s.eboard.settings.speechEnabled),
+    onMissingVoice: (requestedLang) => {
+      if (requestedLang === 'nl') {
+        s.showToast(
+          'Geen Nederlandse stem op dit systeem gevonden — zettenspraak gebruikt voorlopig Engels. Voeg Nederlands → Spraak toe in Windows-instellingen.',
+          'info',
+          6500
+        );
+      }
+    },
+  });
+
   // Offline PNG Museum Card & Spoiler-Free Coach Worksheet event handlers (keeps App.tsx < 2,000 lines)
   useEffect(() => {
     const onExportMuseum = () => {
@@ -507,13 +553,18 @@ const DockBoardPanel: React.FC = () => {
     const onExportWorksheet = () => {
       downloadCoachWorksheetHtml(s.tree, s.lang);
     };
+    const onLoadAhaExample = () => {
+      s.handleImportPgnOrFenText(AHA_SAMPLE_PGN);
+    };
     window.addEventListener('shamata:export-museum-png', onExportMuseum);
     window.addEventListener('shamata:export-coach-worksheet', onExportWorksheet);
+    window.addEventListener('shamata:load-aha-example', onLoadAhaExample);
     return () => {
       window.removeEventListener('shamata:export-museum-png', onExportMuseum);
       window.removeEventListener('shamata:export-coach-worksheet', onExportWorksheet);
+      window.removeEventListener('shamata:load-aha-example', onLoadAhaExample);
     };
-  }, [s.currentFen, s.lang, s.tree, s.uiTheme]);
+  }, [s.currentFen, s.lang, s.tree, s.uiTheme, s.handleImportPgnOrFenText]);
 
   const primaryShamataReport = useMemo(() => {
     const shamataCfg = s.engineConfigs.find((c) => c.enabled && isShamataEngineConfig(c));
@@ -1077,7 +1128,7 @@ export const EmptyWorkspaceWatermark: React.FC<IWatermarkPanelProps> = () => {
     >
       <div className="flex w-full max-w-md flex-col items-center rounded-xl border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] px-6 py-6 text-center shadow-lg">
         <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)]">
-          <Crown className="h-5 w-5 text-[var(--sh-accent-text,#EBC288)]" />
+          <Crown className="h-5 w-5 text-[var(--sh-accent-text)]" />
         </div>
         <h2 className="text-sm font-semibold text-[var(--sh-text-primary)]">
           {t(lang, 'emptyWorkspaceTitle')}

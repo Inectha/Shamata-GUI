@@ -14,7 +14,7 @@ import {
 } from '../../../electron/uci/remoteUciClient';
 import { PIECE_SETS } from '../../components/ChessPieces';
 import { VALID_PIECE_SETS } from '../themePresets';
-import { MINIMAL_PIECES_SVG } from '../minimalPiecesSvg';
+import { CHESSNUT_PIECES_SVG } from '../bundledClassicalPiecesSvg';
 import {
   createHorizonBatchQueue,
   runHorizonBatchQueueSequential,
@@ -191,11 +191,12 @@ describe('v2.6.0 — Multi-Arch CPU Selection, Remote-UCI WS, Pro-Workflows, Min
     expect(report.topLeakSummary).toContain('scramble');
   });
 
-  it('ships complete 12-piece clean-room minimal set and CSP-safe GitHub Pages hub', () => {
-    expect(PIECE_SETS.some((s) => s.id === 'minimal')).toBe(true);
-    expect(PIECE_SETS.every((p) => VALID_PIECE_SETS.has(p.id))).toBe(true);
-    for (const id of ['wk', 'wq', 'wb', 'wn', 'wr', 'wp', 'bk', 'bq', 'bb', 'bn', 'br', 'bp']) {
-      expect(MINIMAL_PIECES_SVG).toContain(`id="${id}"`);
+  it('ships complete 12-piece classical bundled set and CSP-safe GitHub Pages hub', () => {
+    expect(PIECE_SETS.some((s) => s.id === 'chessnut')).toBe(true);
+    expect(PIECE_SETS.some((s) => s.id === 'spatial')).toBe(true);
+    expect(PIECE_SETS.every((p) => VALID_PIECE_SETS.has(p.id as never))).toBe(true);
+    for (const id of ['wK', 'wQ', 'wB', 'wN', 'wR', 'wP', 'bK', 'bQ', 'bB', 'bN', 'bR', 'bP']) {
+      expect(CHESSNUT_PIECES_SVG[id]).toBeTruthy();
     }
     const hubHtml = fs.readFileSync(path.join(REPO_ROOT, 'docs', 'site', 'index.html'), 'utf8');
     expect(hubHtml).toContain("script-src 'self'");

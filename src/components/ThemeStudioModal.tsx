@@ -23,6 +23,20 @@ import {
   UI_THEMES,
   validateAndClampAccent,
 } from '../core/themePresets';
+import {
+  getShortLicenseBadge,
+  PIECE_SET_CATALOG,
+} from '../core/pieceSetCatalog';
+import {
+  addCustomExportPieceSet,
+  EXPORT_PIECE_STYLES,
+  getExportPieceStyle,
+  loadCustomExportPieceSets,
+  removeCustomExportPieceSet,
+  setExportPieceStyle,
+  type CustomExportPieceSet,
+  type ExportPieceStyle,
+} from '../core/exportPieceVectors';
 import type {
   BoardFrameStyleId,
   BoardTextureId,
@@ -46,6 +60,7 @@ import {
   getCustomPieceImages,
   getSquareSurfaceStyle,
   PIECE_SETS,
+  requestHubPieceImages,
   setCustomBoardImage,
   setCustomPieceImages,
 } from './ChessPieces';
@@ -103,7 +118,57 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
   const [savedThemes, setSavedThemes] = useState<SavedThemeProfile[]>(() => loadSavedThemes());
   const [presetName, setPresetName] = useState('');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [exportPieceStyle, setExportPieceStyleState] = useState<ExportPieceStyle>(() =>
+    getExportPieceStyle()
+  );
+  const [customExportSets, setCustomExportSets] = useState<CustomExportPieceSet[]>(() =>
+    loadCustomExportPieceSets()
+  );
+  const [installedHubSets, setInstalledHubSets] = useState<
+    Array<{
+      id: string;
+      name: string;
+      author: string;
+      license: string;
+      installedAt: number;
+      previews: Record<string, string>;
+    }>
+  >([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const loadHubSets = () => {
+      if (!window.shamata?.hubListInstalledPieceSets) return;
+      void window.shamata
+        .hubListInstalledPieceSets()
+        .then((list) => setInstalledHubSets(list))
+        .catch(() => {});
+    };
+    loadHubSets();
+    window.addEventListener('shamata:hub-pieces-changed', loadHubSets);
+    return () => window.removeEventListener('shamata:hub-pieces-changed', loadHubSets);
+  }, []);
+
+  useEffect(() => {
+    if (activeTab !== 'pieces' || !window.shamata?.hubListInstalledPieceSets) return;
+    void window.shamata
+      .hubListInstalledPieceSets()
+      .then((list) => setInstalledHubSets(list))
+      .catch(() => {});
+  }, [activeTab]);
+
+  const activePieceSetLabel = (() => {
+    if (pieceSet.startsWith('hub:')) {
+      const hubId = pieceSet.slice(4);
+      return (
+        installedHubSets.find((s) => s.id === hubId)?.name ??
+        PIECE_SET_CATALOG.find((e) => e.id === hubId)?.name ??
+        hubId
+      );
+    }
+    const found = PIECE_SETS.find((p) => p.id === pieceSet);
+    return isNl ? found?.nameNl : found?.name;
+  })();
 
   const activeBoardMeta = BOARD_THEMES[boardTheme] ?? BOARD_THEMES.walnut;
   const texture: BoardTextureId = customTheme.texture ?? 'none';
@@ -385,9 +450,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                   {isNl ? activeBoardMeta.nameNl : activeBoardMeta.name}
                 </div>
                 <div className="truncate text-sh-muted">
-                  {isNl
-                    ? PIECE_SETS.find((p) => p.id === pieceSet)?.nameNl
-                    : PIECE_SETS.find((p) => p.id === pieceSet)?.name}
+                  {activePieceSetLabel}
                 </div>
                 <div className="truncate text-sh-muted">
                   {isNl
@@ -458,10 +521,10 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
             <>
               <div>
                 <div className="mb-2 text-[10.5px] font-semibold tracking-wider text-sh-muted uppercase">
-                  {isNl ? 'Complete Stijlcollecties (1 klik)' : 'Complete Studio Bundles (1 click)'}
+                  {isNl ? 'Topcollecties (1 klik)' : 'Flagship Studio Looks (1 click)'}
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {STUDIO_BUNDLES.map((bundle) => {
+                <div className="grid grid-cols-1 gap-2">
+                  {STUDIO_BUNDLES.slice(0, 3).map((bundle) => {
                     const isActive =
                       uiTheme === bundle.uiTheme &&
                       boardTheme === bundle.boardTheme &&
@@ -469,6 +532,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                     return (
                       <button
                         key={bundle.id}
+                        data-testid={`studio-bundle-${bundle.id}`}
                         onClick={() => {
                           onChangeUiTheme(bundle.uiTheme);
                           onChangeBoardTheme(bundle.boardTheme);
@@ -479,7 +543,57 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                             ...bundle.customTheme,
                           });
                         }}
-                        className={`flex flex-col gap-1.5 rounded-lg border p-2.5 text-left transition ${
+                        className={`flex items-center justify-between gap-2 rounded-[var(--sh-radius-card,4px)] border p-2.5 text-left transition ${
+                          isActive
+                            ? 'border-sh-accent bg-[var(--sh-bg-elevated)]'
+                            : 'border-sh-border-subtle bg-sh-subtle hover:border-sh-border-strong'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="truncate text-[12px] font-semibold text-sh-primary">
+                            {isNl ? bundle.nameNl : bundle.name}
+                          </div>
+                          <div className="truncate text-[10px] text-sh-muted">
+                            {isNl ? bundle.subtitleNl : bundle.subtitle}
+                          </div>
+                        </div>
+                        <span className="flex shrink-0 items-center -space-x-1">
+                          {bundle.swatches.map((hex, i) => (
+                            <span
+                              key={i}
+                              className="h-3.5 w-3.5 rounded-full border border-black/40"
+                              style={{ backgroundColor: hex }}
+                            />
+                          ))}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="mt-3 mb-2 text-[10.5px] font-semibold tracking-wider text-sh-muted uppercase">
+                  {isNl ? 'Meer thema\'s' : 'More Themes'}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {STUDIO_BUNDLES.slice(3).map((bundle) => {
+                    const isActive =
+                      uiTheme === bundle.uiTheme &&
+                      boardTheme === bundle.boardTheme &&
+                      pieceSet === bundle.pieceSet;
+                    return (
+                      <button
+                        key={bundle.id}
+                        data-testid={`studio-bundle-${bundle.id}`}
+                        onClick={() => {
+                          onChangeUiTheme(bundle.uiTheme);
+                          onChangeBoardTheme(bundle.boardTheme);
+                          onChangePieceSet(bundle.pieceSet);
+                          onChangeCustomTheme({
+                            ...DEFAULT_CUSTOM_THEME,
+                            ...customTheme,
+                            ...bundle.customTheme,
+                          });
+                        }}
+                        className={`flex flex-col gap-1.5 rounded-[var(--sh-radius-card,4px)] border p-2.5 text-left transition ${
                           isActive
                             ? 'border-sh-accent bg-[var(--sh-bg-elevated)]'
                             : 'border-sh-border-subtle bg-sh-subtle hover:border-sh-border-strong'
@@ -842,23 +956,48 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
           {activeTab === 'pieces' && (
             <>
               <div>
-                <div className="mb-2 text-[10.5px] font-semibold tracking-wider text-sh-muted uppercase">
-                  {isNl ? 'Stukkensets (8 stijlen)' : 'Piece Sets (8 styles)'}
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <div className="text-[10.5px] font-semibold tracking-wider text-sh-muted uppercase">
+                    {isNl
+                      ? `Klassieke stukkensets (${PIECE_SETS.length} stijlen)`
+                      : `Classical Piece Sets (${PIECE_SETS.length} styles)`}
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="theme-studio-browse-piece-hub-btn"
+                    onClick={() => {
+                      window.dispatchEvent(new CustomEvent('shamata:open-download-hub-pieces'));
+                      onClose();
+                    }}
+                    className="btn-ghost rounded-[var(--sh-radius-btn,3px)] px-2 py-0.5 text-[10.5px] font-medium text-sh-accent-text hover:bg-[var(--sh-bg-elevated)]"
+                  >
+                    {isNl ? 'Meer sets (40+)…' : 'Browse 40+ sets…'}
+                  </button>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   {PIECE_SETS.map((ps) => (
                     <button
                       key={ps.id}
                       onClick={() => onChangePieceSet(ps.id)}
-                      className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition ${
+                      className={`flex items-center gap-2 rounded-[var(--sh-radius-card,4px)] border px-2 py-2 text-left transition ${
                         pieceSet === ps.id
                           ? 'border-sh-accent bg-[var(--sh-bg-elevated)]'
                           : 'border-sh-border-subtle bg-sh-subtle hover:border-sh-border-strong'
                       }`}
                     >
-                      <div className="flex shrink-0 items-center">
-                        <ChessPieceSvg color="w" role="knight" set={ps.id} className="h-6 w-6" />
-                        <ChessPieceSvg color="b" role="queen" set={ps.id} className="-ml-1.5 h-6 w-6" />
+                      <div className="flex shrink-0 overflow-hidden rounded-[2px] border border-[var(--sh-border-subtle)]">
+                        <div
+                          className="flex h-7 w-7 items-center justify-center"
+                          style={{ backgroundColor: activeBoardMeta.light }}
+                        >
+                          <ChessPieceSvg color="w" role="king" set={ps.id} className="h-6 w-6" />
+                        </div>
+                        <div
+                          className="flex h-7 w-7 items-center justify-center"
+                          style={{ backgroundColor: activeBoardMeta.dark }}
+                        >
+                          <ChessPieceSvg color="b" role="knight" set={ps.id} className="h-6 w-6" />
+                        </div>
                       </div>
                       <div className="min-w-0">
                         <div className="truncate text-[11px] font-medium text-sh-primary">
@@ -873,8 +1012,99 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                 </div>
               </div>
 
+              {/* Downloaded Piece Sets (Download Hub) */}
+              <div
+                data-testid="theme-studio-installed-hub-pieces"
+                className="rounded-[var(--sh-radius-card,4px)] border border-sh-border-subtle bg-sh-subtle p-3.5 space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-[10.5px] font-semibold tracking-wider text-sh-accent-text uppercase">
+                    {isNl
+                      ? `Gedownloade stukkensets (${installedHubSets.length})`
+                      : `Downloaded Piece Sets (${installedHubSets.length})`}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      window.dispatchEvent(new CustomEvent('shamata:open-download-hub-pieces'));
+                      onClose();
+                    }}
+                    className="btn-ghost rounded-[var(--sh-radius-btn,3px)] px-2 py-0.5 text-[10px] font-medium text-sh-accent-text hover:bg-[var(--sh-bg-elevated)]"
+                  >
+                    {isNl ? 'Open Hub…' : 'Open Hub…'}
+                  </button>
+                </div>
+                {installedHubSets.length === 0 ? (
+                  <p className="text-[10.5px] text-sh-muted">
+                    {isNl
+                      ? 'Sets die je via Download Hub installeert (bijv. Merida, cburnett, Maestro) verschijnen hier automatisch.'
+                      : 'Sets installed from Download Hub (e.g. Merida, cburnett, Maestro) appear here automatically.'}
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2">
+                    {installedHubSets.map((hs) => {
+                      const hubKey = `hub:${hs.id}` as PieceSetId;
+                      const selected = pieceSet === hubKey;
+                      return (
+                        <button
+                          key={hs.id}
+                          type="button"
+                          data-testid={`theme-studio-hub-piece-${hs.id}`}
+                          onClick={() => {
+                            requestHubPieceImages(hs.id);
+                            onChangePieceSet(hubKey);
+                          }}
+                          className={`flex items-center gap-2 rounded-[var(--sh-radius-card,4px)] border px-2 py-2 text-left transition ${
+                            selected
+                              ? 'border-sh-accent bg-[var(--sh-bg-elevated)]'
+                              : 'border-sh-border-subtle bg-[var(--sh-bg-panel)] hover:border-sh-border-strong'
+                          }`}
+                        >
+                          <div className="flex shrink-0 overflow-hidden rounded-[2px] border border-[var(--sh-border-subtle)]">
+                            <div
+                              className="flex h-7 w-7 items-center justify-center p-0.5"
+                              style={{ backgroundColor: activeBoardMeta.light }}
+                            >
+                              {hs.previews?.wK && (
+                                <img
+                                  src={hs.previews.wK}
+                                  alt=""
+                                  draggable={false}
+                                  className="h-full w-full object-contain"
+                                />
+                              )}
+                            </div>
+                            <div
+                              className="flex h-7 w-7 items-center justify-center p-0.5"
+                              style={{ backgroundColor: activeBoardMeta.dark }}
+                            >
+                              {hs.previews?.bN && (
+                                <img
+                                  src={hs.previews.bN}
+                                  alt=""
+                                  draggable={false}
+                                  className="h-full w-full object-contain"
+                                />
+                              )}
+                            </div>
+                          </div>
+                          <div className="min-w-0">
+                            <div className="truncate text-[11px] font-medium text-sh-primary">
+                              {hs.name}
+                            </div>
+                            <div className="truncate text-[9.5px] text-sh-muted">
+                              {getShortLicenseBadge(hs.license)}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
               {/* Scale & Shadow */}
-              <div className="rounded-xl border border-sh-border-subtle bg-sh-subtle p-3.5 space-y-3">
+              <div className="rounded-[var(--sh-radius-card,4px)] border border-sh-border-subtle bg-sh-subtle p-3.5 space-y-3">
                 <label className="block space-y-1">
                   <div className="flex justify-between text-[11px] text-sh-secondary">
                     <span>{isNl ? 'Stukgrootte' : 'Piece Scale'}</span>
@@ -917,6 +1147,190 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                     ))}
                   </div>
                 </div>
+              </div>
+
+              {/* Export Piece Set Selector (PDF, Coach Worksheet & Museum Card) */}
+              <div className="rounded-[var(--sh-radius-card,4px)] border border-sh-border-subtle bg-sh-subtle p-3.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-[10.5px] font-semibold tracking-wider text-sh-accent-text uppercase">
+                    {isNl ? 'Export-stukkenset (Print & PDF)' : 'Export Piece Set (Print & PDF)'}
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="export-piece-add-folder-btn"
+                    onClick={async () => {
+                      if (!window.shamata?.importPieceSetFolder) {
+                        flashStatus(
+                          isNl ? 'Alleen beschikbaar in desktop-app' : 'Desktop app required for folder import'
+                        );
+                        return;
+                      }
+                      const res = await window.shamata.importPieceSetFolder();
+                      if (res.canceled) return;
+                      if (res.error || !res.images) {
+                        flashStatus(res.error ?? (isNl ? 'Import mislukt' : 'Import failed'));
+                        return;
+                      }
+                      const saved = addCustomExportPieceSet(res.name ?? 'Custom Export', res.images);
+                      if (!saved) {
+                        flashStatus(isNl ? 'Geen geldige stukken gevonden' : 'No valid piece images found');
+                        return;
+                      }
+                      setCustomExportSets(loadCustomExportPieceSets());
+                      setExportPieceStyleState(saved.id);
+                      flashStatus(
+                        isNl
+                          ? `Exportstukken toegevoegd: ${saved.name}`
+                          : `Added export pieces: ${saved.name}`
+                      );
+                    }}
+                    className="btn-ghost rounded-[var(--sh-radius-btn,3px)] border border-sh-border-strong bg-[var(--sh-bg-panel)] px-2 py-0.5 text-[10px] font-medium text-sh-accent-text hover:border-sh-accent"
+                  >
+                    {isNl ? '+ Map…' : '+ Add Folder…'}
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {EXPORT_PIECE_STYLES.map((opt) => {
+                    const selected = exportPieceStyle === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        data-testid={`export-piece-style-${opt.id}`}
+                        onClick={() => {
+                          setExportPieceStyle(opt.id);
+                          setExportPieceStyleState(opt.id);
+                          flashStatus(
+                            isNl
+                              ? `Exportstukken: ${opt.nameNl}`
+                              : `Export pieces: ${opt.name}`
+                          );
+                        }}
+                        className={`flex items-center gap-2 rounded-[var(--sh-radius-btn,3px)] border p-2 text-left transition ${
+                          selected
+                            ? 'border-sh-accent bg-[var(--sh-bg-elevated)] text-sh-primary'
+                            : 'border-sh-border-subtle bg-[var(--sh-bg-panel)] text-sh-secondary hover:border-sh-border-strong'
+                        }`}
+                      >
+                        <div
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border p-0.5"
+                          style={{ backgroundColor: '#FAF6F0', borderColor: '#C9BFB0' }}
+                        >
+                          <ChessPieceSvg color="b" role="knight" set={opt.id} className="h-full w-full" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="truncate text-[11px] font-semibold">
+                            {isNl ? opt.nameNl : opt.name}
+                          </div>
+                          <div className="truncate text-[9.5px] text-sh-muted">
+                            {isNl ? opt.subtitleNl : opt.subtitleEn}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                  {customExportSets.map((cs) => {
+                    const selected = exportPieceStyle === cs.id;
+                    const previewUri = cs.images.bN || cs.images.wK;
+                    return (
+                      <div
+                        key={cs.id}
+                        className={`flex items-center gap-1 rounded-[var(--sh-radius-btn,3px)] border p-1.5 transition ${
+                          selected
+                            ? 'border-sh-accent bg-[var(--sh-bg-elevated)] text-sh-primary'
+                            : 'border-sh-border-subtle bg-[var(--sh-bg-panel)] text-sh-secondary hover:border-sh-border-strong'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          data-testid={`export-piece-style-${cs.id}`}
+                          onClick={() => {
+                            setExportPieceStyle(cs.id);
+                            setExportPieceStyleState(cs.id);
+                            flashStatus(
+                              isNl
+                                ? `Exportstukken: ${cs.name}`
+                                : `Export pieces: ${cs.name}`
+                            );
+                          }}
+                          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                        >
+                          <div
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border p-0.5"
+                            style={{ backgroundColor: '#FAF6F0', borderColor: '#C9BFB0' }}
+                          >
+                            {previewUri && (
+                              <img
+                                src={previewUri}
+                                alt=""
+                                draggable={false}
+                                className="h-full w-full object-contain"
+                              />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="truncate text-[11px] font-semibold">{cs.name}</div>
+                            <div className="truncate text-[9.5px] text-sh-muted">
+                              {isNl ? 'Eigen export' : 'Custom export'}
+                            </div>
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={isNl ? `Verwijder ${cs.name}` : `Remove ${cs.name}`}
+                          onClick={() => {
+                            removeCustomExportPieceSet(cs.id);
+                            setCustomExportSets(loadCustomExportPieceSets());
+                            setExportPieceStyleState(getExportPieceStyle());
+                          }}
+                          className="shrink-0 rounded p-1 text-sh-muted hover:bg-sh-danger-bg hover:text-sh-danger"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+                {(() => {
+                  const promotable = installedHubSets.filter(
+                    (hs) => !customExportSets.some((cs) => cs.id === `custom:hub-${hs.id}`)
+                  );
+                  if (promotable.length === 0) return null;
+                  return (
+                    <div className="flex flex-wrap items-center gap-1.5 border-t border-sh-border-subtle pt-2">
+                      <span className="text-[10px] text-sh-muted">
+                        {isNl ? 'Toevoegen uit Download Hub:' : 'Add from Download Hub:'}
+                      </span>
+                      {promotable.map((hs) => (
+                        <button
+                          key={hs.id}
+                          type="button"
+                          data-testid={`export-piece-promote-hub-${hs.id}`}
+                          onClick={async () => {
+                            if (!window.shamata?.hubLoadPieceSet) return;
+                            const res = await window.shamata.hubLoadPieceSet(hs.id);
+                            if (!res?.ok || !res.images) {
+                              flashStatus(res?.error ?? (isNl ? 'Laden mislukt' : 'Load failed'));
+                              return;
+                            }
+                            const saved = addCustomExportPieceSet(hs.name, res.images, `hub-${hs.id}`);
+                            if (!saved) return;
+                            setCustomExportSets(loadCustomExportPieceSets());
+                            setExportPieceStyleState(saved.id);
+                            flashStatus(
+                              isNl
+                                ? `Exportstukken toegevoegd: ${saved.name}`
+                                : `Added export pieces: ${saved.name}`
+                            );
+                          }}
+                          className="rounded-[var(--sh-radius-btn,3px)] border border-sh-border-subtle bg-[var(--sh-bg-panel)] px-2 py-0.5 text-[10px] font-medium text-sh-secondary transition hover:border-sh-accent hover:text-sh-primary"
+                        >
+                          + {hs.name}
+                        </button>
+                      ))}
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Custom Piece Color Pickers & Local Import */}

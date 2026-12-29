@@ -1,14 +1,20 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
+  Copy,
   Download,
   ExternalLink,
   RefreshCw,
   Sparkles,
   X,
 } from 'lucide-react';
+import { t } from '../core/i18n';
 import type { LanguageId } from '../types/chess';
+import { Button } from './ui/Button';
+import { ModalShell } from './ui/ModalShell';
+import { SafeMarkdown } from './ui/SafeMarkdown';
 
 export type UpdateInfo = Awaited<
   ReturnType<NonNullable<Window['shamata']>['updaterCheck']>
@@ -28,6 +34,8 @@ function formatBytes(bytes: number | null): string {
   return `${mb.toFixed(1)} MB`;
 }
 
+const MAC_XATTR_COMMAND = 'xattr -cr /Applications/Shamata.app';
+
 export const UpdateModal: React.FC<UpdateModalProps> = ({
   open,
   lang,
@@ -35,16 +43,27 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
   onClose,
   onUpdateInfoChange,
 }) => {
-  const isNl = lang === 'nl';
   const [info, setInfo] = useState<UpdateInfo | null>(initialInfo);
   const [checking, setChecking] = useState(false);
   const [installing, setInstalling] = useState(false);
+  const [notesTruncated, setNotesTruncated] = useState(false);
+  const [copiedCmd, setCopiedCmd] = useState(false);
   const [progress, setProgress] = useState<{
     status: string;
     percent: number;
     message: string;
   } | null>(null);
   const [installError, setInstallError] = useState<string | null>(null);
+
+  const platformName =
+    (typeof window !== 'undefined' && window.shamata?.platform) ||
+    (typeof navigator !== 'undefined' && /mac/i.test(navigator.platform)
+      ? 'darwin'
+      : typeof navigator !== 'undefined' && /linux/i.test(navigator.platform)
+        ? 'linux'
+        : 'win32');
+  const isMac = platformName === 'darwin';
+  const isLinux = platformName === 'linux';
 
   useEffect(() => {
     setInfo(initialInfo);
@@ -61,7 +80,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
     });
   }, [open]);
 
-  const handleCheck = async () => {
+  const handleCheck = useCallback(async () => {
     if (!window.shamata?.updaterCheck) return;
     setChecking(true);
     setInstallError(null);
@@ -72,14 +91,21 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
     } finally {
       setChecking(false);
     }
-  };
+  }, [onUpdateInfoChange]);
 
   useEffect(() => {
     if (open && !info && !checking) {
       void handleCheck();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open, info, checking, handleCheck]);
+
+  const openExternal = useCallback((url: string) => {
+    if (window.shamata?.openExternalHttps) {
+      void window.shamata.openExternalHttps(url);
+    } else if (window.shamata?.updaterOpenReleasePage) {
+      void window.shamata.updaterOpenReleasePage(url);
+    }
+  }, []);
 
   if (!open) return null;
 
@@ -90,7 +116,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
     setProgress({
       status: 'downloading',
       percent: 0,
-      message: isNl ? 'Update downloaden...' : 'Downloading update...',
+      message: t(lang, 'updaterDownloading'),
     });
     const res = await window.shamata.updaterInstall({
       downloadUrl: info.downloadUrl,
@@ -98,7 +124,30 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
     });
     if (!res.ok) {
       setInstalling(false);
-      setInstallError(res.error || (isNl ? 'Update mislukt.' : 'Update failed.'));
+      setInstallError(res.error || t(lang, 'updaterFailed'));
+    }
+  };
+
+  const handleCancelDownload = async () => {
+    try {
+      await window.shamata?.updaterCancelDownload?.();
+    } finally {
+      setInstalling(false);
+      setProgress(null);
+    }
+  };
+
+  const handleCopyMacCmd = async () => {
+    try {
+      if (window.shamata?.copyText) {
+        await window.shamata.copyText(MAC_XATTR_COMMAND);
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(MAC_XATTR_COMMAND);
+      }
+      setCopiedCmd(true);
+      setTimeout(() => setCopiedCmd(false), 1800);
+    } catch {
+      // ignore clipboard errors
     }
   };
 
@@ -110,179 +159,237 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
       info?.platformSupported
   );
 
+  const primaryDownloadUrl = info?.downloadUrl || info?.htmlUrl || '';
+
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !installing) onClose();
-      }}
-    >
-      <div className="flex w-full max-w-lg flex-col overflow-hidden rounded-xl border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-primary)] shadow-2xl">
-        <div className="flex items-center justify-between border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] px-5 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <Sparkles className="h-4 w-4 text-sh-accent-text" />
-            <h2 className="text-sm font-semibold tracking-wide">
-              {isNl ? 'Shamata Software-update' : 'Shamata Software Update'}
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={installing}
-            className="rounded p-1 text-[var(--sh-text-muted)] transition hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)] disabled:opacity-40"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <div className="space-y-4 p-5 text-xs">
-          {checking && !info ? (
-            <div className="flex items-center gap-2.5 py-6 text-[var(--sh-text-secondary)]">
-              <RefreshCw className="h-4 w-4 animate-spin text-sh-accent-text" />
-              <span>
-                {isNl ? 'Controleren op nieuwe versies op GitHub...' : 'Checking GitHub for updates...'}
-              </span>
-            </div>
-          ) : info ? (
-            <>
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] p-3">
-                  <div className="text-[10px] font-semibold text-[var(--sh-text-muted)] uppercase">
-                    {isNl ? 'Huidige versie' : 'Current Version'}
-                  </div>
-                  <div className="mt-1 font-mono text-base font-bold text-[var(--sh-text-primary)]">
-                    v{info.currentVersion}
-                  </div>
-                </div>
-                <div className="rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] p-3">
-                  <div className="text-[10px] font-semibold text-[var(--sh-text-muted)] uppercase">
-                    {isNl ? 'Nieuwste versie' : 'Latest Version'}
-                  </div>
-                  <div className="mt-1 flex items-center gap-2 font-mono text-base font-bold text-[#EBC288]">
-                    <span>v{info.latestVersion}</span>
-                    {info.updateAvailable ? (
-                      <span className="rounded-[2px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 font-sans text-[9px] font-semibold text-[var(--sh-accent-text,#9A6C2B)] uppercase">
-                        {isNl ? 'Nieuw' : 'New'}
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-              </div>
-
-              {info.error ? (
-                <div className="flex items-start gap-2 rounded-[3px] border border-[var(--sh-status-danger-border)] bg-[var(--sh-status-danger-bg)] p-3 text-[var(--sh-status-danger)]">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <div>
-                    <div className="font-semibold">
-                      {isNl ? 'Kan updateserver niet bereiken' : 'Could not reach update server'}
-                    </div>
-                    <div className="mt-0.5 text-[11px] opacity-90">{info.error}</div>
-                  </div>
-                </div>
-              ) : info.updateAvailable ? (
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between text-[11px] text-[var(--sh-text-secondary)]">
-                    <span className="font-semibold text-[var(--sh-text-primary)]">{info.releaseName}</span>
-                    {info.assetSize ? (
-                      <span className="font-mono text-[var(--sh-text-muted)]">{formatBytes(info.assetSize)}</span>
-                    ) : null}
-                  </div>
-                  {info.releaseNotes ? (
-                    <div className="max-h-44 overflow-y-auto rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] p-3 whitespace-pre-wrap text-[11.5px] leading-relaxed text-[var(--sh-text-secondary)]">
-                      {info.releaseNotes}
-                    </div>
-                  ) : null}
-                </div>
-              ) : (
-                <div className="flex items-center gap-2.5 rounded-[3px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] p-3 text-[var(--sh-text-primary)]">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--sh-accent-text,#9A6C2B)]" />
-                  <span>
-                    {isNl
-                      ? 'Je gebruikt al de nieuwste versie van Shamata.'
-                      : 'You are already running the latest version of Shamata.'}
-                  </span>
-                </div>
-              )}
-
-              {info.updateAvailable && !info.isPackaged && (
-                <div className="rounded-[3px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] p-2.5 text-[11px] text-[var(--sh-text-secondary)]">
-                  {isNl
-                    ? 'Automatisch installeren is alleen beschikbaar in de gebouwde app (Shamata.exe), niet in de ontwikkelomgeving.'
-                    : 'Automatic in-app installation is only available in the packaged app (Shamata.exe), not in dev mode.'}
-                </div>
-              )}
-
-              {progress && (
-                <div className="space-y-1.5 rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] p-3">
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-[#EBC288]">{progress.message}</span>
-                    <span className="font-mono text-[var(--sh-text-muted)]">{progress.percent}%</span>
-                  </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-[1px] bg-[var(--sh-bg-elevated)]">
-                    <div
-                      className="h-full rounded-[1px] bg-[var(--sh-accent-text,#9A6C2B)] transition-all duration-200"
-                      style={{ width: `${Math.max(4, progress.percent)}%` }}
-                    />
-                  </div>
-                </div>
-              )}
-
-              {installError && (
-                <div className="flex items-start gap-2 rounded-[3px] border border-[var(--sh-status-danger-border)] bg-[var(--sh-status-danger-bg)] p-2.5 text-[11px] text-[var(--sh-status-danger)]">
-                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  <span>{installError}</span>
-                </div>
-              )}
-            </>
-          ) : null}
-        </div>
-
-        <div className="flex items-center justify-between border-t border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] px-5 py-3">
+    <ModalShell
+      open={open}
+      title={t(lang, 'updaterTitle')}
+      icon={<Sparkles className="h-4 w-4 text-[var(--sh-accent-text)]" />}
+      ariaLabel={t(lang, 'updaterTitle')}
+      testId="update-modal"
+      maxWidthClass="max-w-xl"
+      disableClose={installing}
+      onClose={onClose}
+      footer={
+        <div className="flex w-full items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleCheck}
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void handleCheck()}
               disabled={checking || installing}
-              className="flex items-center gap-1.5 rounded-md border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--sh-text-secondary)] transition hover:border-[#C99A5B]/60 hover:text-[var(--sh-text-primary)] disabled:opacity-40"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${checking ? 'animate-spin' : ''}`} />
-              <span>{isNl ? 'Opnieuw controleren' : 'Check Again'}</span>
-            </button>
+              <span>{t(lang, 'updaterCheckAgain')}</span>
+            </Button>
             {info?.htmlUrl && (
-              <button
-                type="button"
-                onClick={() => window.shamata?.updaterOpenReleasePage(info.htmlUrl)}
-                className="flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs text-[var(--sh-text-muted)] transition hover:text-[var(--sh-text-primary)]"
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => openExternal(info.htmlUrl)}
               >
                 <ExternalLink className="h-3.5 w-3.5" />
-                <span>GitHub</span>
-              </button>
+                <span>{t(lang, 'updaterOpenReleasePage')}</span>
+              </Button>
             )}
           </div>
-
           <div className="flex items-center gap-2">
-            {canAutoInstall && (
-              <button
-                type="button"
-                onClick={handleInstall}
-                disabled={installing}
-                className="flex items-center gap-1.5 rounded-md bg-[#C99A5B] px-3.5 py-1.5 text-xs font-semibold text-[#161514] transition hover:bg-[#D8AC6E] disabled:opacity-50"
+            {installing && progress?.status === 'downloading' ? (
+              <Button
+                variant="danger"
+                size="sm"
+                data-testid="updater-cancel-btn"
+                onClick={() => void handleCancelDownload()}
+              >
+                <X className="h-3.5 w-3.5" />
+                <span>{t(lang, 'updaterCancelDownload')}</span>
+              </Button>
+            ) : canAutoInstall ? (
+              <Button
+                variant="primary"
+                size="sm"
+                data-testid="updater-install-btn"
+                onClick={() => void handleInstall()}
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>{t(lang, 'updaterInstallNow')}</span>
+              </Button>
+            ) : info?.updateAvailable && primaryDownloadUrl && (isLinux || isMac) ? (
+              <Button
+                variant="primary"
+                size="sm"
+                data-testid="updater-os-download-btn"
+                onClick={() => openExternal(primaryDownloadUrl)}
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>
-                  {installing
-                    ? isNl
-                      ? 'Bezig met updaten...'
-                      : 'Updating...'
-                    : isNl
-                      ? 'Download & Installeer'
-                      : 'Download & Install'}
+                  {isMac ? t(lang, 'updaterDownloadMac') : t(lang, 'updaterDownloadLinux')}
                 </span>
-              </button>
-            )}
+              </Button>
+            ) : null}
           </div>
         </div>
+      }
+    >
+      <div className="space-y-4 p-5 text-xs">
+        {checking && !info ? (
+          <div className="flex items-center gap-2.5 py-6 text-[var(--sh-text-secondary)]">
+            <RefreshCw className="h-4 w-4 animate-spin text-[var(--sh-accent-text)]" />
+            <span>{t(lang, 'updaterChecking')}</span>
+          </div>
+        ) : info ? (
+          <>
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="rounded-[var(--sh-radius-card,4px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] p-3">
+                <div className="text-[10px] font-semibold tracking-wide text-[var(--sh-text-muted)] uppercase">
+                  {t(lang, 'updaterCurrentVersion')}
+                </div>
+                <div className="mt-1 font-mono text-base font-bold text-[var(--sh-text-primary)] tabular-nums">
+                  v{info.currentVersion}
+                </div>
+              </div>
+              <div className="rounded-[var(--sh-radius-card,4px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] p-3">
+                <div className="text-[10px] font-semibold tracking-wide text-[var(--sh-text-muted)] uppercase">
+                  {t(lang, 'updaterLatestVersion')}
+                </div>
+                <div className="mt-1 flex items-center gap-2 font-mono text-base font-bold text-[var(--sh-accent-text)] tabular-nums">
+                  <span>v{info.latestVersion}</span>
+                  {info.updateAvailable ? (
+                    <span className="rounded-[2px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 font-sans text-[9px] font-semibold text-[var(--sh-accent-text)] uppercase">
+                      {t(lang, 'updaterNewBadge')}
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+
+            {info.error ? (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-[var(--sh-radius-btn,3px)] border border-[var(--sh-status-danger-border)] bg-[var(--sh-status-danger-bg)] p-3 text-[var(--sh-status-danger)]"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <div>
+                  <div className="font-semibold">{t(lang, 'updaterServerError')}</div>
+                  <div className="mt-0.5 text-[11px] opacity-90">{info.error}</div>
+                </div>
+              </div>
+            ) : info.updateAvailable ? (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--sh-text-secondary)]">
+                  <span className="truncate font-semibold text-[var(--sh-text-primary)]">
+                    {info.releaseName}
+                  </span>
+                  {info.assetSize ? (
+                    <span className="shrink-0 font-mono text-[var(--sh-text-muted)] tabular-nums">
+                      {formatBytes(info.assetSize)}
+                    </span>
+                  ) : null}
+                </div>
+
+                {info.releaseNotes ? (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-[10px] font-semibold tracking-wide text-[var(--sh-text-muted)] uppercase">
+                      <span>{t(lang, 'updaterReleaseNotesLabel')}</span>
+                      {notesTruncated && info.htmlUrl && (
+                        <button
+                          type="button"
+                          onClick={() => openExternal(info.htmlUrl)}
+                          className="inline-flex items-center gap-1 font-normal normal-case text-[var(--sh-accent-text)] underline underline-offset-2"
+                        >
+                          <span>{t(lang, 'updaterViewFullNotes')}</span>
+                          <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                    <div
+                      tabIndex={0}
+                      role="region"
+                      aria-label={t(lang, 'updaterReleaseNotesLabel')}
+                      data-testid="update-release-notes-region"
+                      className="max-h-[min(16rem,42vh)] overflow-y-auto rounded-[var(--sh-radius-card,4px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] p-3.5 focus-visible:outline-2"
+                    >
+                      <SafeMarkdown
+                        markdown={info.releaseNotes}
+                        opensInBrowserLabel={t(lang, 'updaterOpensInBrowser')}
+                        onOpenExternal={openExternal}
+                        onTruncatedDetected={setNotesTruncated}
+                      />
+                    </div>
+                  </div>
+                ) : null}
+
+                {isMac && (
+                  <div className="space-y-1.5 rounded-[var(--sh-radius-card,4px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] p-3 text-[11px] text-[var(--sh-text-secondary)]">
+                    <p>{t(lang, 'updaterMacCommunityHint')}</p>
+                    <div className="flex items-center justify-between gap-2 rounded-[var(--sh-radius-btn,3px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 font-mono text-[10.5px] text-[var(--sh-text-primary)]">
+                      <code className="min-w-0 truncate">{MAC_XATTR_COMMAND}</code>
+                      <Button variant="ghost" size="xs" onClick={() => void handleCopyMacCmd()}>
+                        {copiedCmd ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                        <span>{copiedCmd ? t(lang, 'updaterCopiedCommand') : t(lang, 'updaterCopyCommand')}</span>
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {isLinux && (
+                  <div className="rounded-[var(--sh-radius-card,4px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] p-2.5 text-[11px] text-[var(--sh-text-secondary)]">
+                    {t(lang, 'updaterLinuxHint')}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="flex items-center gap-2.5 rounded-[var(--sh-radius-btn,3px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] p-3 text-[var(--sh-text-primary)]">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--sh-accent-text)]" />
+                <span>{t(lang, 'updaterUpToDate')}</span>
+              </div>
+            )}
+
+            {info.updateAvailable && !info.isPackaged && (
+              <div className="rounded-[var(--sh-radius-btn,3px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] p-2.5 text-[11px] text-[var(--sh-text-secondary)]">
+                {t(lang, 'updaterDevNotice')}
+              </div>
+            )}
+
+            {progress && (
+              <div
+                aria-live="polite"
+                className="space-y-1.5 rounded-[var(--sh-radius-card,4px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] p-3"
+              >
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-[var(--sh-accent-text)]">{progress.message}</span>
+                  <span className="font-mono text-[var(--sh-text-muted)] tabular-nums">
+                    {progress.percent}%
+                  </span>
+                </div>
+                <div
+                  role="progressbar"
+                  aria-valuenow={progress.percent}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  className="h-1.5 w-full overflow-hidden rounded-[1px] bg-[var(--sh-bg-elevated)]"
+                >
+                  <div
+                    className="h-full rounded-[1px] bg-[var(--sh-accent-text)] transition-all duration-200"
+                    style={{ width: `${Math.max(4, progress.percent)}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {installError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-[var(--sh-radius-btn,3px)] border border-[var(--sh-status-danger-border)] bg-[var(--sh-status-danger-bg)] p-2.5 text-[11px] text-[var(--sh-status-danger)]"
+              >
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>{installError}</span>
+              </div>
+            )}
+          </>
+        ) : null}
       </div>
-    </div>
+    </ModalShell>
   );
 };

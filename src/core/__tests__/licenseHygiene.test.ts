@@ -71,6 +71,31 @@ describe('Shamata v2.2 — Third-Party License & Clean-Room Hygiene Gate', () =>
     expect(licensesDoc).toContain('alstrup/chesslink');
   });
 
+  it('enforces Zero-Hotlink Guard: zero external chess piece CDNs or hotlink packages', () => {
+    const pkgText = fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8');
+    const hotlinkPkg = ['@ultra', 'chess/pieces'].join('');
+    const hotlinkCdn = ['images.', 'chesscomfiles', '.com'].join('');
+    expect(pkgText, 'Forbidden hotlinking piece package in package.json').not.toContain(hotlinkPkg);
+
+    const files = [
+      ...walkFiles(path.join(REPO_ROOT, 'src')),
+      ...walkFiles(path.join(REPO_ROOT, 'electron')),
+    ];
+    for (const fp of files) {
+      const content = fs.readFileSync(fp, 'utf8');
+      expect(content, `External piece CDN hotlink in ${fp}`).not.toContain(hotlinkCdn);
+      expect(content, `Forbidden hotlinking package reference in ${fp}`).not.toContain(hotlinkPkg);
+    }
+
+    // Renderer (src/) must never reference raw.githubusercontent.com or lichess1.org directly
+    const rendererFiles = walkFiles(path.join(REPO_ROOT, 'src'));
+    const rawHostRe = /\b(?:raw\.githubusercontent\.com|lichess1\.org)\b/i;
+    for (const fp of rendererFiles) {
+      const content = fs.readFileSync(fp, 'utf8');
+      expect(content, `Direct external asset URL in renderer ${fp}`).not.toMatch(rawHostRe);
+    }
+  });
+
   it('scans src/ and electron/ for zero GPL E-Board markers and zero trademark violations', () => {
     const files = [
       ...walkFiles(path.join(REPO_ROOT, 'src')),

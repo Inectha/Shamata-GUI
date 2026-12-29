@@ -5,8 +5,10 @@ import type {
   ShamataStudioCandidate,
   ShamataStudioReport,
 } from '../types/chess';
-import { getPositionFromFen, playUciOnFen, uciPvToSan } from './chessRules';
+import { createNullMoveFen, getPositionFromFen, playUciOnFen, uciPvToSan } from './chessRules';
+import { detectTacticalMotifs, getMotifBadgeLabel } from './motifTagger';
 import { analyzePositionTelemetry } from './positionTelemetry';
+import { normalizePieceEvalSurplus, type PieceImpactBadge } from './pieceImpact';
 
 export type CandidateBadgeKind = 'engine' | 'human' | 'both' | 'unbadged';
 
@@ -28,12 +30,18 @@ export interface TranslatedCandidateStory {
   badgeKind: CandidateBadgeKind;
   multiPvRank: number | null;
   isHumanMove: boolean;
+  motifTags?: string[];
 }
 
 export interface ShamataMoveStory {
   headline: string;
   practicalSummary: string;
   choiceSummary: string;
+  threatNote?: string | null;
+  pieceImpactSummary?: string | null;
+  pieceImpactBadges?: PieceImpactBadge[];
+  positionSignals?: string[];
+  sideToMove?: 'w' | 'b';
   candidateStories: TranslatedCandidateStory[];
 }
 
@@ -315,6 +323,128 @@ function translateEngineReason(
   return solidFallbacks[candidateIndex % solidFallbacks.length];
 }
 
+function inspectCandidatePvConsequences(
+  fen: string,
+  rawPv: string[],
+  isNl: boolean
+): { notes: string[]; motifTags: string[] } {
+  const notes: string[] = [];
+  const motifTags: string[] = [];
+  const lang: LanguageId = isNl ? 'nl' : 'en';
+  if (!rawPv || rawPv.length < 2) return { notes, motifTags };
+
+  const startPos = getPositionFromFen(fen);
+  if (!startPos) return { notes, motifTags };
+  const moverColor = startPos.turn;
+  const matVal: Record<string, number> = { pawn: 1, knight: 3, bishop: 3, rook: 5, queen: 9 };
+  const countMat = (f: string) => {
+    const p = getPositionFromFen(f);
+    if (!p) return 0;
+    let t = 0;
+    for (const sq of p.board.occupied) {
+      const pc = p.board.get(sq);
+      if (!pc || pc.role === 'king') continue;
+      t += pc.color === moverColor ? matVal[pc.role] ?? 0 : -(matVal[pc.role] ?? 0);
+    }
+    return t;
+  };
+  const hasQueen = (f: string) => {
+    const p = getPositionFromFen(f);
+    if (!p) return false;
+    for (const sq of p.board.occupied) {
+      if (p.board.get(sq)?.role === 'queen') return true;
+    }
+    return false;
+  };
+
+  const motifs = detectTacticalMotifs(fen, rawPv.slice(0, 6));
+  const nonQuiet = motifs.filter((m) => m.id !== 'quietMove');
+  for (const m of nonQuiet.slice(0, 2)) {
+    motifTags.push(getMotifBadgeLabel(m.id, lang));
+  }
+  if (nonQuiet.length > 0) {
+    const lead = nonQuiet[0];
+    const lbl = getMotifBadgeLabel(lead.id, lang).toLowerCase();
+    const targets = lead.targetSquares.slice(0, 2).join('/');
+    notes.push(
+      isNl
+        ? `bevat een ${lbl}${targets ? ` richting ${targets}` : ''} binnen de variant`
+        : `features a ${lbl}${targets ? ` targeting ${targets}` : ''} along the line`
+    );
+  }
+
+  let curFen = fen;
+  let plies = 0;
+  for (const uci of rawPv.slice(0, 6)) {
+    const res = playUciOnFen(curFen, uci);
+    if (!res) break;
+    curFen = res.fen;
+    plies += 1;
+  }
+  if (plies >= 2) {
+    const matDelta = countMat(curFen) - countMat(fen);
+    if (matDelta >= 1) {
+      const gainWord =
+        matDelta >= 8
+          ? isNl ? 'een dame' : 'a queen'
+          : matDelta >= 4
+            ? isNl ? 'een toren' : 'a rook'
+            : matDelta >= 3
+              ? isNl ? 'een stuk' : 'a piece'
+              : matDelta === 2
+                ? isNl ? 'de kwaliteit of twee pionnen' : 'the exchange or two pawns'
+                : isNl ? 'een pion' : 'a pawn';
+      notes.push(
+        isNl ? `verovert op termijn ${gainWord}` : `wins ${gainWord} along the forced line`
+      );
+    } else if (matDelta <= -1) {
+      const sacWord =
+        matDelta <= -4
+          ? isNl ? 'materiaal/kwaliteit' : 'heavy material'
+          : matDelta <= -3
+            ? isNl ? 'een stuk' : 'a piece'
+            : isNl ? 'een pion' : 'a pawn';
+      notes.push(
+        isNl
+          ? `offert ${sacWord} voor dynamische compensatie`
+          : `sacrifices ${sacWord} for dynamic compensation`
+      );
+    }
+
+    const startTel = analyzePositionTelemetry(fen, lang);
+    const endTel = analyzePositionTelemetry(curFen, lang);
+    if (startTel && endTel) {
+      const prevPassed = new Set(
+        moverColor === 'white' ? startTel.pawns.whitePassed : startTel.pawns.blackPassed
+      );
+      const newPassed = (
+        moverColor === 'white' ? endTel.pawns.whitePassed : endTel.pawns.blackPassed
+      ).filter((sq) => !prevPassed.has(sq));
+      if (newPassed.length > 0 && notes.length < 2) {
+        notes.push(
+          isNl
+            ? `creëert een gevaarlijke vrijpion op ${newPassed[0]}`
+            : `creates a dangerous passed pawn on ${newPassed[0]}`
+        );
+      }
+      const hadBp = moverColor === 'white' ? startTel.bishopPair.white : startTel.bishopPair.black;
+      const keepsBp = moverColor === 'white' ? endTel.bishopPair.white : endTel.bishopPair.black;
+      if (!hadBp && keepsBp && notes.length < 2) {
+        notes.push(isNl ? 'verovert het loperpaar' : 'secures the bishop pair');
+      }
+    }
+
+    if (hasQueen(fen) && !hasQueen(curFen) && notes.length < 2) {
+      notes.push(
+        isNl
+          ? 'vereenvoudigt via dameruil naar een overzichtelijk eindspel'
+          : 'simplifies via queen trade into a cleaner endgame'
+      );
+    }
+  }
+  return { notes: notes.slice(0, 2), motifTags };
+}
+
 function describeCandidate(
   cand: ShamataStudioCandidate,
   candidateIndex: number,
@@ -322,7 +452,9 @@ function describeCandidate(
   isNl: boolean,
   badgeInfo: CandidateBoardBadgeInfo,
   reportDepth?: number,
-  pvLine?: PvLine
+  pvLine?: PvLine,
+  threatMove?: string,
+  totalCandidateRootNodes?: number
 ): TranslatedCandidateStory {
   const moveSan = toSan(fen, cand.move);
   const riskLevel: 'low' | 'medium' | 'high' =
@@ -374,9 +506,99 @@ function describeCandidate(
         : 'demands accurate follow-up moves with little margin for error'
     );
   }
+  if (
+    typeof cand.own_gap === 'number' &&
+    cand.own_gap >= 80 &&
+    (badgeInfo.multiPvRank === 1 || candidateIndex === 0)
+  ) {
+    extras.push(
+      isNl
+        ? 'enige volwaardige zet — alternatieven leveren direct veel voordeel in'
+        : 'only-move lifeline — alternatives drop off sharply'
+    );
+  }
+  if (typeof cand.volatility_cp === 'number' && cand.volatility_cp >= 70) {
+    extras.push(
+      isNl
+        ? 'sterk schommelende variant met grote evaluatiesprongen'
+        : 'highly volatile line with wide evaluation swings'
+    );
+  }
+  if (typeof cand.tension_cp === 'number' && cand.tension_cp >= 75) {
+    extras.push(
+      isNl
+        ? 'houdt hoge tactische spanning op het bord'
+        : 'maintains high tactical tension on the board'
+    );
+  }
+  if (
+    candidateIndex > 0 &&
+    totalCandidateRootNodes &&
+    totalCandidateRootNodes > 0 &&
+    (cand.root_nodes ?? 0) / totalCandidateRootNodes >= 0.35
+  ) {
+    extras.push(
+      isNl
+        ? 'trok opvallend veel rekentijd als serieus betwist alternatief'
+        : 'drew heavy search effort as a serious contested alternative'
+    );
+  }
+
+  // Deep 4–6 ply PV motif & consequence analysis (for both White and Black!)
+  const rawPv = pvLine?.uciMoves?.length ? pvLine.uciMoves : cand.pv ?? [];
+  const pvInsights = inspectCandidatePvConsequences(fen, rawPv, isNl);
+  const mergedMotifTags = [...pvInsights.motifTags];
+  const candThemeKey = (cand.theme ?? '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  if (candThemeKey && candThemeKey !== 'positional' && candThemeKey !== 'quiet') {
+    const mappedTheme = mapThemeClause(cand.theme, isNl);
+    if (
+      mappedTheme &&
+      !mergedMotifTags.some((existing) => existing.toLowerCase() === mappedTheme.toLowerCase())
+    ) {
+      mergedMotifTags.push(mappedTheme);
+    }
+  }
+  const finalMotifTags = mergedMotifTags.slice(0, 3);
+  for (const n of pvInsights.notes) {
+    if (!extras.some((ex) => ex.includes('dames') && n.includes('dameruil'))) {
+      extras.push(n);
+    }
+  }
+
+  // Neutralizing opponent's direct threat (prophylaxis)
+  if (threatMove && rawPv.length >= 1) {
+    const afterRes = playUciOnFen(fen, cand.move);
+    if (afterRes) {
+      const stillLegal = playUciOnFen(afterRes.fen, threatMove);
+      if (!stillLegal) {
+        extras.push(
+          isNl
+            ? 'schakelt de directe dreiging van de tegenstander uit'
+            : 'directly prevents the opponent’s immediate threat'
+        );
+      }
+    }
+  }
+
+  // Objective vs practical cp nuance
+  if (
+    typeof cand.obj_cp === 'number' &&
+    typeof cand.practical_cp === 'number' &&
+    Math.abs(cand.obj_cp - cand.practical_cp) >= 25
+  ) {
+    const gap = (Math.abs(cand.obj_cp - cand.practical_cp) / 100).toFixed(2);
+    extras.push(
+      cand.practical_cp > cand.obj_cp
+        ? isNl
+          ? `praktisch makkelijker te spelen (+${gap} bonus aan het bord)`
+          : `easier to handle over the board (+${gap} practical edge)`
+        : isNl
+          ? `vraagt extra rekenwerk (-${gap} praktisch t.o.v. objectief)`
+          : `demands extra precision (-${gap} practical vs. objective)`
+    );
+  }
 
   // Optional short concrete continuation preview (2-3 plies) when available
-  const rawPv = pvLine?.uciMoves?.length ? pvLine.uciMoves : cand.pv;
   const pvSans =
     rawPv && rawPv.length >= 2 ? uciPvToSan(fen, rawPv.slice(0, 3)).sanMoves : [];
   const pvHint =
@@ -399,9 +621,10 @@ function describeCandidate(
           ? 'Laag risico'
           : 'Low risk';
 
+  const visibleExtras = extras.slice(0, 3);
   const summary =
-    extras.length > 0
-      ? `${moveSan} ${reasonText}${pvHint}; ${extras.join(', ')}. ${riskText}.`
+    visibleExtras.length > 0
+      ? `${moveSan} ${reasonText}${pvHint}; ${visibleExtras.join(', ')}. ${riskText}.`
       : `${moveSan} ${reasonText}${pvHint}. ${riskText}.`;
 
   return {
@@ -411,6 +634,7 @@ function describeCandidate(
     riskScore: cand.risk,
     computerMove: cand.computer_move,
     summary,
+    ...(finalMotifTags.length > 0 ? { motifTags: finalMotifTags } : {}),
     ...badgeInfo,
   };
 }
@@ -492,6 +716,8 @@ function mapThemeClause(theme: string | undefined, isNl: boolean): string | null
   const map: Record<string, [string, string]> = {
     king_attack: ['Directe aanval op de koning', 'Direct king attack'],
     kingside_attack: ['Aanval op de koningsvleugel', 'Kingside attack'],
+    attack: ['Aanvalsspel op het bord', 'Attacking initiative'],
+    central_control: ['Centrumcontrole en ruimte', 'Central control and space'],
     tactical: ['Tactisch motief staat centraal', 'Concrete tactics dominate'],
     tactics: ['Tactisch motief staat centraal', 'Concrete tactics dominate'],
     endgame: ['Eindspeltechniek en activiteit', 'Endgame technique and king activity'],
@@ -503,6 +729,14 @@ function mapThemeClause(theme: string | undefined, isNl: boolean): string | null
     piece_activity: ['Actief stukkenspel voorop', 'Piece activity takes priority'],
     counterplay: ['Actief tegenspel zoeken', 'Seeking active counterplay'],
     center: ['Strijd om het centrum', 'Central tension and control'],
+    defense: ['Stevige verdediging en neutralisatie', 'Solid defense and neutralization'],
+    initiative: ['Initiatief en druk opbouwen', 'Building initiative and pressure'],
+    development: ['Snelle ontwikkeling en harmonie', 'Rapid development and harmony'],
+    structure: ['Pionnenstructuur als leidraad', 'Pawn structure guides the plan'],
+    sacrifice: ['Offer voor dynamische compensatie', 'Sacrifice for dynamic compensation'],
+    king_safety: ['Koningsveiligheid staat voorop', 'King safety takes priority'],
+    open_file: ['Strijd om de open lijn', 'Battle for the open file'],
+    exchange: ['Gunstige afruil of kwaliteit', 'Favorable exchange or trade'],
     material: ['Materiaalbalans beslist', 'Material balance is decisive'],
     quiet: ['Rustige, evenwichtige stelling', 'Quiet, balanced position'],
   };
@@ -513,6 +747,63 @@ function mapThemeClause(theme: string | undefined, isNl: boolean): string | null
   return null;
 }
 
+function mapSparringFocusLabel(focus: string | undefined, isNl: boolean): string | null {
+  if (!focus) return null;
+  const key = focus.trim().toLowerCase().replace(/[\s-]+/g, '_');
+  if (!key || key === 'normal' || key === 'default') return null;
+  const map: Record<string, [string, string]> = {
+    tactics: ['Tactiek', 'Tactics'],
+    tactical: ['Tactiek', 'Tactics'],
+    endgame: ['Eindspel', 'Endgame'],
+    endgames: ['Eindspel', 'Endgame'],
+    attack: ['Aanval', 'Attack'],
+    attacking: ['Aanval', 'Attack'],
+    defense: ['Verdediging', 'Defense'],
+    defensive: ['Verdediging', 'Defense'],
+    positional: ['Positioneel', 'Positional'],
+    opening: ['Opening', 'Opening'],
+    structure: ['Structuur', 'Structure'],
+    king_safety: ['Koningsveiligheid', 'King safety'],
+  };
+  if (map[key]) return isNl ? map[key][0] : map[key][1];
+  return focus;
+}
+
+function formatPieceBadgePhrase(badge: PieceImpactBadge, isNl: boolean): string {
+  const role = badge.piece.toLowerCase();
+  const isWhite = badge.color === 'w';
+  let name: string;
+  if (isNl) {
+    const colorWord = isWhite
+      ? role === 'n'
+        ? 'wit'
+        : 'witte'
+      : role === 'n'
+        ? 'zwart'
+        : 'zwarte';
+    const roleMap: Record<string, string> = {
+      p: 'pion',
+      n: 'paard',
+      b: 'loper',
+      r: 'toren',
+      q: 'dame',
+    };
+    name = `${colorWord} ${roleMap[role] ?? 'stuk'}`;
+  } else {
+    const colorWord = isWhite ? 'White' : 'Black';
+    const roleMap: Record<string, string> = {
+      p: 'pawn',
+      n: 'knight',
+      b: 'bishop',
+      r: 'rook',
+      q: 'queen',
+    };
+    name = `${colorWord} ${roleMap[role] ?? 'piece'}`;
+  }
+  const signed = `${badge.surplusCp >= 0 ? '+' : ''}${(badge.surplusCp / 100).toFixed(2)}`;
+  return isNl ? `${name} op ${badge.sq} (${signed})` : `${name} on ${badge.sq} (${signed})`;
+}
+
 export function buildShamataMoveStory(
   report: ShamataStudioReport,
   fen: string,
@@ -521,31 +812,132 @@ export function buildShamataMoveStory(
   boardNumberedLines?: PvLine[]
 ): ShamataMoveStory {
   const isNl = lang === 'nl';
+  const startPos = getPositionFromFen(fen);
+  const sideToMove: 'w' | 'b' = startPos?.turn === 'black' ? 'b' : 'w';
+  const sideLabel = isNl
+    ? sideToMove === 'w' ? 'Wit' : 'Zwart'
+    : sideToMove === 'w' ? 'White' : 'Black';
+  const oppLabel = isNl
+    ? sideToMove === 'w' ? 'Zwart' : 'Wit'
+    : sideToMove === 'w' ? 'Black' : 'White';
   const tier = (report.sharpness_tier ?? '').trim().toLowerCase();
   const s = report.sharpness;
 
   let headline: string;
   if (tier === 'critical' || (!tier && s >= 75)) {
     headline = isNl
-      ? 'Kritieke stelling op het scherp van de snede — één onnauwkeurigheid kan direct beslissend zijn.'
-      : 'Critical knife-edge position — a single inaccuracy can decide the game immediately.';
+      ? `Kritieke stelling voor ${sideLabel} — één onnauwkeurigheid kan direct beslissend zijn.`
+      : `Critical knife-edge position for ${sideLabel} — a single inaccuracy can decide the game immediately.`;
   } else if (tier === 'sharp' || (!tier && s >= 55)) {
     headline = isNl
-      ? 'Scherpe, tactische strijd — concrete rekenvarianten wegen zwaarder dan algemene principes.'
-      : 'Sharp tactical struggle — concrete calculation outweighs general positional rules.';
+      ? `Scherpe, tactische strijd (${sideLabel} aan zet) — concrete rekenvarianten wegen zwaarder dan algemene principes.`
+      : `Sharp tactical struggle (${sideLabel} to move) — concrete calculation outweighs general positional rules.`;
   } else if (tier === 'dynamic' || (!tier && s >= 30)) {
     headline = isNl
-      ? 'Dynamisch evenwicht — strategische planvorming gaat hand in hand met tactische alertheid.'
-      : 'Dynamic balance — strategic planning goes hand in hand with tactical alertness.';
+      ? `Dynamisch evenwicht (${sideLabel} aan zet) — strategische planvorming gaat hand in hand met tactische alertheid.`
+      : `Dynamic balance (${sideLabel} to move) — strategic planning goes hand in hand with tactical alertness.`;
   } else {
     headline = isNl
-      ? 'Beheerste, positionele stelling — gezonde structuur zonder onmiddellijke tactische dreigingen.'
-      : 'Controlled positional phase — sound structure without immediate tactical danger.';
+      ? `Beheerste, positionele stelling (${sideLabel} aan zet) — gezonde structuur zonder onmiddellijke tactische dreigingen.`
+      : `Controlled positional phase (${sideLabel} to move) — sound structure without immediate tactical danger.`;
   }
 
-  const themeNote = mapThemeClause(report.theme, isNl);
+  const fallbackCandThemeRaw = report.candidates[0]?.theme;
+  const fallbackCandThemeKey = (fallbackCandThemeRaw ?? '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  const effectiveTheme =
+    report.theme ??
+    (fallbackCandThemeKey && fallbackCandThemeKey !== 'positional' && fallbackCandThemeKey !== 'quiet'
+      ? fallbackCandThemeRaw
+      : undefined);
+  const themeNote = mapThemeClause(effectiveTheme, isNl);
   if (themeNote) {
     headline = `${headline} ${themeNote}.`;
+  }
+
+  let threatNote: string | null = null;
+  if (report.threat_move && startPos) {
+    const nullFen = createNullMoveFen(fen);
+    const threatSan = nullFen
+      ? playUciOnFen(nullFen, report.threat_move)?.san ?? report.threat_move
+      : report.threat_move;
+    threatNote = isNl
+      ? `Dreiging van ${oppLabel}: let op ${threatSan} als ${sideLabel} passief blijft.`
+      : `${oppLabel}'s threat: watch out for ${threatSan} if ${sideLabel} plays passively.`;
+  }
+
+  const pieceImpactBadges = normalizePieceEvalSurplus(
+    fen,
+    report.piece_eval,
+    pvLines?.[0]?.scoreCp ?? report.candidates[0]?.obj_cp ?? null,
+    pvLines?.[0]?.scoreMate ?? null
+  );
+  const mvpBadges = pieceImpactBadges.filter((b) => b.kind === 'mvp');
+  const liabilityBadges = pieceImpactBadges.filter((b) => b.kind === 'liability');
+  const impactParts: string[] = [];
+  if (mvpBadges.length > 0) {
+    const label = isNl
+      ? mvpBadges.length === 1
+        ? 'Sleutelstuk'
+        : 'Sleutelstukken'
+      : mvpBadges.length === 1
+        ? 'Key piece'
+        : 'Key pieces';
+    impactParts.push(`${label}: ${mvpBadges.map((b) => formatPieceBadgePhrase(b, isNl)).join(', ')}`);
+  }
+  if (liabilityBadges.length > 0) {
+    const label = isNl
+      ? liabilityBadges.length === 1
+        ? 'Passief stuk'
+        : 'Passieve stukken'
+      : liabilityBadges.length === 1
+        ? 'Passive piece'
+        : 'Passive pieces';
+    impactParts.push(
+      `${label}: ${liabilityBadges.map((b) => formatPieceBadgePhrase(b, isNl)).join(', ')}`
+    );
+  }
+  const pieceImpactSummary = impactParts.length > 0 ? impactParts.join(' · ') : null;
+
+  const positionSignals: string[] = [];
+  if (report.tb_hit === true) {
+    positionSignals.push(
+      isNl
+        ? 'Syzygy-tablebase actief — exacte eindspelwaardering'
+        : 'Syzygy tablebase hit — exact endgame evaluation'
+    );
+  }
+  const effectiveTension =
+    typeof report.tension_cp === 'number'
+      ? report.tension_cp
+      : report.candidates.length > 0
+        ? Math.max(0, ...report.candidates.map((c) => c.tension_cp ?? 0))
+        : 0;
+  if (effectiveTension >= 60) {
+    positionSignals.push(
+      isNl
+        ? `Hoge stellingsspanning (${Math.round(effectiveTension)} cp) — overhaast afruilen kan de tegenstander ontlasten`
+        : `High position tension (${Math.round(effectiveTension)} cp) — premature trades may relieve the opponent`
+    );
+  }
+  if (typeof report.time_pressure === 'number' && report.time_pressure >= 35) {
+    positionSignals.push(
+      isNl
+        ? `Tijdnood-model actief (${Math.round(report.time_pressure)}%) — praktische zetkeuze weegt eenvoud zwaarder`
+        : `Time-pressure model active (${Math.round(report.time_pressure)}%) — practical selection favors clarity`
+    );
+  }
+  const focusLabel = mapSparringFocusLabel(report.sparring_focus, isNl);
+  if (report.limit_strength === true) {
+    const focusSuffix = focusLabel ? ` · ${focusLabel}` : '';
+    positionSignals.push(
+      isNl
+        ? `Sterktebeperking actief (Elo ${report.elo ?? 2000}${focusSuffix})`
+        : `Strength limit active (Elo ${report.elo ?? 2000}${focusSuffix})`
+    );
+  } else if (focusLabel) {
+    positionSignals.push(
+      isNl ? `Sparringfocus actief: ${focusLabel}` : `Sparring focus active: ${focusLabel}`
+    );
   }
 
   const objW = Math.round(report.obj_wdl[0] / 10);
@@ -571,14 +963,26 @@ export function buildShamataMoveStory(
   const effectiveEngineMove = resolveEffectiveEngineMove(report, pvLines);
   const engSan = toSan(fen, effectiveEngineMove);
   const humSan = toSan(fen, report.human_move);
-  const choiceSummary =
-    effectiveEngineMove && report.human_move && effectiveEngineMove !== report.human_move
-      ? isNl
-        ? `Objectief kiest de engine ${engSan}, maar voor praktisch partijspel verdient ${humSan} de voorkeur als stabielere menselijke voortzetting.`
-        : `Objectively the engine prefers ${engSan}, whereas ${humSan} offers the cleaner and more reliable practical choice over the board.`
-      : isNl
-        ? `De objectieve hoofdvariant met ${engSan} is tegelijk ook de meest natuurlijke en betrouwbare praktische zet.`
-        : `The objective top choice ${engSan} also stands out as the cleanest practical continuation.`;
+  const engCandObj = report.candidates.find((c) => c.move === effectiveEngineMove);
+  const humCandObj = report.candidates.find((c) => c.move === report.human_move);
+  let choiceSummary: string;
+  if (effectiveEngineMove && report.human_move && effectiveEngineMove !== report.human_move) {
+    const riskGap =
+      engCandObj && humCandObj ? Math.round(engCandObj.risk - humCandObj.risk) : 0;
+    const riskDetail =
+      riskGap >= 15
+        ? isNl
+          ? ` (${engSan} draagt ${riskGap} punten meer risico)`
+          : ` (${engSan} carries +${riskGap} risk)`
+        : '';
+    choiceSummary = isNl
+      ? `Objectief kiest de engine ${engSan}, maar voor praktisch partijspel verdient ${humSan} de voorkeur als stabielere voortzetting voor ${sideLabel}${riskDetail}.`
+      : `Objectively the engine prefers ${engSan}, whereas ${humSan} offers the cleaner practical choice for ${sideLabel} over the board${riskDetail}.`;
+  } else {
+    choiceSummary = isNl
+      ? `De objectieve hoofdvariant met ${engSan} is voor ${sideLabel} tegelijk ook de meest natuurlijke en betrouwbare praktische zet.`
+      : `The objective top choice ${engSan} also stands out as the cleanest practical continuation for ${sideLabel}.`;
+  }
 
   const numbered = boardNumberedLines ?? pvLines;
   const hasLiveLines = Boolean(numbered && numbered.length > 0);
@@ -625,15 +1029,34 @@ export function buildShamataMoveStory(
       })
     : annotated;
 
+  const totalCandidateRootNodes = ordered
+    .slice(0, 3)
+    .reduce((sum, item) => sum + (typeof item.cand.root_nodes === 'number' && item.cand.root_nodes > 0 ? item.cand.root_nodes : 0), 0);
+
   return {
     headline,
     practicalSummary,
     choiceSummary,
-    candidateStories: ordered.slice(0, 3).map(({ cand, originalIdx, badgeInfo }) => {
+    threatNote,
+    pieceImpactSummary,
+    pieceImpactBadges,
+    positionSignals,
+    sideToMove,
+    candidateStories: ordered.slice(0, 3).map(({ cand, originalIdx, badgeInfo }, visibleIdx) => {
       const line =
         numbered?.find((l) => l.uciMoves[0] === cand.move) ??
         pvLines?.find((l) => l.uciMoves[0] === cand.move);
-      return describeCandidate(cand, originalIdx, fen, isNl, badgeInfo, report.depth, line);
+      return describeCandidate(
+        cand,
+        visibleIdx === 0 ? 0 : originalIdx,
+        fen,
+        isNl,
+        badgeInfo,
+        report.depth,
+        line,
+        report.threat_move ?? undefined,
+        totalCandidateRootNodes
+      );
     }),
   };
 }

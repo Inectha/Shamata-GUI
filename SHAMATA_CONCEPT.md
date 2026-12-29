@@ -97,6 +97,11 @@ Vanuit het IM/GM-domein (`shamata-chess-domain-expert`) gelden vier harde invari
    - **Syzygy 7-man & 50-zettenregel:** Eindspel-evaluaties melden DTZ/WDL eerlijk inclusief 50-zetten-remisegrenzen (cursed wins / blessed losses), zonder misleidende `+99.9` claims.
 4. **End-to-End Trainingsloop:**  
    *Scout (OpponentPrep / Database)* → *Bouw & Scan (Repertoire + Novelty Finder)* → *Inslijpen (SRS Drill)* → *Praktijktest (Adaptive Sparring + Blunder Coach)* → *Validatie (Engine Match / Post-Mortem Analyse)* vormt één aaneengesloten cirkel rond dezelfde bord- en notatiestate.
+5. **Grootmeester-Secondant & Broadcast Commentaarstandaard (`v3.1.0+` — topgrootmeester-niveau):**  
+   Elke live- en partijanalyse levert **100% lokaal, deterministisch en voor zowel Wit als Zwart** diepgaande schaakinhoud zonder cloud-AI:
+   - **Bord-geverifieerde Multi-Engine Disagreement (`gmMetrics.ts`):** Vergelijkt alle 2+ actieve engines op kruis-MultiPV-rangschikking (exact cp-verschil binnen de eigen zoekboom), 3+-engine meerderheidsstem en een echte 4–6 ply PV-simulatie (materiaaloffer vs. soliditeit, dameruil/eindspel vs. koningsaanval, vrijpion, loperpaar, exacte splitsingszet en tactisch motief).
+   - **Zijde-bewuste `Move Story` (`shamataStory.ts` + `ShamataStoryPanel.tsx`):** Toont `Wit`/`Zwart aan zet`, directe `threat_move`-dreiging van de tegenstander, 4–6 ply PV-gevolgen & motiefbadges per kandidaat én objectieve-vs-praktische risico-afweging zonder rauwe Engelse engine-strings in de Nederlandse modus. Alle `SHAMATA_JSON` v2-signalen (`piece_eval`, `tension_cp`, `own_gap`, `volatility_cp`, `tb_hit`, `time_pressure`, `cand.theme`, `root_nodes`, `limit_strength`/`sparring_focus`) worden vertaald rond de ongewijzigde `human_move` van de engine.
+   - **Tweetalig Secondanten-Commentaar (`secondantCommentary.ts` + `broadcastAnalysis.ts`):** Voedt zowel de keerpuntsnotities als `Beter was …`-weerleggingen met geverifieerde `motifTagger`-motieven (vork, penning, spies, afleiding, lokzet, achterlijnmat, uitschakelen verdediger, ingesloten stuk, zetdwang) en belicht óók sterke/briljante tactische vondsten van zowel Wit als Zwart (`ply > 6`, max. 5 highlights per partij om de scoresheet rustig te houden).
 
 ---
 

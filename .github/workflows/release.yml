@@ -7,26 +7,38 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v2.5.0)'
+        description: 'Release tag (e.g. v3.1.0)'
         required: true
-        default: 'v3.0.0'
+        default: 'v3.1.0'
+      engine_tag:
+        description: 'Inectha/Shamata-NNUE release tag for cross-OS binaries (e.g. v1.0.0)'
+        required: false
+        default: 'v1.0.0'
   workflow_call:
     inputs:
       tag:
-        description: 'Release tag (e.g. v2.3.2)'
+        description: 'Release tag (e.g. v3.1.0)'
         required: true
         type: string
+      engine_tag:
+        description: 'Inectha/Shamata-NNUE release tag'
+        required: false
+        type: string
+        default: 'v1.0.0'
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  build-and-release:
+  build-win:
+    name: Build Windows (x64 NSIS + Portable ZIP)
     runs-on: windows-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -43,15 +55,23 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Trademark Compliance Guard
+      - name: Trademark & Zero-Hotlink Guard
         shell: pwsh
         run: |
-          $files = @(Get-ChildItem -Path "src","electron" -Include *.ts,*.tsx -Recurse -File | ForEach-Object { $_.FullName }) + @("README.md","USER_GUIDE.md","CHANGELOG.md")
-          $hits = Select-String -Path $files -Pattern "shredder|fritz" -CaseSensitive:$false
+          $files = @(Get-ChildItem -Path "src","electron" -Include *.ts,*.tsx,*.css,*.html -Recurse -File | ForEach-Object { $_.FullName }) + @("README.md","USER_GUIDE.md","CHANGELOG.md","package.json")
+          $tmPattern = "shred" + "der|fri" + "tz"
+          $hits = Select-String -Path $files -Pattern $tmPattern -CaseSensitive:$false
           if ($hits) {
             $hits | ForEach-Object { Write-Output "$($_.Path):$($_.LineNumber): $($_.Line.Trim())" }
             exit 1
           }
+          $hotlinkPattern = "images\.chesscomfiles\.com|@ultrachess/pieces"
+          $hl = Select-String -Path $files -Pattern $hotlinkPattern -CaseSensitive:$false
+          if ($hl) {
+            $hl | ForEach-Object { Write-Output "$($_.Path):$($_.LineNumber): $($_.Line.Trim())" }
+            exit 1
+          }
+          Write-Output "OK: 0 trademark violations, 0 external piece hotlinks."
 
       - name: Typecheck & Build
         run: |
@@ -63,201 +83,325 @@ jobs:
       - name: Run Tests
         run: npm test
 
+      - name: Verify Bundled Windows Engine (uciok + SHAMATA_JSON + bestmove)
+        shell: pwsh
+        run: |
+          $exe = "resources\engines\shamata.exe"
+          if (-not (Test-Path $exe)) { throw "Missing $exe" }
+          $out = ("uci`nsetoption name BroadcastJson value true`nisready`nposition startpos`ngo depth 4`nquit`n" | & $exe) -join "`n"
+          if ($LASTEXITCODE -eq -1073741795 -or $LASTEXITCODE -eq 3221225501) {
+            throw "Bundled shamata.exe hit 0xC000001D on CI runner CPU. Rebuild with RUSTFLAGS='-C target-cpu=x86-64-v2'."
+          }
+          if ($out -notmatch '(?m)^uciok\b' -or $out -notmatch 'SHAMATA_JSON' -or $out -notmatch '(?m)^bestmove\s+[a-h][1-8][a-h][1-8]') {
+            throw "Windows engine smoke test failed"
+          }
+          Write-Output "OK: Windows shamata.exe verified."
+
       - name: Package Standalone Windows Release (NSIS + Portable ZIP)
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npx electron-builder --win --publish never
 
-      - name: Optional SignPath OSS Code Signing
+      - name: Optional SignPath OSS Code Signing (Windows)
+        if: env.SIGNPATH_API_TOKEN != ''
         shell: pwsh
         env:
           SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          SIGNPATH_ORG_ID: ${{ secrets.SIGNPATH_ORG_ID }}
+          SIGNPATH_PROJECT_SLUG: ${{ secrets.SIGNPATH_PROJECT_SLUG }}
+          SIGNPATH_SIGNING_POLICY_SLUG: ${{ secrets.SIGNPATH_SIGNING_POLICY_SLUG }}
         run: |
-          if ($env:SIGNPATH_API_TOKEN) {
-            Write-Output "SIGNPATH_API_TOKEN configured — invoke SignPath OSS signing action when approved."
-          } else {
-            Write-Output "SIGNPATH_API_TOKEN not set — skipping optional code signing."
+          Write-Output "SignPath OSS token detected. Submit release/Shamata-Setup-*-win-x64.exe via SignPath GitHub Action when org/project secrets are finalized."
+          if ($env:SIGNPATH_ORG_ID -and $env:SIGNPATH_PROJECT_SLUG -and $env:SIGNPATH_SIGNING_POLICY_SLUG) {
+            Write-Output "SignPath project configured: $($env:SIGNPATH_ORG_ID)/$($env:SIGNPATH_PROJECT_SLUG) ($($env:SIGNPATH_SIGNING_POLICY_SLUG))."
           }
 
       - name: PM Release Audit
         shell: pwsh
         run: powershell -ExecutionPolicy Bypass -File .\.agents\skills\project-manager\scripts\pm_status.ps1
 
-      - name: Resolve Release Tag
-        shell: pwsh
+      - name: Upload Windows Artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: shamata-release-win
+          if-no-files-found: error
+          path: |
+            release/Shamata-Setup-*-win-x64.exe
+            release/Shamata-Setup-*-win-x64.exe.blockmap
+            release/Shamata-*-win-x64.zip
+            release/latest.yml
+
+  build-linux:
+    name: Build Linux (x64 AppImage + deb)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      ENGINE_TAG: ${{ inputs.engine_tag || 'v1.0.0' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || '' }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Fetch & Verify Linux Engine Binary (Exclude Windows .exe)
         run: |
-          $inputTag = "${{ inputs.tag }}".Trim()
-          if ($inputTag) {
-            $tag = $inputTag
-          } else {
-            $tag = "${{ github.ref_name }}"
-          }
-          Write-Output "Resolved release tag: $tag"
-          Write-Output "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
+          set -euo pipefail
+          rm -f resources/engines/shamata.exe
+          VER="${ENGINE_TAG#v}"
+          ARCHIVE="Shamata-NNUE-${VER}-Linux-x64-v2.tar.gz"
+          BASE_URL="https://github.com/Inectha/Shamata-NNUE/releases/download/${ENGINE_TAG}"
+          if curl -fsSL "${BASE_URL}/${ARCHIVE}" -o "/tmp/${ARCHIVE}"; then
+            if curl -fsSL "${BASE_URL}/SHA256SUMS.txt" -o /tmp/nnue-sums.txt; then
+              EXPECTED=$(grep -E "[[:space:]]${ARCHIVE}\$" /tmp/nnue-sums.txt | awk '{print $1}' | head -n1 || true)
+              if [ -n "${EXPECTED}" ]; then
+                ACTUAL=$(sha256sum "/tmp/${ARCHIVE}" | awk '{print $1}')
+                if [ "${ACTUAL}" != "${EXPECTED}" ]; then
+                  echo "::error::SHA-256 mismatch for ${ARCHIVE} (expected ${EXPECTED}, got ${ACTUAL})"
+                  exit 1
+                fi
+                echo "OK: SHA-256 verified (${ACTUAL})"
+              fi
+            fi
+            rm -rf /tmp/shamata-linux-extract && mkdir -p /tmp/shamata-linux-extract
+            tar -xzf "/tmp/${ARCHIVE}" -C /tmp/shamata-linux-extract
+            BIN=$(find /tmp/shamata-linux-extract -type f -name "shamata*" | head -n1)
+            test -n "${BIN}"
+            cp "${BIN}" resources/engines/shamata
+            chmod +x resources/engines/shamata
+            SMOKE=$(printf "uci\nsetoption name BroadcastJson value true\nisready\nposition startpos\ngo depth 4\nquit\n" | ./resources/engines/shamata)
+            echo "${SMOKE}" | grep -q "^uciok"
+            echo "${SMOKE}" | grep -q "SHAMATA_JSON"
+            echo "${SMOKE}" | grep -q "^bestmove "
+            echo "OK: Linux shamata smoke test passed."
+          else
+            echo "::warning::${ARCHIVE} not yet published under Inectha/Shamata-NNUE ${ENGINE_TAG}; packaging GUI without bundled Linux binary."
+          fi
 
-      - name: Extract Release Notes
-        shell: pwsh
+      - name: Typecheck & Build
         run: |
-          $tag = "${{ env.RELEASE_TAG }}".Trim()
-          if (-not $tag) {
-            throw "RELEASE_TAG is empty"
-          }
-          $ver = $tag -replace '^[vV]', ''
-          $escapedVer = [regex]::Escape($ver)
+          npx tsc --noEmit
+          npx tsc -p tsconfig.electron.json --noEmit
+          npm run build
 
-          $changelogLines = @()
-          if (Test-Path -LiteralPath "CHANGELOG.md") {
-            $changelogLines = Get-Content -LiteralPath "CHANGELOG.md" -Encoding UTF8
-          }
+      - name: Package Linux Release (AppImage + deb)
+        run: npx electron-builder --linux --publish never
 
-          function Extract-ChangelogSection {
-            param([string[]]$Lines, [string]$HeaderPattern)
-            $capturing = $false
-            $buf = New-Object System.Collections.Generic.List[string]
-            foreach ($line in $Lines) {
-              if (-not $capturing) {
-                if ($line -match $HeaderPattern) {
-                  $capturing = $true
-                }
-                continue
-              }
-              if ($line -match '^\s*##\s+\[') {
-                break
-              }
-              $buf.Add($line)
-            }
-            return ($buf -join "`n").Trim()
-          }
+      - name: Upload Linux Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: shamata-release-linux
+          if-no-files-found: error
+          path: |
+            release/Shamata-*-linux-x64.AppImage
+            release/Shamata-*-linux-x64.deb
 
-          $prevTag = $null
-          if (Get-Command git -ErrorAction SilentlyContinue) {
-            try {
-              $gitTags = @(git tag --sort=-v:refname 2>$null | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -match '^v?\d+\.\d+\.\d+' })
-              if ($gitTags.Count -gt 0) {
-                $idx = [array]::IndexOf($gitTags, $tag)
-                if ($idx -ge 0 -and ($idx + 1) -lt $gitTags.Count) {
-                  $prevTag = $gitTags[$idx + 1]
-                } elseif ($idx -lt 0) {
-                  $prevTag = $gitTags | Where-Object { $_ -ne $tag } | Select-Object -First 1
-                }
-              }
-            } catch {
-              $prevTag = $null
-            }
-          }
-          if (-not $prevTag -and $changelogLines.Count -gt 0) {
-            $headingVers = @()
-            foreach ($line in $changelogLines) {
-              if ($line -match '^\s*##\s+\[(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)\]') {
-                $headingVers += $Matches[1]
-              }
-            }
-            $hIdx = [array]::IndexOf($headingVers, $ver)
-            if ($hIdx -ge 0 -and ($hIdx + 1) -lt $headingVers.Count) {
-              $prevTag = "v$($headingVers[$hIdx + 1])"
-            } elseif ($hIdx -lt 0) {
-              $firstOther = $headingVers | Where-Object { $_ -ne $ver } | Select-Object -First 1
-              if ($firstOther) { $prevTag = "v$firstOther" }
-            }
-          }
+  build-mac:
+    name: Build macOS (ARM64 Community Build — Unsigned, $0 OSS)
+    runs-on: macos-15
+    permissions:
+      contents: read
+    env:
+      ENGINE_TAG: ${{ inputs.engine_tag || 'v1.0.0' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || '' }}
 
-          $sectionBody = ""
-          if ($prevTag -and $changelogLines.Count -gt 0) {
-            $prevVerEsc = [regex]::Escape(($prevTag -replace '^[vV]', ''))
-            $capturingRange = $false
-            $rangeBuf = New-Object System.Collections.Generic.List[string]
-            foreach ($line in $changelogLines) {
-              if (-not $capturingRange) {
-                if ($line -match "^\s*##\s+\[$escapedVer\](?:\s|$)") {
-                  $capturingRange = $true
-                  $rangeBuf.Add($line)
-                }
-                continue
-              }
-              if ($line -match "^\s*##\s+\[$prevVerEsc\](?:\s|$)") {
-                break
-              }
-              $rangeBuf.Add($line)
-            }
-            if ($rangeBuf.Count -gt 0) {
-              $sectionBody = ($rangeBuf -join "`n").Trim()
-            }
-          }
-          if (-not $sectionBody) {
-            $sectionBody = Extract-ChangelogSection -Lines $changelogLines -HeaderPattern "^\s*##\s+\[$escapedVer\](?:\s|$)"
-          }
-          if (-not $sectionBody) {
-            $sectionBody = Extract-ChangelogSection -Lines $changelogLines -HeaderPattern "^\s*##\s+\[Unreleased\s*(?:\u2014|--|-)\s*v?$escapedVer\]"
-          }
-          if (-not $sectionBody) {
-            $sectionBody = Extract-ChangelogSection -Lines $changelogLines -HeaderPattern "^\s*##\s+\[Unreleased\]"
-          }
-          if (-not $sectionBody) {
-            $sectionBody = "**Shamata $tag** — Standalone Windows release (NSIS installer and portable ZIP)."
-          }
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
 
-          $engineName = "Shamata NNUE 1.0.0"
-          $engineExe = "resources/engines/shamata.exe"
-          if (Test-Path -LiteralPath $engineExe) {
-            try {
-              $uciOut = ("uci`nquit`n" | & $engineExe 2>$null) -join "`n"
-              if ($uciOut -match '(?m)^id name\s+(.+)$') {
-                $engineName = $Matches[1].Trim()
-              }
-            } catch {
-              # Keep default fallback name
-            }
-          }
+      - name: Install dependencies
+        run: npm ci
 
-          $netFile = Get-ChildItem -Path "resources/engines/nets" -Filter "*.nnue" -File -ErrorAction SilentlyContinue |
-            Where-Object { $_.Name -ne "bootstrap.nnue" } |
-            Sort-Object LastWriteTime -Descending |
-            Select-Object -First 1 -ExpandProperty Name
-          if (-not $netFile) {
-            $netFile = "<embedded> (gen13-v2-58m)"
-          }
+      - name: Fetch & Verify macOS ARM64 Engine Binary (Exclude Windows .exe)
+        run: |
+          set -euo pipefail
+          rm -f resources/engines/shamata.exe
+          VER="${ENGINE_TAG#v}"
+          ARCHIVE="Shamata-NNUE-${VER}-macOS-arm64-neon.tar.gz"
+          BASE_URL="https://github.com/Inectha/Shamata-NNUE/releases/download/${ENGINE_TAG}"
+          if curl -fsSL "${BASE_URL}/${ARCHIVE}" -o "/tmp/${ARCHIVE}"; then
+            if curl -fsSL "${BASE_URL}/SHA256SUMS.txt" -o /tmp/nnue-sums.txt; then
+              EXPECTED=$(grep -E "[[:space:]]${ARCHIVE}\$" /tmp/nnue-sums.txt | awk '{print $1}' | head -n1 || true)
+              if [ -n "${EXPECTED}" ]; then
+                ACTUAL=$(shasum -a 256 "/tmp/${ARCHIVE}" | awk '{print $1}')
+                if [ "${ACTUAL}" != "${EXPECTED}" ]; then
+                  echo "::error::SHA-256 mismatch for ${ARCHIVE} (expected ${EXPECTED}, got ${ACTUAL})"
+                  exit 1
+                fi
+                echo "OK: SHA-256 verified (${ACTUAL})"
+              fi
+            fi
+            rm -rf /tmp/shamata-mac-extract && mkdir -p /tmp/shamata-mac-extract
+            tar -xzf "/tmp/${ARCHIVE}" -C /tmp/shamata-mac-extract
+            BIN=$(find /tmp/shamata-mac-extract -type f -name "shamata*" | head -n1)
+            test -n "${BIN}"
+            cp "${BIN}" resources/engines/shamata
+            chmod +x resources/engines/shamata
+            SMOKE=$(printf "uci\nsetoption name BroadcastJson value true\nisready\nposition startpos\ngo depth 4\nquit\n" | ./resources/engines/shamata)
+            echo "${SMOKE}" | grep -q "^uciok"
+            echo "${SMOKE}" | grep -q "SHAMATA_JSON"
+            echo "${SMOKE}" | grep -q "^bestmove "
+            echo "OK: macOS ARM64 shamata smoke test passed."
+          else
+            echo "::warning::${ARCHIVE} not yet published under Inectha/Shamata-NNUE ${ENGINE_TAG}; packaging GUI without bundled macOS binary."
+          fi
 
-          $compareLine = if ($prevTag) {
-            "**Full Changelog**: https://github.com/Inectha/Shamata-GUI/compare/$prevTag...$tag"
-          } else {
-            "**Full Changelog**: https://github.com/Inectha/Shamata-GUI/commits/$tag"
-          }
+      - name: Typecheck & Build
+        run: |
+          npx tsc --noEmit
+          npx tsc -p tsconfig.electron.json --noEmit
+          npm run build
 
-          $notes = @(
-            $sectionBody
-            ""
-            "### Bundled Engine"
-            "- **Engine:** ``$engineName`` ([Inectha/Shamata-NNUE](https://github.com/Inectha/Shamata-NNUE))"
-            "- **NNUE Network:** ``$netFile`` (loaded automatically)"
-            ""
-            "### Which Download Should I Choose?"
-            "| File | Best for |"
-            "| :--- | :--- |"
-            "| ``Shamata-Setup-$ver-win-x64.exe`` | **Recommended.** Installs Shamata with Windows ``.pgn`` file association, Start Menu/Desktop shortcuts, and SHA-512 verified in-app updates (SemVer 2.0.0 prerelease channel support). |"
-            "| ``Shamata-$ver-win-x64.zip`` | **Portable.** Extract to any writable folder and run ``Shamata.exe`` directly without installation. |"
-            ""
-            "> **Windows SmartScreen note:** Because these open-source builds are not code-signed yet, Windows may show a SmartScreen prompt on first launch. Click **More info → Run anyway** (you can verify the ``.exe`` SHA-512 in ``latest.yml``)."
-            ""
-            "**Docs:** [User Guide](https://github.com/Inectha/Shamata-GUI/blob/main/USER_GUIDE.md) • [Supported E-Boards](https://github.com/Inectha/Shamata-GUI/blob/main/SUPPORTED_EBOARDS.md)"
-            $compareLine
-          ) -join "`n"
+      - name: Package macOS ARM64 Community Build (Unsigned, identity null)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --mac --arm64 --publish never
 
-          New-Item -ItemType Directory -Path "release" -Force | Out-Null
-          $outPath = Join-Path (Get-Location) "release/RELEASE_NOTES.md"
-          [System.IO.File]::WriteAllText($outPath, "$notes`n", [System.Text.UTF8Encoding]::new($false))
-          Write-Output "Generated $outPath ($((Get-Item -LiteralPath $outPath).Length) bytes)"
+      - name: Upload macOS Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: shamata-release-mac
+          if-no-files-found: error
+          path: |
+            release/Shamata-*-macos-arm64.dmg
+            release/Shamata-*-macos-arm64.zip
+
+  publish:
+    name: Publish Multi-OS Release, Checksums & Provenance
+    needs: [build-win, build-linux, build-mac]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || '' }}
+          fetch-depth: 0
+
+      - name: Download All Built Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist-release
+          merge-multiple: true
+
+      - name: Assert Windows 4-Asset Release Contract & Generate SHA256SUMS.txt
+        run: |
+          set -euo pipefail
+          cd dist-release
+          ls -lh
+          test "$(ls Shamata-Setup-*-win-x64.exe | wc -l)" -ge 1
+          test "$(ls Shamata-Setup-*-win-x64.exe.blockmap | wc -l)" -ge 1
+          test "$(ls Shamata-*-win-x64.zip | wc -l)" -ge 1
+          test -f latest.yml
+          sha256sum Shamata-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Attest Build Provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist-release/Shamata-*
+
+      - name: Resolve Release Tag & Generate Release Notes (with in-app marker)
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          TAG="${INPUT_TAG:-$REF_NAME}"
+          VER="${TAG#v}"
+          VER="${VER#V}"
+          echo "RELEASE_TAG=${TAG}" >> "$GITHUB_ENV"
+
+          PREV_TAG=$(git tag --sort=-v:refname | grep -E '^v?[0-9]+\.[0-9]+\.[0-9]+' | grep -v "^${TAG}$" | head -n1 || true)
+          if [ -n "$PREV_TAG" ]; then
+            COMPARE_LINK="[${PREV_TAG}...${TAG}](https://github.com/Inectha/Shamata-GUI/compare/${PREV_TAG}...${TAG})"
+          else
+            COMPARE_LINK="[${TAG} commits](https://github.com/Inectha/Shamata-GUI/commits/${TAG})"
+          fi
+
+          SECTION_BODY=$(awk -v ver="$VER" '
+            BEGIN { cap=0 }
+            $0 ~ "^## \\[" ver "\\]" { cap=1; next }
+            cap && $0 ~ "^## \\[" { exit }
+            cap { print }
+          ' CHANGELOG.md || true)
+
+          if [ -z "${SECTION_BODY// /}" ]; then
+            SECTION_BODY=$(cat <<'FALLBACK'
+          ### What's new
+          - Multi-OS release builds for Windows, Linux, and macOS Apple Silicon (Community Build).
+          - Upgraded in-app updater with formatted Markdown release notes and OS-aware downloads.
+          - Recalibrated Studio palettes, 6 offline SVG piece silhouettes, and Hero Board Stage polish.
+
+          ### Try this first
+          - Open Welcome -> **Try 10-second example** to see *Best vs. Human* arrows and Position Story instantly.
+
+          ### Fixed
+          - Cross-OS icons, shortcuts, audio pre-warm, and Light-theme card elevation.
+          FALLBACK
+            )
+          fi
+
+          cat > dist-release/RELEASE_NOTES.md <<EOF
+          ${SECTION_BODY}
+
+          **Full Changelog**: ${COMPARE_LINK}
+
+          <!-- in-app-end -->
+
+          ### Bundled Engine
+          - **Engine:** \`Shamata NNUE 1.0.0\` ([Inectha/Shamata-NNUE](https://github.com/Inectha/Shamata-NNUE))
+          - **NNUE Network:** \`gen13-v2-58m\` (embedded, 58.3M pure-RL self-play)
+
+          ### Downloads — Windows & Linux
+          | Platform | File | Notes |
+          | :--- | :--- | :--- |
+          | **Windows (Recommended)** | \`Shamata-Setup-${VER}-win-x64.exe\` | NSIS installer with \`.pgn\` association & SHA-512 in-app updates. |
+          | **Windows (Portable)** | \`Shamata-${VER}-win-x64.zip\` | Extract and run \`Shamata.exe\` directly. |
+          | **Linux (AppImage)** | \`Shamata-${VER}-linux-x64.AppImage\` | \`chmod +x\` and run. For E-Boards, install \`resources/linux/99-shamata-eboard.rules\` udev rules. |
+          | **Linux (Debian/Ubuntu)** | \`Shamata-${VER}-linux-x64.deb\` | Install via \`sudo apt install ./Shamata-${VER}-linux-x64.deb\`. |
+
+          ### macOS (Apple Silicon — Community Build, Unsigned)
+          Shamata is a free **\$0 open-source** project without a paid \$99/year Apple Developer certificate. The \`arm64\` build is compiled transparently on GitHub Actions with verifiable \`SHA256SUMS.txt\` and GitHub Build Provenance.
+          - Download: \`Shamata-${VER}-macos-arm64.dmg\` (or \`.zip\`)
+          - First launch (clears quarantine flag):
+            \`\`\`bash
+            xattr -cr /Applications/Shamata.app
+            \`\`\`
+
+          > **Verify checksums:** Every release includes \`SHA256SUMS.txt\` and GitHub build provenance attestations.
+          **Docs:** [User Guide](https://github.com/Inectha/Shamata-GUI/blob/main/USER_GUIDE.md) • [Supported E-Boards](https://github.com/Inectha/Shamata-GUI/blob/main/SUPPORTED_EBOARDS.md)
+          EOF
 
       - name: Create / Update GitHub Release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           name: Shamata ${{ env.RELEASE_TAG }}
-          body_path: release/RELEASE_NOTES.md
+          body_path: dist-release/RELEASE_NOTES.md
           generate_release_notes: false
           prerelease: ${{ contains(env.RELEASE_TAG, '-') }}
           make_latest: ${{ contains(env.RELEASE_TAG, '-') && 'false' || 'true' }}
           files: |
-            release/Shamata-Setup-*-win-x64.exe
-            release/Shamata-Setup-*-win-x64.exe.blockmap
-            release/Shamata-*-win-x64.zip
-            release/latest.yml
+            dist-release/Shamata-*
+            dist-release/latest.yml
+            dist-release/SHA256SUMS.txt

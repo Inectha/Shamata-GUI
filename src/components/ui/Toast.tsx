@@ -26,13 +26,13 @@ export const Toast: React.FC<ToastProps> = ({ toast }) => {
     <div
       role="status"
       data-testid="studio-toast"
-      className={`fixed right-4 bottom-4 z-50 flex items-center gap-2.5 rounded-[var(--sh-radius-card,4px)] border border-[var(--sh-border-strong)] border-l-2 bg-[var(--sh-bg-panel)] px-3.5 py-2 text-xs font-medium text-[var(--sh-text-primary)] shadow-[0_10px_28px_rgba(0,0,0,0.45)] transition-all ${borderAccentClass}`}
+      className={`pointer-events-none fixed top-11 right-4 z-50 flex max-w-[min(460px,calc(100vw-2rem))] items-start gap-2.5 rounded-[var(--sh-radius-card,4px)] border border-[var(--sh-border-strong)] border-l-2 bg-[var(--sh-bg-panel)] px-3.5 py-2 text-xs leading-snug font-medium text-[var(--sh-text-primary)] shadow-[0_10px_28px_rgba(0,0,0,0.45)] transition-all motion-reduce:transition-none ${borderAccentClass}`}
     >
       {toast.tone === 'success' ? (
-        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[var(--sh-accent-text,var(--shamata-accent,#C99A5B))]" />
+        <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--sh-accent-text,var(--shamata-accent,#C99A5B))]" />
       ) : (
         <Info
-          className={`h-3.5 w-3.5 shrink-0 ${
+          className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
             isError
               ? 'text-[var(--sh-status-danger)]'
               : 'text-[var(--sh-accent-text,var(--shamata-accent,#C99A5B))]'

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, session, shell } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, session, shell } from 'electron';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -35,7 +35,8 @@ import {
   type OnlinePlatformId,
   type OnlineTimeControlId,
 } from './onlineGamesImport';
-import { checkForUpdates, downloadAndInstallUpdate } from './updater';
+import { cancelPieceSetDownload, registerPieceSetHubIpc } from './pieceSetHub';
+import { cancelActiveUpdateDownload, checkForUpdates, downloadAndInstallUpdate } from './updater';
 import { buildShamataA4PdfOptions } from './pdfOptions';
 import { createWindowRevealCoordinator, revealMainWindowOnSecondInstance } from './windowVisibility';
 import {
@@ -226,15 +227,25 @@ function getShamataLogoDataUri(): string {
 }
 
 const SHAMATA_APP_ICON =
-  [
-    path.join(process.resourcesPath || '', 'resources', 'icon.ico'),
-    path.join(process.resourcesPath || '', 'icon.ico'),
-    path.join(app.getAppPath(), 'resources', 'icon.ico'),
-    path.join(process.cwd(), 'resources', 'icon.ico'),
-    path.join(process.resourcesPath || '', 'resources', 'icon.png'),
-    path.join(app.getAppPath(), 'resources', 'icon.png'),
-    path.join(process.cwd(), 'resources', 'icon.png'),
-  ].find((p) => fs.existsSync(p)) || undefined;
+  (process.platform === 'win32'
+    ? [
+        path.join(process.resourcesPath || '', 'resources', 'icon.ico'),
+        path.join(process.resourcesPath || '', 'icon.ico'),
+        path.join(app.getAppPath(), 'resources', 'icon.ico'),
+        path.join(process.cwd(), 'resources', 'icon.ico'),
+        path.join(process.resourcesPath || '', 'resources', 'icon.png'),
+        path.join(app.getAppPath(), 'resources', 'icon.png'),
+        path.join(process.cwd(), 'resources', 'icon.png'),
+      ]
+    : [
+        path.join(process.resourcesPath || '', 'resources', 'icon.png'),
+        path.join(process.resourcesPath || '', 'icon.png'),
+        path.join(app.getAppPath(), 'resources', 'icon.png'),
+        path.join(process.cwd(), 'resources', 'icon.png'),
+        path.join(process.resourcesPath || '', 'resources', 'icon.ico'),
+        path.join(app.getAppPath(), 'resources', 'icon.ico'),
+      ]
+  ).find((p) => fs.existsSync(p)) || undefined;
 
 function createMainWindow(): void {
   const isWin = process.platform === 'win32';
@@ -487,13 +498,16 @@ function registerIpcHandlers(): void {
   ipcMain.handle('uci:selectExe', async (): Promise<DiscoveredEngine | null> => {
     if (!mainWindow) return null;
 
+    const isWin = process.platform === 'win32';
     const res = await openDialogWithHarness('uci:selectExe', mainWindow, {
-      title: 'Selecteer UCI Schaakengine (.exe)',
+      title: isWin ? 'Select UCI Chess Engine (.exe)' : 'Select UCI Chess Engine',
       properties: ['openFile'],
-      filters: [
-        { name: 'UCI Executable', extensions: ['exe'] },
-        { name: 'Alle bestanden', extensions: ['*'] },
-      ],
+      filters: isWin
+        ? [
+            { name: 'UCI Executable', extensions: ['exe'] },
+            { name: 'All files', extensions: ['*'] },
+          ]
+        : [{ name: 'All files', extensions: ['*'] }],
     });
     if (res.canceled || res.filePaths.length === 0) return null;
     const exePath = res.filePaths[0];
@@ -897,6 +911,14 @@ function registerIpcHandlers(): void {
       }
     }
   );
+
+  ipcMain.handle('win:setNativeTheme', (_evt, mode: 'light' | 'dark' | 'system') => {
+    try {
+      nativeTheme.themeSource = mode === 'light' || mode === 'dark' ? mode : 'system';
+    } catch {
+      // ignore
+    }
+  });
 
   ipcMain.handle('theme:importPieceSetFolder', async () => {
     if (!mainWindow) return { canceled: true };
@@ -1479,8 +1501,12 @@ function registerIpcHandlers(): void {
   ipcMain.handle('hub:cancel', (_evt, itemId?: string) => {
     const onlineCanceled =
       !itemId || itemId === ONLINE_GAMES_ITEM_ID ? cancelOnlineGamesImport() : false;
+    if (!itemId || itemId.startsWith('piece-')) {
+      cancelPieceSetDownload(itemId ? itemId.slice(6) : undefined);
+    }
     return { ok: cancelHubDownload(itemId) || onlineCanceled };
   });
+  registerPieceSetHubIpc(ipcMain, () => mainWindow);
 
   ipcMain.handle(
     'hub:importOnlineGames',
@@ -1719,15 +1745,32 @@ function registerIpcHandlers(): void {
     }
   );
 
+  ipcMain.handle('updater:cancelDownload', () => {
+    return cancelActiveUpdateDownload();
+  });
+
   ipcMain.handle('updater:openReleasePage', async (_evt, url: string) => {
-    if (
-      typeof url === 'string' &&
-      /^https:\/\/github\.com\/Inectha\/Shamata(?:-GUI)?(?:\/|$)/.test(url)
-    ) {
-      await shell.openExternal(url);
+    if (typeof url !== 'string') return false;
+    try {
+      const parsed = new URL(url.trim());
+      if (parsed.protocol !== 'https:') return false;
+      await shell.openExternal(parsed.toString());
       return true;
+    } catch {
+      return false;
     }
-    return false;
+  });
+
+  ipcMain.handle('shell:openExternal', async (_evt, url: string) => {
+    if (typeof url !== 'string') return false;
+    try {
+      const parsed = new URL(url.trim());
+      if (parsed.protocol !== 'https:') return false;
+      await shell.openExternal(parsed.toString());
+      return true;
+    } catch {
+      return false;
+    }
   });
 
   // Lichess Bot Studio IPC
@@ -1994,6 +2037,19 @@ if (initialPgnArg) {
   pendingOpenPgnPath = initialPgnArg;
 }
 
+// macOS Finder .pgn association (open-file may fire before or after ready)
+app.on('open-file', (event, filePath) => {
+  event.preventDefault();
+  if (!filePath || !filePath.toLowerCase().endsWith('.pgn')) return;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('files:openPgnPath', filePath);
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  } else {
+    pendingOpenPgnPath = filePath;
+  }
+});
+
 const isVerificationRun =
   process.argv.some((a) => a.startsWith('--verify-screenshot=')) ||
   getE2eHarnessConfig()?.bypassSingleInstanceLock === true;
@@ -2038,11 +2094,12 @@ app.on('before-quit', () => {
 });
 
 app.on('window-all-closed', () => {
-  eboardBridge?.dispose();
-  broadcastWatcher?.stop();
-  uciManager?.disposeAll();
-  dbEngine?.cancelImport();
+  // On macOS keep singletons alive while the app remains in the Dock (cleanup runs in before-quit)
   if (process.platform !== 'darwin') {
+    eboardBridge?.dispose();
+    broadcastWatcher?.stop();
+    uciManager?.disposeAll();
+    dbEngine?.cancelImport();
     app.quit();
   }
 });

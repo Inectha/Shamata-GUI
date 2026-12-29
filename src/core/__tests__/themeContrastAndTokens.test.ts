@@ -163,7 +163,7 @@ describe('P0/P1 Design Tokens, WCAG Contrast, Reduced Motion & Brand Polish', ()
     expect(rawGoldOnDark.clamped).toBe(true);
     expect(getWcagContrastRatio(rawGoldOnDark.safeTextHex, '#181715')).toBeGreaterThanOrEqual(4.55);
     expect(Math.abs(getApcaContrastLc(rawGoldOnDark.safeTextHex, '#181715'))).toBeGreaterThanOrEqual(62);
-    expect(Math.abs(getApcaContrastLc(rawGoldOnDark.safeTextHex, '#1E1D1B'))).toBeGreaterThanOrEqual(62);
+    expect(Math.abs(getApcaContrastLc(rawGoldOnDark.safeTextHex, '#1B1815'))).toBeGreaterThanOrEqual(62);
 
     const highContrastGoldOnDark = validateAndClampAccent('#EBC288', 'dark');
     expect(highContrastGoldOnDark.isLowContrast).toBe(false);

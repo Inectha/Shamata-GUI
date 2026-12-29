@@ -572,6 +572,9 @@ export const StudioModals: React.FC<StudioModalsProps> = (props) => {
           <DownloadHubModal
             lang={lang}
             initialTab={props.downloadHubInitialTab}
+            boardTheme={props.boardTheme}
+            pieceSet={props.pieceSet}
+            onChangePieceSet={props.handleChangePieceSet}
             dbSources={props.dbSources}
             polyglotBooks={props.polyglotBooks}
             engines={props.engineConfigs}

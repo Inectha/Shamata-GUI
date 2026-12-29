@@ -23,6 +23,11 @@ import {
   subscribeExperienceMode,
   type ExperienceModeId,
 } from '../core/experienceMode';
+import {
+  getMoveSpeechEnabled,
+  MOVE_SPEECH_EVENT,
+  toggleMoveSpeechEnabled,
+} from '../hooks/useMoveSpeech';
 import { t } from '../core/i18n';
 import type { NamedCustomPresetV4 } from '../core/layoutMigration';
 import { getUiThemeMeta, UI_THEMES } from '../core/themePresets';
@@ -35,6 +40,7 @@ import type {
   UiThemeId,
   WorkspacePresetId,
 } from '../types/chess';
+import type { DownloadHubTab } from './DownloadHubModal';
 import { BOARD_THEMES, PIECE_SETS } from './ChessPieces';
 import {
   EBoardStatusPopover,
@@ -102,7 +108,7 @@ interface StudioTopBarProps {
   onOpenCommandPalette: () => void;
   onOpenBoardSetup: () => void;
   onOpenDatabaseBrowser: () => void;
-  onOpenDownloadHub: () => void;
+  onOpenDownloadHub: (tab?: DownloadHubTab) => void;
   onOpenLiveBroadcasts?: () => void;
   onOpenThemeStudio: () => void;
   onOpenEngineManager: () => void;
@@ -257,9 +263,49 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
 }) => {
   const [openMenu, setOpenMenu] = useState<MenuKey>(null);
   const [experienceMode, setExperienceMode] = useState<ExperienceModeId>(() => loadExperienceMode());
+  const [moveSpeechEnabled, setMoveSpeechEnabledState] = useState<boolean>(() => getMoveSpeechEnabled());
+  const [installedHubSets, setInstalledHubSets] = useState<
+    Array<{ id: string; name: string }>
+  >([]);
   const [showProToolsInMenu, setShowProToolsInMenu] = useState(false);
   const [newPresetName, setNewPresetName] = useState('');
   useEffect(() => subscribeExperienceMode(setExperienceMode), []);
+  useEffect(() => {
+    const syncSpeech = (evt: Event) => {
+      const detail = (evt as CustomEvent<{ enabled?: boolean }>).detail;
+      setMoveSpeechEnabledState(
+        typeof detail?.enabled === 'boolean' ? detail.enabled : getMoveSpeechEnabled()
+      );
+    };
+    const onOpenPiecesHub = () => {
+      onOpenDownloadHub('pieces');
+    };
+    window.addEventListener(MOVE_SPEECH_EVENT, syncSpeech);
+    window.addEventListener('shamata:open-download-hub-pieces', onOpenPiecesHub);
+    return () => {
+      window.removeEventListener(MOVE_SPEECH_EVENT, syncSpeech);
+      window.removeEventListener('shamata:open-download-hub-pieces', onOpenPiecesHub);
+    };
+  }, [onOpenDownloadHub]);
+  useEffect(() => {
+    const loadHubSets = () => {
+      if (!window.shamata?.hubListInstalledPieceSets) return;
+      void window.shamata
+        .hubListInstalledPieceSets()
+        .then((list) => setInstalledHubSets(list.map((i) => ({ id: i.id, name: i.name }))))
+        .catch(() => {});
+    };
+    loadHubSets();
+    window.addEventListener('shamata:hub-pieces-changed', loadHubSets);
+    return () => window.removeEventListener('shamata:hub-pieces-changed', loadHubSets);
+  }, []);
+  useEffect(() => {
+    if (openMenu !== 'board' || !window.shamata?.hubListInstalledPieceSets) return;
+    void window.shamata
+      .hubListInstalledPieceSets()
+      .then((list) => setInstalledHubSets(list.map((i) => ({ id: i.id, name: i.name }))))
+      .catch(() => {});
+  }, [openMenu]);
   const [editingPresetId, setEditingPresetId] = useState<string | null>(null);
   const [editingPresetName, setEditingPresetName] = useState('');
   const menuContainerRef = useRef<HTMLDivElement>(null);
@@ -268,6 +314,12 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
   const hiddenRef = useRef(hidden);
   hiddenRef.current = hidden;
   const isElectron = typeof window !== 'undefined' && Boolean(window.shamata);
+  const platformName =
+    (typeof window !== 'undefined' && window.shamata?.platform) ||
+    (typeof navigator !== 'undefined' && /mac/i.test(navigator.platform) ? 'darwin' : 'win32');
+  const isMac = platformName === 'darwin';
+  const showWinControls = isElectron && platformName === 'win32';
+  const modKey = isMac ? '⌘' : 'Ctrl+';
 
   useEffect(() => {
     if (hidden) setOpenMenu(null);
@@ -347,9 +399,9 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
   return (
     <header
       aria-hidden={hidden || undefined}
-      className={`app-drag-region relative z-40 h-9 w-full min-w-0 shrink-0 items-center justify-between gap-1.5 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-2.5 select-none ${
-        hidden ? 'hidden' : 'flex'
-      }`}
+      className={`app-drag-region relative z-40 h-9 w-full min-w-0 shrink-0 items-center justify-between gap-1.5 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] pr-2.5 select-none ${
+        isMac ? 'pl-[76px]' : 'pl-2.5'
+      } ${hidden ? 'hidden' : 'flex'}`}
     >
       {/* Left: Brand + Clean 5-Menu Desktop Menubar */}
       <div ref={menuContainerRef} className="flex min-w-0 shrink items-center gap-1.5 min-[1340px]:gap-3">
@@ -445,7 +497,7 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                               : 'Download Hub (TWIC, Books, Engines)...'
                           }
                           accent
-                          onSelect={() => runAction(onOpenDownloadHub)}
+                          onSelect={() => runAction(() => onOpenDownloadHub('pgn'))}
                         />
                         {onOpenLiveBroadcasts && (
                           <MenuItem
@@ -536,6 +588,12 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                             checked={soundEnabled}
                             compact
                             onSelect={() => runAction(onToggleSound)}
+                          />
+                          <MenuItem
+                            label={t(lang, 'moveSpeechMenu')}
+                            checked={moveSpeechEnabled}
+                            compact
+                            onSelect={() => runAction(() => setMoveSpeechEnabledState(toggleMoveSpeechEnabled()))}
                           />
                           <MenuItem
                             label={t(lang, 'xrayMenu')}
@@ -665,6 +723,17 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                                   onChangePieceSet(ps.id);
                                   if (ps.id === 'custom_tint') onOpenThemeStudio();
                                 })
+                              }
+                            />
+                          ))}
+                          {installedHubSets.map((hs) => (
+                            <MenuItem
+                              key={`hub:${hs.id}`}
+                              label={hs.name}
+                              checked={pieceSet === `hub:${hs.id}`}
+                              compact
+                              onSelect={() =>
+                                runAction(() => onChangePieceSet(`hub:${hs.id}` as PieceSetId))
                               }
                             />
                           ))}
@@ -1033,7 +1102,7 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                         />
                         <MenuItem
                           label={t(lang, 'openCommandPalette')}
-                          shortcut="Ctrl+K"
+                          shortcut={`${modKey}K`}
                           onSelect={() => runAction(onOpenCommandPalette)}
                         />
                         {onOpenWelcomeModal && (
@@ -1123,9 +1192,9 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
           title={t(lang, 'focusToggleTooltip')}
           aria-label={t(lang, 'focusToggleTooltip')}
           onClick={onToggleFocus}
-          className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-1.5 py-1 text-[11px] font-medium transition ${
+          className={`flex h-6 min-w-6 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-[var(--sh-radius-btn,3px)] border px-1.5 text-[11px] font-medium transition ${
             focusActive
-              ? 'border-[var(--sh-accent-text,#C99A5B)]/60 bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text,#EBC288)]'
+              ? 'border-[var(--sh-accent-text)] bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text)]'
               : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
           }`}
         >
@@ -1141,9 +1210,9 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
             title={t(lang, 'broadcastPresentationTooltip')}
             aria-label={t(lang, 'broadcastPresentationTooltip')}
             onClick={onToggleBroadcastPresentation}
-            className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-1.5 py-1 text-[11px] font-medium transition ${
+            className={`flex h-6 min-w-6 shrink-0 items-center justify-center whitespace-nowrap rounded-[var(--sh-radius-btn,3px)] border px-1.5 text-[11px] font-medium transition ${
               broadcastPresentationActive
-                ? 'border-[var(--sh-accent-text,#C99A5B)]/60 bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text,#EBC288)]'
+                ? 'border-[var(--sh-accent-text)] bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text)]'
                 : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
             }`}
           >
@@ -1154,12 +1223,12 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
         <button
           type="button"
           onClick={onOpenCommandPalette}
-          title="Command Palette (Ctrl+K)"
-          aria-label="Command Palette (Ctrl+K)"
-          className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-1.5 py-1 font-mono text-[10.5px] text-[var(--sh-text-muted)] transition hover:border-[var(--sh-accent-text,#C99A5B)]/55 hover:text-[var(--sh-text-primary)] min-[1340px]:px-2"
+          title={`${lang === 'nl' ? 'Opdrachtenpalet' : 'Command Palette'} (${modKey}K)`}
+          aria-label={`${lang === 'nl' ? 'Opdrachtenpalet' : 'Command Palette'} (${modKey}K)`}
+          className="flex h-6 min-w-6 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-[var(--sh-radius-btn,3px)] border border-transparent px-1.5 font-mono text-[10.5px] text-[var(--sh-text-muted)] transition hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)] min-[1340px]:px-2"
         >
           <Command className="h-3 w-3 shrink-0" />
-          <span className="hidden min-[1340px]:inline">Ctrl+K</span>
+          <span className="hidden min-[1340px]:inline">{modKey}K</span>
         </button>
       </div>
 
@@ -1222,19 +1291,30 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
         )}
         <button
           type="button"
+          data-testid="topbar-light-dark-toggle"
           onClick={() => {
-            const order = UI_THEMES.map((u) => u.id);
-            const next = order[(order.indexOf(uiTheme) + 1) % order.length];
-            onChangeUiTheme(next);
+            const isCurrentlyLight = getUiThemeMeta(uiTheme).isLight;
+            onChangeUiTheme(isCurrentlyLight ? 'dark' : 'light');
           }}
           title={
-            (() => {
-              const order = UI_THEMES.map((u) => u.id);
-              const nextMeta = getUiThemeMeta(order[(order.indexOf(uiTheme) + 1) % order.length]);
-              return lang === 'nl' ? nextMeta.nameNl : nextMeta.name;
-            })()
+            getUiThemeMeta(uiTheme).isLight
+              ? lang === 'nl'
+                ? 'Schakel naar Warm Studio'
+                : 'Switch to Warm Studio'
+              : lang === 'nl'
+                ? 'Schakel naar Warm Parchment'
+                : 'Switch to Warm Parchment'
           }
-          className="shrink-0 rounded p-1.5 text-[var(--sh-text-muted)] transition hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-accent-text,#C99A5B)]"
+          aria-label={
+            getUiThemeMeta(uiTheme).isLight
+              ? lang === 'nl'
+                ? 'Donker thema'
+                : 'Dark theme'
+              : lang === 'nl'
+                ? 'Licht thema'
+                : 'Light theme'
+          }
+          className="shrink-0 rounded-[var(--sh-radius-btn,3px)] p-1.5 text-[var(--sh-text-muted)] transition hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-accent-text)]"
         >
           {!getUiThemeMeta(uiTheme).isLight ? (
             <Sun className="h-3.5 w-3.5" />
@@ -1243,7 +1323,7 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
           )}
         </button>
 
-        {isElectron && (
+        {showWinControls && (
           <div className="ml-1 flex shrink-0 items-center gap-1 border-l border-[var(--sh-border-subtle)] pl-1.5">
             <button
               type="button"

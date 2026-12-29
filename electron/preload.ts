@@ -125,6 +125,12 @@ const api = {
     timeControl: 'all' | 'bullet' | 'blitz' | 'rapid' | 'classical';
     color?: 'both' | 'white' | 'black';
   }) => ipcRenderer.invoke('hub:importOnlineGames', payload),
+  hubListInstalledPieceSets: () => ipcRenderer.invoke('hub:listInstalledPieceSets'),
+  hubPreviewPieceSet: (id: string) => ipcRenderer.invoke('hub:previewPieceSet', id),
+  hubDownloadPieceSet: (payload: { id: string; name: string; license: string; author: string }) =>
+    ipcRenderer.invoke('hub:downloadPieceSet', payload),
+  hubLoadPieceSet: (id: string) => ipcRenderer.invoke('hub:loadPieceSet', id),
+  hubRemovePieceSet: (id: string) => ipcRenderer.invoke('hub:removePieceSet', id),
   repertoireLoadState: () => ipcRenderer.invoke('repertoire:loadState'),
   repertoireSaveState: (payload: { repertoire?: unknown[]; srsStore?: Record<string, unknown> }) =>
     ipcRenderer.invoke('repertoire:saveState', payload),
@@ -143,12 +149,17 @@ const api = {
   windowClose: () => ipcRenderer.invoke('win:close'),
   setTitleBarOverlay: (payload: { color: string; symbolColor: string }) =>
     ipcRenderer.invoke('win:setTitleBarOverlay', payload),
+  setNativeTheme: (mode: 'light' | 'dark' | 'system') =>
+    ipcRenderer.invoke('win:setNativeTheme', mode),
+  openExternalHttps: (url: string) => ipcRenderer.invoke('shell:openExternal', url),
+  platform: process.platform,
   importPieceSetFolder: () => ipcRenderer.invoke('theme:importPieceSetFolder'),
   importBoardImage: () => ipcRenderer.invoke('theme:importBoardImage'),
   updaterGetVersion: () => ipcRenderer.invoke('updater:getVersion'),
   updaterCheck: () => ipcRenderer.invoke('updater:check'),
   updaterInstall: (payload: { downloadUrl: string; assetName: string }) =>
     ipcRenderer.invoke('updater:install', payload),
+  updaterCancelDownload: () => ipcRenderer.invoke('updater:cancelDownload'),
   updaterOpenReleasePage: (url: string) => ipcRenderer.invoke('updater:openReleasePage', url),
   onUpdaterProgress: (
     callback: (prog: { status: string; percent: number; message: string }) => void

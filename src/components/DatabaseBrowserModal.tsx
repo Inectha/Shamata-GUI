@@ -37,6 +37,7 @@ import type {
   PieceSetId,
 } from '../types/chess';
 import { MiniPreviewBoard } from './MiniPreviewBoard';
+import { Button } from './ui/Button';
 
 interface DatabaseBrowserModalProps {
   embedded?: boolean;
@@ -572,17 +573,18 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="flex items-center gap-1.5 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] px-2.5 py-1 font-mono text-[11px] text-sh-accent-text">
+            <span className="inline-flex h-7 items-center gap-1.5 rounded-[var(--sh-radius-btn,2px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] px-2.5 font-mono text-[11px] text-sh-accent-text">
               {queryLoading && <Loader2 className="h-3 w-3 animate-spin" />}
               <span>
                 {totalMatching.toLocaleString()} / {totalAll.toLocaleString()}{' '}
                 {t(lang, 'gamesTotalLabel')}
               </span>
             </span>
-            <button
+            <Button
+              variant="primary"
+              size="sm"
               onClick={onImportDatabasePgnFile}
               disabled={Boolean(dbImportProgress)}
-              className="flex items-center gap-1.5 rounded bg-[#C99A5B] px-3 py-1.5 text-xs font-semibold text-[#161514] transition hover:bg-[#D7AA6B] disabled:opacity-65"
             >
               {dbImportProgress ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -596,14 +598,17 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                     : 'Loading...'
                   : '+ PGN DB'}
               </span>
-            </button>
+            </Button>
             {!embedded && (
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-7 px-0"
                 onClick={onClose}
-                className="rounded p-1.5 text-[var(--sh-text-muted)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]"
+                aria-label={t(lang, 'close')}
               >
                 <X className="h-4 w-4" />
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -661,7 +666,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                 value={sourceName}
                 onChange={(e) => setSourceName(e.target.value)}
                 aria-label={t(lang, 'selectDbSourceLabel')}
-                className="max-w-[230px] rounded border border-[#C99A5B]/45 bg-sh-app px-2.5 py-1.5 text-xs font-medium text-sh-accent-text focus:border-sh-accent focus:outline-none"
+                className="h-7 max-w-[230px] rounded-[var(--sh-radius-input,2px)] border border-[var(--sh-primary-border)] bg-sh-app px-2.5 text-xs font-medium text-sh-accent-text focus:border-sh-accent focus:outline-none"
               >
                 <option value="all">
                   {t(lang, 'filterSourceAll')} ({totalAll.toLocaleString()})
@@ -673,23 +678,26 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                 ))}
               </select>
               {selectedSourceObj && !selectedSourceObj.isBuiltIn && (
-                <button
+                <Button
+                  variant="danger"
+                  size="sm"
+                  className="w-7 px-0"
                   onClick={() => {
                     setSourceName('all');
                     onRemoveDatabaseSource(selectedSourceObj.id);
                   }}
                   title={t(lang, 'removeDbTooltip')}
-                  className="rounded border border-[#462926] bg-[#241817] p-1.5 text-[#E59790] transition hover:border-[#E59790]"
+                  aria-label={t(lang, 'removeDbTooltip')}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                </button>
+                </Button>
               )}
             </div>
           )}
           <select
             value={scope}
             onChange={(e) => setScope(e.target.value as DatabaseScopeMode)}
-            className="rounded border border-sh-border-strong bg-sh-app px-2.5 py-1.5 text-xs text-sh-primary focus:border-sh-accent focus:outline-none"
+            className="h-7 rounded-[var(--sh-radius-input,2px)] border border-sh-border-strong bg-sh-app px-2.5 text-xs text-sh-primary focus:border-sh-accent focus:outline-none"
           >
             <option value="all">{t(lang, 'filterScopeAll')}</option>
             <option value="position">{t(lang, 'filterScopePosition')}</option>
@@ -700,7 +708,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
           <select
             value={materialPattern}
             onChange={(e) => setMaterialPattern(e.target.value as MaterialPatternKey)}
-            className="rounded border border-sh-border-strong bg-sh-app px-2.5 py-1.5 text-xs text-sh-primary focus:border-sh-accent focus:outline-none"
+            className="h-7 rounded-[var(--sh-radius-input,2px)] border border-sh-border-strong bg-sh-app px-2.5 text-xs text-sh-primary focus:border-sh-accent focus:outline-none"
             title={lang === 'nl' ? 'Filter op materiaal- of eindspelpatroon' : 'Filter by material or endgame pattern'}
           >
             <option value="all">{lang === 'nl' ? 'Alle patronen' : 'All Patterns'}</option>
@@ -715,7 +723,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
           </select>
 
           <div className="relative min-w-[160px] flex-1">
-            <Search className="pointer-events-none absolute top-2 left-2.5 h-3.5 w-3.5 text-[#7E776E]" />
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[var(--sh-text-muted)]" />
             <input
               type="text"
               value={query}
@@ -725,14 +733,14 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                   ? 'Zoek speler, toernooi, opening of zetten (bijv. Carlsen, Najdorf, Rxd4)...'
                   : 'Search player, event, opening, or moves (e.g. Carlsen, Najdorf, Rxd4)...'
               }
-              className="w-full rounded border border-sh-border-strong bg-sh-app py-1.5 pr-3 pl-8 text-xs text-sh-primary placeholder-[#6A645C] focus:border-sh-accent focus:outline-none"
+              className="h-7 w-full rounded-[var(--sh-radius-input,2px)] border border-sh-border-strong bg-sh-app pr-3 pl-8 text-xs text-sh-primary placeholder:text-[var(--sh-text-muted)] focus:border-sh-accent focus:outline-none"
             />
           </div>
 
           <select
             value={resultFilter}
             onChange={(e) => setResultFilter(e.target.value)}
-            className="rounded border border-sh-border-strong bg-sh-app px-2.5 py-1.5 text-xs text-sh-primary focus:border-sh-accent focus:outline-none"
+            className="h-7 rounded-[var(--sh-radius-input,2px)] border border-sh-border-strong bg-sh-app px-2.5 text-xs text-sh-primary focus:border-sh-accent focus:outline-none"
           >
             <option value="all">{t(lang, 'filterResultAll')}</option>
             <option value="1-0">1-0</option>
@@ -743,7 +751,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
           <select
             value={minElo}
             onChange={(e) => setMinElo(Number(e.target.value))}
-            className="rounded border border-sh-border-strong bg-sh-app px-2.5 py-1.5 text-xs text-sh-primary focus:border-sh-accent focus:outline-none"
+            className="h-7 rounded-[var(--sh-radius-input,2px)] border border-sh-border-strong bg-sh-app px-2.5 text-xs text-sh-primary focus:border-sh-accent focus:outline-none"
           >
             <option value={0}>{t(lang, 'filterMinEloAll')}</option>
             <option value={2000}>2000+ Elo</option>
@@ -758,7 +766,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
             value={ecoFilter}
             onChange={(e) => setEcoFilter(e.target.value)}
             placeholder={t(lang, 'filterEcoPlaceholder')}
-            className="w-[144px] shrink-0 rounded border border-sh-border-strong bg-sh-app px-2.5 py-1.5 font-mono text-xs text-sh-primary placeholder-[#6A645C] focus:border-sh-accent focus:outline-none"
+            className="h-7 w-[144px] shrink-0 rounded-[var(--sh-radius-input,2px)] border border-sh-border-strong bg-sh-app px-2.5 font-mono text-xs text-sh-primary placeholder:text-[var(--sh-text-muted)] focus:border-sh-accent focus:outline-none"
           />
         </div>
 
@@ -1160,56 +1168,62 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
 
                   {/* Direct Action Buttons */}
                   <div className="shrink-0 space-y-2 border-t border-sh-border-subtle bg-sh-subtle p-3">
-                    <button
+                    <Button
+                      variant="primary"
+                      size="md"
+                      fullWidth
                       onClick={() => {
                         onLoadGameByIdAtPly(selectedGame.id, previewPly);
                         onClose();
                       }}
-                      className="flex w-full items-center justify-center gap-2 rounded-md bg-[#C99A5B] py-2 text-xs font-semibold text-[#161514] transition hover:bg-[#D7AA6B]"
                     >
                       <Microscope className="h-3.5 w-3.5" />
                       <span>{t(lang, 'loadGameToAnalysis')}</span>
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="md"
+                      fullWidth
                       onClick={() => {
                         onSparFromGameByIdAtPly(selectedGame.id, previewPly);
                         onClose();
                       }}
-                      className="flex w-full items-center justify-center gap-2 rounded-md border border-[#C99A5B]/55 bg-sh-elevated py-2 text-xs font-semibold text-sh-accent-text transition hover:bg-[#352C20]"
                     >
-                      <Swords className="h-3.5 w-3.5" />
+                      <Swords className="h-3.5 w-3.5 text-sh-accent-text" />
                       <span>{t(lang, 'sparFromPositionBtn')}</span>
-                    </button>
+                    </Button>
                     {onScoutPlayer && (
                       <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-                        <button
-                          type="button"
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          fullWidth
                           onClick={() => {
                             onClose();
                             onScoutPlayer(selectedGame.white);
                           }}
-                          className="flex items-center justify-center gap-1 rounded border border-[#38322B] bg-sh-elevated px-2 py-1.5 text-[11px] text-sh-secondary transition hover:border-sh-accent"
                           title={`Scout ${selectedGame.white} in Opponent Prep`}
                         >
                           <Target className="h-3 w-3 shrink-0 text-sh-accent-text" />
                           <span className="truncate">
                             {lang === 'nl' ? 'Scout Wit' : 'Scout White'}
                           </span>
-                        </button>
-                        <button
-                          type="button"
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          fullWidth
                           onClick={() => {
                             onClose();
                             onScoutPlayer(selectedGame.black);
                           }}
-                          className="flex items-center justify-center gap-1 rounded border border-[#38322B] bg-sh-elevated px-2 py-1.5 text-[11px] text-sh-secondary transition hover:border-sh-accent"
                           title={`Scout ${selectedGame.black} in Opponent Prep`}
                         >
                           <Target className="h-3 w-3 shrink-0 text-sh-accent-text" />
                           <span className="truncate">
                             {lang === 'nl' ? 'Scout Zwart' : 'Scout Black'}
                           </span>
-                        </button>
+                        </Button>
                       </div>
                     )}
                   </div>
@@ -1291,85 +1305,73 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
 
                       {activePreviewNode && (
                         <div className="flex flex-wrap items-center gap-1">
-                          <button
-                            onClick={() => setPreviewPly(0)}
-                            className="rounded border border-sh-border-strong bg-sh-elevated p-1 text-sh-secondary hover:border-sh-accent"
-                          >
+                          <Button variant="secondary" size="xs" className="w-6 px-0" onClick={() => setPreviewPly(0)}>
                             <ChevronFirst className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            onClick={() => setPreviewPly((p) => Math.max(0, p - 1))}
-                            className="rounded border border-sh-border-strong bg-sh-elevated p-1 text-sh-secondary hover:border-sh-accent"
-                          >
+                          </Button>
+                          <Button variant="secondary" size="xs" className="w-6 px-0" onClick={() => setPreviewPly((p) => Math.max(0, p - 1))}>
                             <ChevronLeft className="h-3.5 w-3.5" />
-                          </button>
+                          </Button>
                           <span className="px-1.5 font-mono text-[10.5px] text-sh-muted">
                             {previewPly} / {Math.max(0, previewNodes.length - 1)}
                           </span>
-                          <button
-                            onClick={() =>
-                              setPreviewPly((p) => Math.min(previewNodes.length - 1, p + 1))
-                            }
-                            className="rounded border border-sh-border-strong bg-sh-elevated p-1 text-sh-secondary hover:border-sh-accent"
-                          >
+                          <Button variant="secondary" size="xs" className="w-6 px-0" onClick={() => setPreviewPly((p) => Math.min(previewNodes.length - 1, p + 1))}>
                             <ChevronRight className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            onClick={() => setPreviewPly(Math.max(0, previewNodes.length - 1))}
-                            className="rounded border border-sh-border-strong bg-sh-elevated p-1 text-sh-secondary hover:border-sh-accent"
-                          >
+                          </Button>
+                          <Button variant="secondary" size="xs" className="w-6 px-0" onClick={() => setPreviewPly(Math.max(0, previewNodes.length - 1))}>
                             <ChevronLast className="h-3.5 w-3.5" />
-                          </button>
+                          </Button>
                         </div>
                       )}
 
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <button
+                        <Button
+                          variant="primary"
+                          size="sm"
                           onClick={() => {
                             onLoadGameByIdAtPly(selectedGame.id, previewPly);
                             onClose();
                           }}
-                          className="flex items-center justify-center gap-1.5 rounded-md bg-[#C99A5B] px-2.5 py-1.5 text-[11px] font-semibold text-[#161514] transition hover:bg-[#D7AA6B]"
                         >
                           <Microscope className="h-3.5 w-3.5 shrink-0" />
                           <span>{t(lang, 'loadGameToAnalysis')}</span>
-                        </button>
-                        <button
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
                           onClick={() => {
                             onSparFromGameByIdAtPly(selectedGame.id, previewPly);
                             onClose();
                           }}
-                          className="flex items-center justify-center gap-1.5 rounded-md border border-[#C99A5B]/55 bg-sh-elevated px-2.5 py-1.5 text-[11px] font-semibold text-sh-accent-text transition hover:bg-[#352C20]"
                         >
-                          <Swords className="h-3.5 w-3.5 shrink-0" />
+                          <Swords className="h-3.5 w-3.5 shrink-0 text-sh-accent-text" />
                           <span>{t(lang, 'sparFromPositionBtn')}</span>
-                        </button>
+                        </Button>
                         {onScoutPlayer && (
                           <>
-                            <button
-                              type="button"
+                            <Button
+                              variant="secondary"
+                              size="sm"
                               onClick={() => {
                                 onClose();
                                 onScoutPlayer(selectedGame.white);
                               }}
-                              className="flex items-center justify-center gap-1 rounded border border-[#38322B] bg-sh-elevated px-2 py-1.5 text-[11px] text-sh-secondary transition hover:border-sh-accent"
                               title={`Scout ${selectedGame.white} in Opponent Prep`}
                             >
                               <Target className="h-3 w-3 shrink-0 text-sh-accent-text" />
                               <span>{lang === 'nl' ? 'Scout Wit' : 'Scout White'}</span>
-                            </button>
-                            <button
-                              type="button"
+                            </Button>
+                            <Button
+                              variant="secondary"
+                              size="sm"
                               onClick={() => {
                                 onClose();
                                 onScoutPlayer(selectedGame.black);
                               }}
-                              className="flex items-center justify-center gap-1 rounded border border-[#38322B] bg-sh-elevated px-2 py-1.5 text-[11px] text-sh-secondary transition hover:border-sh-accent"
                               title={`Scout ${selectedGame.black} in Opponent Prep`}
                             >
                               <Target className="h-3 w-3 shrink-0 text-sh-accent-text" />
                               <span>{lang === 'nl' ? 'Scout Zwart' : 'Scout Black'}</span>
-                            </button>
+                            </Button>
                           </>
                         )}
                       </div>

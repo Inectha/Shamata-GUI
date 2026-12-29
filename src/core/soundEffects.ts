@@ -59,7 +59,7 @@ function getMasterDestination(ctx: AudioContext): AudioNode {
   return masterGain;
 }
 
-function getAudioContext(): AudioContext | null {
+function getAudioContext(allowResume = true): AudioContext | null {
   if (typeof window === 'undefined') return null;
   const Ctor =
     window.AudioContext ||
@@ -69,7 +69,7 @@ function getAudioContext(): AudioContext | null {
     audioCtx = new Ctor();
     masterGain = null;
   }
-  if (audioCtx.state === 'suspended') {
+  if (allowResume && audioCtx.state === 'suspended') {
     try {
       const resumeResult = audioCtx.resume();
       if (resumeResult && typeof resumeResult.catch === 'function') {
@@ -135,17 +135,36 @@ function playDecodedSample(
   ctx: AudioContext,
   key: SampleKey,
   offsetSec = 0,
-  volume = 0.85
+  volume = 0.85,
+  pitchVariance = 0
 ): void {
+  const startNode = (buf: AudioBuffer) => {
+    const startPlayback = () => {
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      // Subtle ±3% playbackRate variation keeps consecutive wooden moves feeling organic
+      if (pitchVariance > 0) {
+        src.playbackRate.value = 1 + (Math.random() * 2 - 1) * pitchVariance;
+      }
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(volume, ctx.currentTime + offsetSec);
+      src.connect(gain);
+      gain.connect(getMasterDestination(ctx));
+      src.start(ctx.currentTime + offsetSec);
+    };
+    if (ctx.state === 'suspended') {
+      void ctx
+        .resume()
+        .then(startPlayback)
+        .catch(() => {});
+      return;
+    }
+    startPlayback();
+  };
+
   const cached = decodedBuffers.get(key);
   if (cached) {
-    const src = ctx.createBufferSource();
-    src.buffer = cached;
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(volume, ctx.currentTime + offsetSec);
-    src.connect(gain);
-    gain.connect(getMasterDestination(ctx));
-    src.start(ctx.currentTime + offsetSec);
+    startNode(cached);
     return;
   }
 
@@ -166,20 +185,14 @@ function playDecodedSample(
       }
       return;
     }
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(volume, ctx.currentTime + offsetSec);
-    src.connect(gain);
-    gain.connect(getMasterDestination(ctx));
-    src.start(ctx.currentTime + offsetSec);
+    startNode(buf);
   });
 }
 
-// Pre-warm all 5 wooden chess samples on module load in browser
+// Pre-warm all 5 wooden chess samples on module load in browser (without premature resume on PipeWire/macOS)
 if (typeof window !== 'undefined') {
   const warm = () => {
-    const ctx = getAudioContext();
+    const ctx = getAudioContext(false);
     if (!ctx) return;
     (['move', 'capture', 'confirm', 'notify', 'error'] as SampleKey[]).forEach((k) => {
       void ensureSampleBuffer(ctx, k);
@@ -190,34 +203,34 @@ if (typeof window !== 'undefined') {
 
 export function playChessSound(kind: ChessSoundKind, enabled: boolean): void {
   if (!enabled || masterVolume <= 0) return;
-  const ctx = getAudioContext();
+  const ctx = getAudioContext(true);
   if (!ctx) return;
 
   try {
     switch (kind) {
       case 'move':
-        playDecodedSample(ctx, 'move', 0, 0.88);
+        playDecodedSample(ctx, 'move', 0, 0.88, 0.03);
         break;
       case 'capture':
-        playDecodedSample(ctx, 'capture', 0, 0.92);
+        playDecodedSample(ctx, 'capture', 0, 0.92, 0.025);
         break;
       case 'castle':
-        playDecodedSample(ctx, 'move', 0, 0.85);
-        playDecodedSample(ctx, 'move', 0.095, 0.82);
+        playDecodedSample(ctx, 'move', 0, 0.85, 0.02);
+        playDecodedSample(ctx, 'move', 0.095, 0.82, 0.02);
         break;
       case 'check':
-        playDecodedSample(ctx, 'move', 0, 0.9);
-        playDecodedSample(ctx, 'notify', 0.04, 0.34);
+        playDecodedSample(ctx, 'move', 0, 0.9, 0.02);
+        playDecodedSample(ctx, 'notify', 0.04, 0.34, 0);
         break;
       case 'promote':
-        playDecodedSample(ctx, 'move', 0, 0.86);
-        playDecodedSample(ctx, 'confirm', 0.055, 0.45);
+        playDecodedSample(ctx, 'move', 0, 0.86, 0.02);
+        playDecodedSample(ctx, 'confirm', 0.055, 0.45, 0);
         break;
       case 'gameEnd':
-        playDecodedSample(ctx, 'confirm', 0, 0.72);
+        playDecodedSample(ctx, 'confirm', 0, 0.72, 0);
         break;
       case 'illegal':
-        playDecodedSample(ctx, 'error', 0, 0.55);
+        playDecodedSample(ctx, 'error', 0, 0.55, 0);
         break;
     }
   } catch {

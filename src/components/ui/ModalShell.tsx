@@ -13,6 +13,7 @@ export interface ModalShellProps {
   ariaLabel: string;
   testId?: string;
   closeLabel?: string;
+  disableClose?: boolean;
   onClose: () => void;
   children: React.ReactNode;
 }
@@ -38,6 +39,7 @@ export const ModalShell: React.FC<ModalShellProps> = ({
   ariaLabel,
   testId,
   closeLabel = 'Close',
+  disableClose = false,
   onClose,
   children,
 }) => {
@@ -62,7 +64,7 @@ export const ModalShell: React.FC<ModalShellProps> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        onClose();
+        if (!disableClose) onClose();
         return;
       }
       if (e.key !== 'Tab' || !dialogRef.current) return;
@@ -93,7 +95,7 @@ export const ModalShell: React.FC<ModalShellProps> = ({
       window.removeEventListener('keydown', onKeyDown);
       previousFocusRef.current?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open, onClose, disableClose]);
 
   if (!open) return null;
 
@@ -101,7 +103,7 @@ export const ModalShell: React.FC<ModalShellProps> = ({
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-[2px]"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget && !disableClose) onClose();
       }}
     >
       <div

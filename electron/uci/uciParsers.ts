@@ -127,6 +127,8 @@ export interface ShamataStudioReport {
   ponder_hit?: boolean;
   threat_move?: string | null;
   piece_eval?: ShamataPieceEval[];
+  tension_cp?: number;
+  theme?: string;
   headline?: string;
   candidates: ShamataStudioCandidate[];
 }
@@ -306,6 +308,14 @@ export function parseShamataStudioJson(line: string): ShamataStudioReport | null
               delta_cp: pe.delta_cp,
             }))
         : undefined,
+      tension_cp:
+        typeof parsed.tension_cp === 'number' && Number.isFinite(parsed.tension_cp)
+          ? parsed.tension_cp
+          : undefined,
+      theme:
+        typeof parsed.theme === 'string' && parsed.theme.length > 0
+          ? parsed.theme
+          : undefined,
       headline:
         typeof parsed.headline === 'string' && parsed.headline.length > 0
           ? parsed.headline

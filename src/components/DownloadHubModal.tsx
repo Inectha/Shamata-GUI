@@ -13,6 +13,7 @@ import {
   HardDrive,
   Heart,
   Loader2,
+  Palette,
   RefreshCw,
   Search,
   Trash2,
@@ -32,6 +33,7 @@ import {
   type HubEngineCpuFilter,
   type HubEngineStyleFilter,
 } from '../core/downloadHubMatch';
+import { DownloadHubPieceSetsTab } from './DownloadHubPieceSetsTab';
 import { t } from '../core/i18n';
 import {
   formatOnlineSourceName,
@@ -43,15 +45,17 @@ import {
 } from '../core/playerPgnImport';
 import { STORAGE_KEYS } from '../core/storageKeys';
 import type {
+  BoardThemeId,
   DatabaseSourceInfo,
   DiscoveredEngine,
   EngineConfig,
   LanguageId,
   PgnMentorEntry,
+  PieceSetId,
   PolyglotBookInfo,
 } from '../types/chess';
 
-export type DownloadHubTab = 'pgn' | 'online' | 'books' | 'engines' | 'syzygy';
+export type DownloadHubTab = 'pgn' | 'online' | 'books' | 'engines' | 'syzygy' | 'pieces';
 
 interface OnlineImportPrefs {
   platform: ImportPlatformId;
@@ -142,6 +146,9 @@ function parseOnlineSourceInfo(
 interface DownloadHubModalProps {
   lang: LanguageId;
   initialTab?: DownloadHubTab;
+  boardTheme?: BoardThemeId;
+  pieceSet?: PieceSetId;
+  onChangePieceSet?: (set: PieceSetId) => void;
   dbSources: DatabaseSourceInfo[];
   polyglotBooks: PolyglotBookInfo[];
   engines: EngineConfig[];
@@ -157,7 +164,7 @@ interface DownloadHubModalProps {
 }
 
 type HubTab = DownloadHubTab;
-const HUB_TAB_ORDER: readonly HubTab[] = ['pgn', 'online', 'books', 'engines', 'syzygy'];
+const HUB_TAB_ORDER: readonly HubTab[] = ['pgn', 'online', 'books', 'engines', 'syzygy', 'pieces'];
 type PgnSourceFilter =
   | 'all'
   | 'twic'
@@ -179,6 +186,9 @@ function formatMb(bytes: number): string {
 export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
   lang,
   initialTab = 'pgn',
+  boardTheme,
+  pieceSet,
+  onChangePieceSet,
   dbSources,
   polyglotBooks,
   engines,
@@ -1041,7 +1051,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                 {
                   id: 'books' as const,
                   icon: <BookOpen className="h-3.5 w-3.5" />,
-                  label: isNl ? 'Boeken (.bin)' : 'Books (.bin)',
+                  label: isNl ? 'Boeken' : 'Books',
                 },
                 {
                   id: 'engines' as const,
@@ -1051,7 +1061,12 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                 {
                   id: 'syzygy' as const,
                   icon: <HardDrive className="h-3.5 w-3.5" />,
-                  label: 'Syzygy 3-4-5',
+                  label: 'Syzygy',
+                },
+                {
+                  id: 'pieces' as const,
+                  icon: <Palette className="h-3.5 w-3.5" />,
+                  label: isNl ? 'Stukken' : 'Pieces',
                 },
               ] as const
             ).map((item) => (
@@ -1069,7 +1084,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                 tabIndex={tab === item.id ? 0 : -1}
                 onClick={() => setTab(item.id)}
                 onKeyDown={(e) => handleTabKeyDown(e, item.id)}
-                className={`flex items-center gap-1.5 rounded-[2px] border px-3 py-1.5 font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--shamata-accent)] ${
+                className={`flex items-center gap-1.5 rounded-[2px] border px-2.5 py-1.5 text-[11.5px] font-medium whitespace-nowrap transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--shamata-accent)] ${
                   tab === item.id
                     ? 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] font-semibold text-[var(--sh-text-primary)] shadow-[inset_0_1px_2px_rgba(0,0,0,0.22)]'
                     : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
@@ -1081,7 +1096,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
             ))}
           </div>
 
-          {tab !== 'syzygy' && tab !== 'online' && (
+          {tab !== 'syzygy' && tab !== 'online' && tab !== 'pieces' && (
             <div className="flex items-center gap-2">
               <div className="relative">
                 <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-sh-muted" />
@@ -2023,6 +2038,13 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                 </div>
               )}
             </div>
+          ) : tab === 'pieces' ? (
+            <DownloadHubPieceSetsTab
+              lang={lang}
+              activeBoardTheme={boardTheme}
+              activePieceSet={pieceSet}
+              onSelectPieceSet={onChangePieceSet}
+            />
           ) : tab === 'syzygy' ? (
             <div className="space-y-3 text-xs">
               <div className="rounded-lg border border-[#2D2A26] bg-sh-surface p-3.5">

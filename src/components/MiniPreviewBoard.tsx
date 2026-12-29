@@ -29,11 +29,11 @@ export const MiniPreviewBoard: React.FC<MiniPreviewBoardProps> = ({
 
   return (
     <div
-      className="rounded-lg border border-[#3A3530] bg-[#1A1917] p-2 shadow-2xl"
+      className="rounded-[var(--sh-radius-card,4px)] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-panel)] p-2 shadow-2xl"
       style={{ width: size + 16 }}
     >
       <div
-        className="grid grid-cols-8 grid-rows-8 overflow-hidden rounded border border-[#2E2B28]"
+        className="grid grid-cols-8 grid-rows-8 overflow-hidden rounded-[2px] border border-[var(--sh-border-subtle)]"
         style={{ width: size, height: size }}
       >
         {rows.map((visualRow) =>
@@ -62,7 +62,7 @@ export const MiniPreviewBoard: React.FC<MiniPreviewBoardProps> = ({
         )}
       </div>
       {caption && (
-        <div className="mt-1.5 truncate text-center font-mono text-[11px] text-[#D8D1C7]">
+        <div className="mt-1.5 truncate text-center font-mono text-[11px] text-[var(--sh-text-secondary)]">
           {caption}
         </div>
       )}

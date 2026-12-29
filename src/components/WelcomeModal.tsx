@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
+import { t } from '../core/i18n';
 import type { FideTitleId, LanguageId, UiThemeId, UserPlayerProfile } from '../types/chess';
 import { Badge } from './ui/Badge';
 import { Button } from './ui/Button';
@@ -281,12 +282,24 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
               })}
             </div>
 
-            <div className="flex justify-start">
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                data-testid="welcome-goal-aha-example"
+                onClick={() => {
+                  window.dispatchEvent(new CustomEvent('shamata:load-aha-example'));
+                  handleGoal('analysis');
+                }}
+                className="inline-flex items-center gap-1.5 rounded-[3px] border border-[var(--sh-primary-border)] bg-[var(--sh-primary-bg)] px-2.5 py-1 text-[11px] font-medium text-[var(--sh-accent-text)] transition hover:bg-[var(--sh-primary-bg-hover)]"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>{t(lang, 'ahaExampleCta')}</span>
+              </button>
               <button
                 type="button"
                 data-testid="welcome-goal-import-online"
                 onClick={() => handleGoal('import_online')}
-                className="inline-flex items-center gap-1.5 rounded-[3px] px-2 py-1 text-[11px] font-medium text-[var(--sh-accent-text)] transition hover:bg-[var(--sh-bg-elevated)]"
+                className="inline-flex items-center gap-1.5 rounded-[3px] px-2 py-1 text-[11px] font-medium text-[var(--sh-text-secondary)] transition hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>

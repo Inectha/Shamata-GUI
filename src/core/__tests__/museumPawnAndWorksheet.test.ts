@@ -44,13 +44,15 @@ describe('v2.5.0 — Pawn Structure Clustering, Museumdruk Card & Spoiler-Free C
     }
 
     const html = buildCoachWorksheetHtml(tree, 'nl');
-    const [studentSheet, answerKey] = html.split('<section class="answer-key">');
+    const [studentSheet, answerKey] = html.split('<section class="ws-key">');
     expect(studentSheet).toContain('Spoilervrij Werkblad');
-    expect(studentSheet).not.toMatch(/\+\d+\.\d{2}|-\d+\.\d{2}/);
+    const visibleStudentText = studentSheet.replace(/<svg[\s\S]*?<\/svg>/gi, '').replace(/<style[\s\S]*?<\/style>/gi, '');
+    expect(visibleStudentText).not.toMatch(/\+\d+\.\d{2}|-\d+\.\d{2}/);
     expect(answerKey).toContain('Antwoordenblad');
-    expect(answerKey).toContain('<li>');
-    // Knights must render as ♘ / ♞ (never ♔ / ♚ from p.role[0] === 'k')
-    expect(studentSheet).toContain('♘');
+    expect(answerKey).toContain('Beter alternatief');
+    // Must use crisp vector SVG pieces (zero OS Unicode glyphs)
+    expect(studentSheet).toContain('<svg');
+    expect(html).not.toMatch(/[\u2654-\u265F]/);
   });
 
   it('formats Museumdruk card prompt and alt text cleanly in EN & NL', () => {

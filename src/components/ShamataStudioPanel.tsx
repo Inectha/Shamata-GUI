@@ -223,6 +223,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
               <span>
                 d{report.depth ?? shamataState?.depth ?? 0} · {report.style ?? styleVal}
                 {report.human_mode === false ? (isNl ? ' · Objectief' : ' · Objective') : ''}
+                {report.tb_hit === true ? ' · TB' : ''}
               </span>
             </span>
           )}
@@ -697,6 +698,12 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                       <span className="shrink-0 font-mono text-[10px] tabular-nums">
                         ΔDepth {cand.depth_jump >= 0 ? '+' : ''}
                         {cand.depth_jump}cp · OppGap {cand.opp_gap}cp
+                        {typeof cand.own_gap === 'number' && cand.own_gap > 0
+                          ? ` · OwnGap ${cand.own_gap}cp`
+                          : ''}
+                        {typeof cand.tension_cp === 'number' && cand.tension_cp > 0
+                          ? ` · Ten ${cand.tension_cp}cp`
+                          : ''}
                         {typeof cand.fragility === 'number' ? ` · Frag ${cand.fragility}` : ''}
                         {typeof cand.volatility_cp === 'number' ? ` · Vol ${cand.volatility_cp}cp` : ''}
                       </span>

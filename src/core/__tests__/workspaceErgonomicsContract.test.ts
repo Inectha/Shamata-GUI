@@ -160,7 +160,7 @@ describe('Workspace Tabs, Menus & MoveTree Ergonomics Contracts', () => {
 
     // Responsive <1340px compact breakpoints & Electron caption spacer
     expect(topBarSrc).toContain('hidden text-[17px] font-semibold tracking-wider text-[var(--sh-text-primary)] min-[1340px]:inline');
-    expect(topBarSrc).toContain('hidden min-[1340px]:inline">Ctrl+K');
+    expect(topBarSrc).toContain('hidden min-[1340px]:inline">{modKey}K');
     expect(topBarSrc).toContain('hidden min-[1340px]:inline">Update v{availableUpdateVersion}');
     expect(topBarSrc).toContain('min-[1340px]:hidden">v{availableUpdateVersion}');
     expect(topBarSrc).toContain('windowMinimize?.()');

@@ -13,7 +13,7 @@ import {
   Settings2,
   Zap,
 } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { uciPvToSan } from '../core/chessRules';
 import {
   computeEngineDisagreement,
@@ -100,6 +100,26 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
     x: number;
     y: number;
   } | null>(null);
+  const hoverTimerRef = useRef<number | null>(null);
+
+  const clearHoverTimer = () => {
+    if (hoverTimerRef.current !== null) {
+      window.clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    const dismiss = () => {
+      clearHoverTimer();
+      setHoverPreview(null);
+    };
+    window.addEventListener('scroll', dismiss, true);
+    return () => {
+      window.removeEventListener('scroll', dismiss, true);
+      clearHoverTimer();
+    };
+  }, []);
 
   const stateById = useMemo(
     () => new Map([...engineStates, ...cloudEngineStates].map((s) => [s.engineId, s])),
@@ -179,22 +199,23 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
     () =>
       computeEngineDisagreement(
         enrichedStates.filter((e) => e.config.enabled).map((e) => e.state),
-        lang
+        lang,
+        analysisFen
       ),
-    [enrichedStates, lang]
+    [enrichedStates, lang, analysisFen]
   );
 
   return (
     <div className="relative flex h-full w-full flex-col bg-sh-panel text-sh-primary">
       {/* Studio Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sh-border-subtle bg-[#1A1917] px-3 py-2">
-        <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-3 py-1.5">
+        <div className="flex items-center gap-1">
           <button
             onClick={onToggleAnalysis}
-            className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition ${
+            className={`flex items-center gap-1.5 rounded-[var(--sh-radius-btn,3px)] px-2.5 py-1 text-xs font-medium transition ${
               isAnalyzing
-                ? 'bg-[#C99A5B] text-[#161514] shadow-sm'
-                : 'border border-sh-border-strong bg-[#252320] text-[#D8D1C7] hover:border-[#C99A5B]/60'
+                ? 'border border-[var(--sh-primary-border)] bg-[var(--sh-primary-bg)] text-[var(--sh-accent-text)]'
+                : 'btn-ghost'
             }`}
           >
             {isAnalyzing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
@@ -204,18 +225,18 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
           <button
             onClick={onRunHorizonExplore}
             disabled={engineConfigs.length === 0}
-            className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--sh-text-primary)] transition hover:border-[var(--sh-accent-text)] disabled:opacity-45"
+            className="btn-ghost flex items-center gap-1 px-2 py-1 text-[11px] font-medium disabled:opacity-45"
           >
             {horizonRunning ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--sh-accent-text)]" />
             ) : (
               <Network className="h-3.5 w-3.5 text-[var(--sh-accent-text)]" />
             )}
-            <span>Horizon Minimax</span>
+            <span>Horizon</span>
           </button>
 
           {isThreatMode && (
-            <span className="inline-flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[11px] font-medium text-[var(--sh-text-secondary)]">
+            <span className="inline-flex items-center gap-1 rounded-[var(--sh-radius-btn,3px)] bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[11px] font-medium text-[var(--sh-text-secondary)]">
               <span
                 aria-hidden="true"
                 className="h-1.5 w-1.5 shrink-0 rounded-full"
@@ -230,7 +251,7 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
           {!blindCalcMode && primaryLines.length > 0 && (
             <div
               title={sharpness.summary}
-              className="flex items-center gap-1 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-2 py-0.5 text-[11px] text-[var(--sh-text-secondary)]"
+              className="flex items-center gap-1 rounded-[var(--sh-radius-btn,3px)] bg-[var(--sh-bg-subtle)] px-2 py-0.5 text-[11px] text-[var(--sh-text-secondary)]"
             >
               <Zap className="h-3 w-3 text-[var(--sh-accent-text)]" />
               <span>{sharpness.label}</span>
@@ -242,11 +263,11 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
 
           <button
             onClick={onOpenEngineManager}
-            className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--sh-text-primary)] transition hover:border-[var(--sh-accent-text)]"
+            className="btn-ghost flex items-center gap-1 px-2 py-1 text-[11px] font-medium"
           >
             <Settings2 className="h-3.5 w-3.5 text-[var(--sh-accent-text)]" />
             <span>
-              {t(lang, 'manageBtn')} ({enabledCount})
+              {t(lang, 'manageShort')} ({enabledCount})
             </span>
           </button>
         </div>
@@ -277,6 +298,13 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
             <p className="mt-1 pl-5.5 text-[11px] leading-snug text-[var(--sh-text-muted)]">
               {disagreement.reasoning}
             </p>
+          )}
+          {disagreement.bullets && disagreement.bullets.length > 1 && (
+            <ul className="mt-0.5 space-y-0.5 pl-9 text-[10.5px] leading-snug text-[var(--sh-text-muted)] list-disc">
+              {disagreement.bullets.slice(1).map((b, i) => (
+                <li key={i}>{b}</li>
+              ))}
+            </ul>
           )}
         </div>
       )}
@@ -538,16 +566,16 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
                           <span
                             className={`mt-0.5 inline-block w-[54px] shrink-0 rounded px-1.5 py-0.5 text-center font-mono text-[11.5px] font-semibold tabular-nums ${
                               isPositive
-                                ? 'bg-[#E5DDD0] text-[#191715]'
+                                ? 'border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
                                 : isNegative
-                                  ? 'border border-[#3D3731] bg-sh-elevated text-[#E5DDD0]'
-                                  : 'bg-[#2C2925] text-sh-secondary'
+                                  ? 'border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] text-[var(--sh-text-secondary)]'
+                                  : 'border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-secondary)]'
                             }`}
                           >
                             {evalLabel}
                           </span>
 
-                          <div className="min-w-0 flex-1 font-mono text-[11.5px] leading-relaxed text-[#D8D1C7]">
+                          <div className="min-w-0 flex-1 font-mono text-[11.5px] leading-relaxed text-[var(--sh-text-secondary)]">
                             {detail?.formattedTokens.map((tok, tokIdx) => (
                               <button
                                 key={`${line.multipv}-${tokIdx}`}
@@ -560,20 +588,31 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
                                 }
                                 onMouseEnter={(e) => {
                                   const pFen = detail.previewFens[tokIdx];
-                                  if (pFen) {
+                                  if (!pFen) return;
+                                  clearHoverTimer();
+                                  const x = e.clientX;
+                                  const y = e.clientY;
+                                  const reduced =
+                                    typeof window !== 'undefined' &&
+                                    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+                                  const delay = reduced ? 0 : 120;
+                                  hoverTimerRef.current = window.setTimeout(() => {
                                     setHoverPreview({
                                       fen: pFen,
                                       caption: `${tok} (${evalLabel})`,
-                                      x: e.clientX,
-                                      y: e.clientY,
+                                      x,
+                                      y,
                                     });
-                                  }
+                                  }, delay);
                                 }}
-                                onMouseLeave={() => setHoverPreview(null)}
-                                className={`mr-1.5 inline-block rounded px-0.5 transition hover:bg-[#C99A5B]/25 hover:text-[#F5EFE6] ${
+                                onMouseLeave={() => {
+                                  clearHoverTimer();
+                                  setHoverPreview(null);
+                                }}
+                                className={`mr-1.5 inline-block rounded px-0.5 transition hover:bg-[var(--sh-primary-bg)] hover:text-[var(--sh-text-primary)] ${
                                   tokIdx === 0
-                                    ? 'font-semibold text-sh-primary'
-                                    : 'text-sh-secondary'
+                                    ? 'font-semibold text-[var(--sh-text-primary)]'
+                                    : 'text-[var(--sh-text-secondary)]'
                                 }`}
                               >
                                 {tok}

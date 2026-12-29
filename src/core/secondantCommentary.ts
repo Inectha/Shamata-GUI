@@ -1,6 +1,7 @@
 import { parseSquare } from 'chessops';
 import type { LanguageId } from '../types/chess';
 import { getPositionFromFen, playUciOnFen, uciPvToSan } from './chessRules';
+import type { MotifEvidence, ShamataArchetypeId, TacticalMotifId } from './motifTagger';
 import { analyzePositionTelemetry } from './positionTelemetry';
 
 export type EvalTransitionBucket =
@@ -33,6 +34,44 @@ export interface SecondantMoveContext {
   bestMoveUci?: string;
   beforePvUci?: string[];
   afterPvUci?: string[];
+  punishMotifs?: MotifEvidence[];
+  missedMotifs?: MotifEvidence[];
+  archetype?: ShamataArchetypeId | null;
+  sharpness?: number;
+}
+
+const MOTIF_CLAUSE_NL: Record<TacticalMotifId, string> = {
+  backRankMate: 'achterlijnmat',
+  zugzwang: 'zetdwang',
+  interference: 'interferentie',
+  attraction: 'lokzet',
+  deflection: 'afleiding',
+  capturingDefender: 'uitschakelen van de verdediger',
+  trappedPiece: 'ingesloten stuk',
+  fork: 'vork',
+  skewer: 'spies',
+  pin: 'penning',
+  quietMove: 'stille tussenzet',
+};
+
+const MOTIF_CLAUSE_EN: Record<TacticalMotifId, string> = {
+  backRankMate: 'back-rank mate',
+  zugzwang: 'zugzwang',
+  interference: 'interference',
+  attraction: 'attraction sacrifice',
+  deflection: 'deflection',
+  capturingDefender: 'removing the defender',
+  trappedPiece: 'trapped piece',
+  fork: 'fork',
+  skewer: 'skewer',
+  pin: 'pin',
+  quietMove: 'quiet killer move',
+};
+
+function formatMotifPhrase(motif: MotifEvidence, isNl: boolean): string {
+  const lbl = isNl ? MOTIF_CLAUSE_NL[motif.id] : MOTIF_CLAUSE_EN[motif.id];
+  const targets = motif.targetSquares.slice(0, 2).join('/');
+  return targets ? `${lbl} (${targets})` : lbl;
 }
 
 export interface SecondantCommentaryResult {
@@ -162,6 +201,16 @@ function diagnoseConcreteMotif(ctx: SecondantMoveContext, isNl: boolean): string
   const firstPunishSan = punishSans[0];
   const firstPunishUci = ctx.afterPvUci?.[0]?.trim();
 
+  // 0. Verified 4–6 ply tactical motif from motifTagger.ts (grandmaster broadcast depth)
+  const leadPunishMotif = ctx.punishMotifs?.find((m) => m.id !== 'quietMove');
+  if (leadPunishMotif) {
+    const motifText = formatMotifPhrase(leadPunishMotif, isNl);
+    const lineStr = punishSans.length >= 2 ? ` (${punishSans.join(' ')})` : '';
+    return isNl
+      ? `loopt in een beslissende ${motifText}${lineStr}`
+      : `walks into a decisive ${motifText}${lineStr}`;
+  }
+
   // 1. Direct tactical refutation in opponent's immediate reply
   if (firstPunishSan && firstPunishUci && afterPos) {
     if (firstPunishSan.includes('#')) {
@@ -287,6 +336,70 @@ function diagnoseConcreteMotif(ctx: SecondantMoveContext, isNl: boolean): string
 
 export class SecondantCommentaryTracker {
   private lastPickerByBucket = new Map<string, number>();
+  private strongMoveNotesUsed = 0;
+  private readonly maxStrongMoveNotes = 5;
+
+  public evaluateStrongMove(
+    params: {
+      ply: number;
+      moveNumber: number;
+      isWhiteMove: boolean;
+      san: string;
+      beforeFen: string;
+      pvUci?: string[];
+      motifs: MotifEvidence[];
+      sharpness?: number;
+      archetype?: ShamataArchetypeId | null;
+    },
+    lang: LanguageId
+  ): string | null {
+    if (this.strongMoveNotesUsed >= this.maxStrongMoveNotes || params.ply <= 6) {
+      return null;
+    }
+    const isNl = lang === 'nl';
+    const sharp = params.sharpness ?? 0;
+    const concreteMotif =
+      params.motifs.find((m) => m.id !== 'quietMove') ??
+      (sharp >= 50 ? params.motifs.find((m) => m.id === 'quietMove') : undefined);
+    const isLifeline = params.archetype === 'only_lifeline';
+
+    if (!concreteMotif && !isLifeline) return null;
+
+    this.strongMoveNotesUsed += 1;
+    const side = isNl
+      ? params.isWhiteMove ? 'Wit' : 'Zwart'
+      : params.isWhiteMove ? 'White' : 'Black';
+    const pvSans = formatCompactSanLine(params.beforeFen, params.pvUci, 3);
+    const pvNote = pvSans.length >= 2 ? ` (${pvSans.join(' ')})` : '';
+    const seed = params.ply * 11 + hashString(params.san);
+
+    if (concreteMotif) {
+      const mText = formatMotifPhrase(concreteMotif, isNl);
+      const pool = isNl
+        ? [
+            `Sterke vondst van ${side}: ${params.san} zet een ${mText} in gang${pvNote}.`,
+            `Scherp gerekend! Met ${params.san} benut ${side} het tactische motief ${mText}${pvNote}.`,
+            `Prachtig thema: ${params.san} grijpt direct in met een ${mText}${pvNote}.`,
+          ]
+        : [
+            `Strong find by ${side}: ${params.san} sets up a ${mText}${pvNote}.`,
+            `Sharp calculation! With ${params.san}, ${side} unleashes a ${mText}${pvNote}.`,
+            `Fine resource: ${params.san} strikes immediately with a ${mText}${pvNote}.`,
+          ];
+      return this.pickVariant('strong_motif', seed, pool);
+    }
+
+    const pool = isNl
+      ? [
+          `Sterke verdedigende precisiezet: ${params.san} is de enige reddingslijn voor ${side}${pvNote}.`,
+          `Koudbloedig gevonden door ${side}: alleen ${params.san} houdt de stelling overeind${pvNote}.`,
+        ]
+      : [
+          `Clutch precision: ${params.san} is the only move keeping ${side} afloat${pvNote}.`,
+          `Ice-cold defense by ${side}: only ${params.san} holds the balance${pvNote}.`,
+        ];
+    return this.pickVariant('only_lifeline', seed, pool);
+  }
 
   private pickVariant<T>(bucketKey: string, seed: number, variants: T[]): T {
     if (variants.length <= 1) return variants[0];
@@ -521,12 +634,18 @@ export class SecondantCommentaryTracker {
         ? ctx.beforePvUci.slice(0, 4)
         : [];
     const pvSans = formatCompactSanLine(ctx.beforeFen, pvSource, 4);
+    const missedMotif = ctx.missedMotifs?.find((m) => m.id !== 'quietMove');
+    const motifTail = missedMotif
+      ? isNl
+        ? ` met een ${formatMotifPhrase(missedMotif, true)}`
+        : `, unleashing a ${formatMotifPhrase(missedMotif, false)}`
+      : '';
 
     if (pvSans.length >= 2) {
       return isNl
-        ? `Beter was ${bestMoveLabel} (${pvSans.join(' ')}).`
-        : `Better was ${bestMoveLabel} (${pvSans.join(' ')}).`;
+        ? `Beter was ${bestMoveLabel}${motifTail} (${pvSans.join(' ')}).`
+        : `Better was ${bestMoveLabel}${motifTail} (${pvSans.join(' ')}).`;
     }
-    return isNl ? `Beter was ${bestMoveLabel}.` : `Better was ${bestMoveLabel}.`;
+    return isNl ? `Beter was ${bestMoveLabel}${motifTail}.` : `Better was ${bestMoveLabel}${motifTail}.`;
   }
 }

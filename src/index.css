@@ -37,18 +37,19 @@
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
     --font-display: 'Cormorant Garamond', Georgia, serif;
 
-    /* Semantic Neutral Surface / Border / Text Tokens (Warm Dark Default) */
-    --sh-bg-app: #141312;
-    --sh-bg-panel: #1E1D1B;
-    --sh-bg-surface: #181715;
-    --sh-bg-elevated: #262320;
-    --sh-bg-subtle: #161514;
-    --sh-bg-input: #141312;
-    --sh-border-subtle: #2E2B28;
-    --sh-border-strong: #6D6965;
-    --sh-text-primary: #ECE7DF;
-    --sh-text-secondary: #CFC8BC;
-    --sh-text-muted: #9A938A;
+    /* Semantic Neutral Surface / Border / Text Tokens (Warm Espresso Dark Default) */
+    color-scheme: dark;
+    --sh-bg-app: #12100E;
+    --sh-bg-panel: #1B1815;
+    --sh-bg-surface: #161412;
+    --sh-bg-elevated: #26221D;
+    --sh-bg-subtle: #141210;
+    --sh-bg-input: #12100E;
+    --sh-border-subtle: #2D2924;
+    --sh-border-strong: #6E675F;
+    --sh-text-primary: #F0EBE2;
+    --sh-text-secondary: #D2C9BC;
+    --sh-text-muted: #9E958A;
     --sh-accent-text: #EBC288;
 
     /* Semantic Status Tokens (WCAG AA >= 4.5:1) */
@@ -117,7 +118,30 @@
     background-color: var(--sh-bg-app);
     color: var(--sh-text-primary);
     font-family: var(--font-sans);
+    scrollbar-color: var(--sh-border-strong) var(--sh-bg-surface);
   }
+}
+
+/* Borderless quiet toolbar button (WP5.5b): fill/border only on hover/active, WCAG 1.4.11 >= 3:1 */
+.btn-ghost {
+  background-color: transparent;
+  background-image: none;
+  border: 1px solid transparent;
+  box-shadow: none;
+  border-radius: var(--sh-radius-btn);
+  color: var(--sh-text-secondary);
+  transition: background-color 90ms ease, color 90ms ease, border-color 90ms ease;
+}
+.btn-ghost:hover:not(:disabled) {
+  background-color: var(--sh-bg-elevated);
+  border-color: var(--sh-border-subtle);
+  color: var(--sh-text-primary);
+}
+.btn-ghost:active:not(:disabled),
+.btn-ghost[aria-pressed="true"] {
+  background-color: var(--sh-pressed-bg);
+  border-color: var(--sh-border-strong);
+  color: var(--sh-text-primary);
 }
 
 /* ============================================================================
@@ -493,17 +517,18 @@ html[data-theme="light"] #root {
 }
 
 html[data-theme="light"] {
-  --sh-bg-app: #EDE6DA;
+  color-scheme: light;
+  --sh-bg-app: #E8E0D2;
   --sh-bg-panel: #FAF7F1;
-  --sh-bg-surface: #EFE9DE;
-  --sh-bg-elevated: #E6DFD2;
-  --sh-bg-subtle: #F4EFE6;
-  --sh-bg-input: #FAF7F1;
-  --sh-border-subtle: #D7CEC0;
-  --sh-border-strong: #948C80;
-  --sh-text-primary: #241F1A;
-  --sh-text-secondary: #4A423A;
-  --sh-text-muted: #655D52;
+  --sh-bg-surface: #F6F2EA;
+  --sh-bg-elevated: #FFFDF9;
+  --sh-bg-subtle: #F2ECE1;
+  --sh-bg-input: #FFFDF9;
+  --sh-border-subtle: #D8CFC1;
+  --sh-border-strong: #8F8679;
+  --sh-text-primary: #211C17;
+  --sh-text-secondary: #484037;
+  --sh-text-muted: #62594E;
   --sh-accent-text: #7A5218;
   --sh-status-info: #144D85;
   --sh-status-info-bg: #E3EDF7;
@@ -694,17 +719,18 @@ html[data-theme="light"][data-tone="cool"] #root {
 }
 
 html[data-theme="light"][data-tone="cool"] {
-  --sh-bg-app: #E6ECF4;
+  color-scheme: light;
+  --sh-bg-app: #E4EBF4;
   --sh-bg-panel: #F4F7FB;
-  --sh-bg-surface: #EBF0F7;
-  --sh-bg-elevated: #DCE5F0;
-  --sh-bg-subtle: #EFF4FA;
-  --sh-bg-input: #F4F7FB;
+  --sh-bg-surface: #EDF2F8;
+  --sh-bg-elevated: #FAFCFF;
+  --sh-bg-subtle: #E9EFF6;
+  --sh-bg-input: #FAFCFF;
   --sh-border-subtle: #CBD6E4;
-  --sh-border-strong: #848F9D;
-  --sh-text-primary: #172230;
-  --sh-text-secondary: #36475A;
-  --sh-text-muted: #4D6075;
+  --sh-border-strong: #7F8B9A;
+  --sh-text-primary: #15202E;
+  --sh-text-secondary: #344558;
+  --sh-text-muted: #4A5D72;
   --sh-accent-text: #1D4F85;
   --sh-status-info: #144D85;
   --sh-status-info-bg: #DFEAF6;
@@ -1292,7 +1318,7 @@ html[data-theme="dark"][data-tone="burgundy"] {
   --sh-text-primary: #F2E8E5;
   --sh-text-secondary: #D8C5C1;
   --sh-text-muted: #B29A97;
-  --sh-accent-text: #F2A7B5;
+  --sh-accent-text: #F0BCA9;
   --sh-status-info: #93C5FD;
   --sh-status-info-bg: #1C212E;
   --sh-status-info-border: #43618B;
@@ -1417,14 +1443,15 @@ html[data-theme="dark"][data-tone="oled"] #root {
   color: #F0ECE6;
 }
 html[data-theme="dark"][data-tone="oled"] {
-  --sh-bg-app: #070707;
-  --sh-bg-panel: #101010;
-  --sh-bg-surface: #0A0A0A;
-  --sh-bg-elevated: #181818;
-  --sh-bg-subtle: #080808;
-  --sh-bg-input: #070707;
-  --sh-border-subtle: #222222;
-  --sh-border-strong: #626262;
+  color-scheme: dark;
+  --sh-bg-app: #060606;
+  --sh-bg-panel: #111111;
+  --sh-bg-surface: #0C0C0C;
+  --sh-bg-elevated: #1A1A1A;
+  --sh-bg-subtle: #090909;
+  --sh-bg-input: #060606;
+  --sh-border-subtle: #242424;
+  --sh-border-strong: #686868;
   --sh-text-primary: #F0ECE6;
   --sh-text-secondary: #C8C4BD;
   --sh-text-muted: #94908A;
@@ -1554,14 +1581,15 @@ html[data-theme="light"][data-tone="sage"] #root {
   color: #1E2820;
 }
 html[data-theme="light"][data-tone="sage"] {
-  --sh-bg-app: #E6ECE5;
+  color-scheme: light;
+  --sh-bg-app: #E2EAE1;
   --sh-bg-panel: #F4F7F3;
-  --sh-bg-surface: #EBF0EA;
-  --sh-bg-elevated: #DCE5DC;
-  --sh-bg-subtle: #EFF4EE;
-  --sh-bg-input: #F4F7F3;
-  --sh-border-subtle: #C7D4C8;
-  --sh-border-strong: #849086;
+  --sh-bg-surface: #ECF2EB;
+  --sh-bg-elevated: #F9FBF9;
+  --sh-bg-subtle: #E7EEE6;
+  --sh-bg-input: #F9FBF9;
+  --sh-border-subtle: #C6D3C7;
+  --sh-border-strong: #7F8D82;
   --sh-text-primary: #1E2820;
   --sh-text-secondary: #364739;
   --sh-text-muted: #4A5E4E;
@@ -1848,6 +1876,22 @@ html[data-theme][data-tone][data-custom-accent="true"] .ring-\[\#C99A5B\]\/60 {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
+  }
+}
+
+/* ============================================================================
+   High Contrast Preference (macOS Increase Contrast & Linux/GTK)
+   ============================================================================ */
+@media (prefers-contrast: more) {
+  .btn-ghost {
+    border-color: var(--sh-border-subtle);
+  }
+  :root,
+  html[data-theme] {
+    --sh-border-subtle: var(--sh-border-strong);
+  }
+  :focus-visible {
+    outline-width: 2.5px;
   }
 }
 

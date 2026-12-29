@@ -70,8 +70,8 @@ import {
 import {
   getUiThemeMeta,
   sanitizeCustomTheme,
+  isValidPieceSetId,
   VALID_BOARD_THEMES,
-  VALID_PIECE_SETS,
   VALID_UI_THEMES,
 } from './core/themePresets';
 import { useDockviewWorkspace } from './hooks/useDockviewWorkspace';
@@ -166,7 +166,7 @@ export const App: React.FC = () => {
   const [openWorkspacePresetInputSignal, setOpenWorkspacePresetInputSignal] = useState(0);
   const [showDownloadHubModal, setShowDownloadHubModal] = useState(false);
   const [downloadHubInitialTab, setDownloadHubInitialTab] = useState<
-    'pgn' | 'online' | 'books' | 'engines' | 'syzygy'
+    'pgn' | 'online' | 'books' | 'engines' | 'syzygy' | 'pieces'
   >('pgn');
   const [downloadHubBusy, setDownloadHubBusy] = useState(false);
   const [showThemeStudioModal, setShowThemeStudioModal] = useState(false);
@@ -204,7 +204,7 @@ export const App: React.FC = () => {
 
   const [pieceSet, setPieceSet] = useState<PieceSetId>(() => {
     const saved = localStorage.getItem(STORAGE_KEYS.PIECE_SET) as PieceSetId | null;
-    return saved && VALID_PIECE_SETS.has(saved) ? saved : 'atelier';
+    return saved && isValidPieceSetId(saved) ? saved : 'atelier';
   });
   const [boardTheme, setBoardTheme] = useState<BoardThemeId>(() => {
     const saved = localStorage.getItem(STORAGE_KEYS.BOARD_THEME) as BoardThemeId | null;
@@ -308,12 +308,12 @@ export const App: React.FC = () => {
     null
   );
 
-  const showToast = useCallback((text: string, tone: ToastMessage['tone'] = 'info') => {
+  const showToast = useCallback((text: string, tone: ToastMessage['tone'] = 'info', durationMs = 3200) => {
     const id = Date.now();
     setToast({ id, text, tone });
     setTimeout(() => {
       setToast((cur) => (cur?.id === id ? null : cur));
-    }, 3200);
+    }, durationMs);
   }, []);
 
   const currentNode = tree.nodes[tree.currentNodeId] ?? tree.nodes[tree.rootId];
@@ -999,7 +999,7 @@ export const App: React.FC = () => {
   );
 
   const handleChangePieceSet = useCallback((set: PieceSetId) => {
-    const safe = VALID_PIECE_SETS.has(set) ? set : 'atelier';
+    const safe = isValidPieceSetId(set) ? set : 'atelier';
     setPieceSet(safe);
     localStorage.setItem(STORAGE_KEYS.PIECE_SET, safe);
   }, []);
@@ -1654,6 +1654,7 @@ export const App: React.FC = () => {
     handleLichessAbortOrResign,
     handleLichessSendChat,
     handleLichessClearLogs,
+    showToast,
   };
 
   const modalsProps: StudioModalsProps = {
@@ -1863,8 +1864,8 @@ export const App: React.FC = () => {
             onOpenCommandPalette={() => setShowCommandPalette(true)}
             onOpenBoardSetup={() => setShowBoardSetupModal(true)}
             onOpenDatabaseBrowser={() => { setDbBrowserScope('all'); handleOpenPanel('database'); }}
-            onOpenDownloadHub={() => {
-              setDownloadHubInitialTab('pgn');
+            onOpenDownloadHub={(tab) => {
+              setDownloadHubInitialTab(tab ?? 'pgn');
               setShowDownloadHubModal(true);
             }}
             onOpenLiveBroadcasts={() => setShowLiveBroadcastsModal(true)}

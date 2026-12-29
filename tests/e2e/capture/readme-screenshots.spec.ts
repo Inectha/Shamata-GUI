@@ -189,8 +189,8 @@ test.describe('README v2.3.0 Showcase Screenshot Capture', () => {
       const { page } = session;
       const dialog = page.getByRole('dialog', { name: /Welcome to Shamata/i });
       await expect(dialog).toBeVisible();
-      await expect(dialog).toContainText('v2.3.0', { timeout: 10_000 });
-      await dialog.getByRole('button', { name: /^Light$/i }).click();
+      await expect(dialog).toContainText('v3.1.0', { timeout: 10_000 });
+      await dialog.getByRole('button', { name: /^(Light|Parchment)$/i }).click();
       await expect
         .poll(() => page.evaluate(() => document.documentElement.getAttribute('data-theme')))
         .toBe('light');
@@ -230,7 +230,7 @@ test.describe('README v2.3.0 Showcase Screenshot Capture', () => {
       if (await startBtn.isVisible().catch(() => false)) {
         await startBtn.click();
       }
-      await expect(page.getByText(/Shamata NNUE 0\.2\.1/i).first()).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByText(/Shamata NNUE (1\.0\.0|0\.2\.1)/i).first()).toBeVisible({ timeout: 20_000 });
       await expect(page.getByText(/LIVE|Pause/i).first()).toBeVisible({ timeout: 20_000 });
       // Allow search to reach crisp depth + Top-3 board arrows
       await expect
@@ -262,7 +262,7 @@ test.describe('README v2.3.0 Showcase Screenshot Capture', () => {
 
       // 3) broadcast-studio.png (Dark Warm Default + Shamata Studio Insight + Time-Trouble Risk + Why not X?)
       await switchTheme(page, 'dark');
-      const studioTab = page.locator('.dv-tab').filter({ hasText: /^Shamata Studio$/i }).first();
+      const studioTab = page.locator('.dv-tab').filter({ hasText: /^(Shamata Studio|Studio)$/i }).first();
       await studioTab.click();
       await loadPgnViaMoveTree(page, SVIDLER_LEKO_PGN);
       await page.keyboard.press('End');

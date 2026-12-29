@@ -162,8 +162,8 @@ export const BoardPlayerStrip: React.FC<BoardPlayerStripProps> = ({
         <span
           className={
             broadcastPresentationActive
-              ? 'min-w-0 truncate text-[15px] font-semibold tracking-tight text-[var(--sh-text-primary)] sm:text-[16px]'
-              : 'min-w-0 truncate text-[13px] font-medium tracking-tight text-[var(--sh-text-primary)]'
+              ? 'font-display min-w-0 truncate text-[17px] font-semibold tracking-wide text-[var(--sh-text-primary)] sm:text-[18px]'
+              : 'font-display min-w-0 truncate text-[15px] font-semibold tracking-wide text-[var(--sh-text-primary)]'
           }
         >
           {name || (isWhite ? t(lang, 'white') : t(lang, 'black'))}

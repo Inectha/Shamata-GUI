@@ -67,15 +67,21 @@ export const BoardFooterStatus: React.FC<BoardFooterStatusProps> = ({
       </span>
     ) : opening ? (
       <>
-        <span className="shrink-0 whitespace-nowrap rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--sh-accent-text)]">
+        <span
+          data-testid="board-opening-pill"
+          title={`${opening.eco} — ${opening.name}`}
+          className="shrink-0 whitespace-nowrap rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--sh-accent-text)]"
+        >
           {opening.eco}
         </span>
-        <span
-          className="min-w-0 flex-1 truncate whitespace-nowrap text-[11.5px] text-[var(--sh-text-secondary)]"
-          title={opening.name}
-        >
-          {opening.name}
-        </span>
+        {!isNarrowFooter && (
+          <span
+            className="hidden min-w-0 flex-1 truncate whitespace-nowrap text-[11.5px] text-[var(--sh-text-secondary)] 2xl:inline"
+            title={`${opening.eco} — ${opening.name}`}
+          >
+            {opening.name}
+          </span>
+        )}
       </>
     ) : (
       <span

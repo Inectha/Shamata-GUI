@@ -2,11 +2,14 @@ import type {
   BoardFrameStyleId,
   BoardTextureId,
   BoardThemeId,
+  BuiltinPieceSetId,
   CoordsPlacementId,
   CustomThemeConfig,
   LegalMoveStyleId,
+  PieceFinishId,
   PieceSetId,
   PieceShadowId,
+  PieceSilhouetteId,
   SavedThemeProfile,
   UiThemeId,
 } from '../types/chess';
@@ -46,17 +49,79 @@ export const VALID_UI_THEMES: ReadonlySet<UiThemeId> = new Set([
   'light_sage',
 ]);
 
-export const VALID_PIECE_SETS: ReadonlySet<PieceSetId> = new Set([
+export const VALID_PIECE_SETS: ReadonlySet<PieceSetId> = new Set<PieceSetId>([
   'atelier',
   'staunty',
+  'chessnut',
+  'spatial',
   'tournament',
   'royal_wood',
   'obsidian_gold',
   'nordic_frost',
   'ink_print',
-  'minimal',
   'custom_tint',
 ]);
+
+export function isValidPieceSetId(raw: unknown): raw is PieceSetId {
+  if (typeof raw !== 'string') return false;
+  if (VALID_PIECE_SETS.has(raw as BuiltinPieceSetId)) return true;
+  return /^hub:[a-z0-9_-]{1,40}$/.test(raw);
+}
+
+export const PIECE_SILHOUETTES: Array<{ id: PieceSilhouetteId; name: string; nameNl: string }> = [
+  { id: 'staunty', name: 'Staunty', nameNl: 'Staunty' },
+  { id: 'chessnut', name: 'Chessnut', nameNl: 'Chessnut' },
+  { id: 'spatial', name: 'Spatial', nameNl: 'Spatial' },
+  { id: 'tournament', name: 'Classic Tournament', nameNl: 'Klassiek Toernooi' },
+];
+
+export const PIECE_FINISHES: Array<{ id: PieceFinishId; name: string; nameNl: string }> = [
+  { id: 'ivory_ebony', name: 'Ivory & Ebony', nameNl: 'Ivoor & Ebbenhout' },
+  { id: 'boxwood_rosewood', name: 'Boxwood & Rosewood', nameNl: 'Buxus & Palissander' },
+  { id: 'porcelain_slate', name: 'Porcelain & Slate', nameNl: 'Porselein & Leisteen' },
+  { id: 'obsidian_gold', name: 'Obsidian & Gold', nameNl: 'Obsidian & Goud' },
+  { id: 'ink_print', name: 'Ink Engraving', nameNl: 'Inktgravure' },
+  { id: 'custom', name: 'Custom Colors', nameNl: 'Eigen Kleuren' },
+];
+
+export function migrateLegacyPieceSet(raw: unknown): {
+  pieceSet: PieceSetId;
+  silhouette: PieceSilhouetteId;
+  finish: PieceFinishId;
+} {
+  const value = typeof raw === 'string' ? raw.trim() : '';
+  if (/^hub:[a-z0-9_-]{1,40}$/.test(value)) {
+    return { pieceSet: value as PieceSetId, silhouette: 'staunty', finish: 'ivory_ebony' };
+  }
+  switch (value) {
+    case 'chessnut':
+    case 'book':
+      return { pieceSet: 'chessnut', silhouette: 'chessnut', finish: 'ivory_ebony' };
+    case 'spatial':
+    case 'neo':
+      return { pieceSet: 'spatial', silhouette: 'spatial', finish: 'ivory_ebony' };
+    case 'editorial':
+    case 'minimal':
+      return { pieceSet: 'atelier', silhouette: 'staunty', finish: 'ivory_ebony' };
+    case 'tournament':
+      return { pieceSet: 'tournament', silhouette: 'tournament', finish: 'ivory_ebony' };
+    case 'ink_print':
+      return { pieceSet: 'ink_print', silhouette: 'tournament', finish: 'ink_print' };
+    case 'royal_wood':
+      return { pieceSet: 'royal_wood', silhouette: 'staunty', finish: 'boxwood_rosewood' };
+    case 'obsidian_gold':
+      return { pieceSet: 'obsidian_gold', silhouette: 'staunty', finish: 'obsidian_gold' };
+    case 'nordic_frost':
+      return { pieceSet: 'nordic_frost', silhouette: 'staunty', finish: 'porcelain_slate' };
+    case 'custom_tint':
+      return { pieceSet: 'custom_tint', silhouette: 'staunty', finish: 'custom' };
+    case 'staunty':
+      return { pieceSet: 'staunty', silhouette: 'staunty', finish: 'porcelain_slate' };
+    case 'atelier':
+    default:
+      return { pieceSet: 'atelier', silhouette: 'staunty', finish: 'ivory_ebony' };
+  }
+}
 
 export const VALID_BOARD_THEMES: ReadonlySet<BoardThemeId> = new Set([
   'walnut',
@@ -124,7 +189,7 @@ export const UI_THEMES: UiThemeMeta[] = [
     isLight: false,
     toneAttr: 'warm',
     defaultAccent: '#C99A5B',
-    swatches: ['#141312', '#1E1D1B', '#C99A5B'],
+    swatches: ['#12100E', '#1B1815', '#C99A5B'],
   },
   {
     id: 'dark_cool',
@@ -160,7 +225,7 @@ export const UI_THEMES: UiThemeMeta[] = [
     isLight: false,
     toneAttr: 'oled',
     defaultAccent: '#D4A259',
-    swatches: ['#080808', '#121212', '#D4A259'],
+    swatches: ['#060606', '#111111', '#D4A259'],
   },
   {
     id: 'light',
@@ -169,7 +234,7 @@ export const UI_THEMES: UiThemeMeta[] = [
     isLight: true,
     toneAttr: 'warm',
     defaultAccent: '#A67638',
-    swatches: ['#EDE6DA', '#FAF7F1', '#A67638'],
+    swatches: ['#E8E0D2', '#FAF7F1', '#8A5D1F'],
   },
   {
     id: 'light_cool',
@@ -224,30 +289,9 @@ export const STUDIO_BUNDLES: StudioBundlePreset[] = [
     id: 'grandmaster_salon',
     name: 'Grandmaster Salon',
     nameNl: 'Grootmeester Salon',
-    subtitle: 'Walnut grain, ivory ebony & gold',
-    subtitleNl: 'Walnootnerf, ivoor & ebbenhout',
+    subtitle: 'Espresso dark, walnut grain & ivory ebony',
+    subtitleNl: 'Espresso donker, walnootnerf & ivoor',
     uiTheme: 'dark',
-    boardTheme: 'walnut',
-    pieceSet: 'atelier',
-    customTheme: {
-      texture: 'wood',
-      textureIntensity: 70,
-      frameStyle: 'beveled',
-      coordsPlacement: 'inside',
-      pieceScale: 88,
-      pieceShadow: 'soft',
-      accentColor: '#C99A5B',
-      useCustomAccent: true,
-    },
-    swatches: ['#DFD3C3', '#8C735B', '#C99A5B'],
-  },
-  {
-    id: 'grandmaster_salon_light',
-    name: 'Grandmaster Salon (Light)',
-    nameNl: 'Grootmeester Salon (Licht)',
-    subtitle: 'Warm parchment, walnut grain & burnished gold',
-    subtitleNl: 'Warm perkament, walnootnerf & bronsgoud',
-    uiTheme: 'light',
     boardTheme: 'walnut',
     pieceSet: 'atelier',
     customTheme: {
@@ -257,10 +301,61 @@ export const STUDIO_BUNDLES: StudioBundlePreset[] = [
       coordsPlacement: 'inside',
       pieceScale: 88,
       pieceShadow: 'soft',
-      accentColor: '#9A6C2B',
+      accentColor: '#C99A5B',
+      highlightColor: '#56B4E9',
+      selectedColor: '#C99A5B',
+      checkColor: '#D55E00',
       useCustomAccent: true,
     },
-    swatches: ['#DFD3C3', '#8C735B', '#9A6C2B'],
+    swatches: ['#DFD3C3', '#8C735B', '#C99A5B'],
+  },
+  {
+    id: 'grandmaster_salon_light',
+    name: 'Grandmaster Daylight',
+    nameNl: 'Grootmeester Daglicht',
+    subtitle: 'Warm parchment, walnut grain & ivory ebony',
+    subtitleNl: 'Warm perkament, walnootnerf & ivoor',
+    uiTheme: 'light',
+    boardTheme: 'walnut',
+    pieceSet: 'atelier',
+    customTheme: {
+      texture: 'wood',
+      textureIntensity: 55,
+      frameStyle: 'beveled',
+      coordsPlacement: 'inside',
+      pieceScale: 88,
+      pieceShadow: 'soft',
+      accentColor: '#8A5D1F',
+      highlightColor: '#0072B2',
+      selectedColor: '#8A5D1F',
+      checkColor: '#C43E2F',
+      useCustomAccent: true,
+    },
+    swatches: ['#DFD3C3', '#8C735B', '#8A5D1F'],
+  },
+  {
+    id: 'forest_study',
+    name: 'Tournament Matte',
+    nameNl: 'Toernooi Mat',
+    subtitle: 'Calm matte green, zero glare & Ink Engraving',
+    subtitleNl: 'Mat toernooigroen zonder glans & Inktgravure',
+    uiTheme: 'dark_forest',
+    boardTheme: 'emerald',
+    pieceSet: 'ink_print',
+    customTheme: {
+      texture: 'none',
+      textureIntensity: 40,
+      frameStyle: 'classic',
+      coordsPlacement: 'inside',
+      pieceScale: 89,
+      pieceShadow: 'soft',
+      accentColor: '#70B289',
+      highlightColor: '#56B4E9',
+      selectedColor: '#E69F00',
+      checkColor: '#D55E00',
+      useCustomAccent: true,
+    },
+    swatches: ['#EEEED2', '#769656', '#70B289'],
   },
   {
     id: 'midnight_analysis',
@@ -282,27 +377,6 @@ export const STUDIO_BUNDLES: StudioBundlePreset[] = [
       useCustomAccent: true,
     },
     swatches: ['#DEE3E6', '#7D97B0', '#5E9ED6'],
-  },
-  {
-    id: 'forest_study',
-    name: 'Forest Tournament',
-    nameNl: 'Bos Toernooi',
-    subtitle: 'Classic green, boxwood & emerald',
-    subtitleNl: 'Klassiek groen & smaragd',
-    uiTheme: 'dark_forest',
-    boardTheme: 'emerald',
-    pieceSet: 'atelier',
-    customTheme: {
-      texture: 'none',
-      textureIntensity: 50,
-      frameStyle: 'classic',
-      coordsPlacement: 'inside',
-      pieceScale: 89,
-      pieceShadow: 'soft',
-      accentColor: '#70B289',
-      useCustomAccent: true,
-    },
-    swatches: ['#EEEED2', '#769656', '#70B289'],
   },
   {
     id: 'burgundy_dgt',
@@ -663,11 +737,20 @@ export function applyCustomThemeCssVars(
     const validation = validateAndClampAccent(accentHex, uiTheme);
     root.style.setProperty('--shamata-accent', accentHex);
     root.style.setProperty('--sh-accent-text', validation.safeTextHex);
+    root.style.setProperty('--sh-accent-fill', validation.safeFillHex);
     root.setAttribute('data-custom-accent', 'true');
   } else {
     root.style.removeProperty('--shamata-accent');
     root.style.removeProperty('--sh-accent-text');
+    root.style.removeProperty('--sh-accent-fill');
     root.removeAttribute('data-custom-accent');
+  }
+
+  // Sync native OS dialogs, context menus and overlay scrollbars (macOS/Linux/Windows)
+  if (typeof window !== 'undefined') {
+    const mode = getUiThemeMeta(uiTheme).isLight ? 'light' : 'dark';
+    const bridge = (window as { shamata?: { setNativeTheme?: (m: 'light' | 'dark' | 'system') => Promise<void> } }).shamata;
+    void bridge?.setNativeTheme?.(mode);
   }
 }
 
@@ -741,11 +824,13 @@ export function parseImportedThemeProfile(jsonText: string): SavedThemeProfile |
 
     const uiTheme = parsed.uiTheme as UiThemeId;
     const boardTheme = parsed.boardTheme as BoardThemeId;
-    const pieceSet = parsed.pieceSet as PieceSetId;
+    const rawPieceSet = parsed.pieceSet;
 
     if (!VALID_UI_THEMES.has(uiTheme)) return null;
     if (!VALID_BOARD_THEMES.has(boardTheme)) return null;
-    if (!VALID_PIECE_SETS.has(pieceSet)) return null;
+    const pieceSet = isValidPieceSetId(rawPieceSet)
+      ? rawPieceSet
+      : migrateLegacyPieceSet(rawPieceSet).pieceSet;
 
     const name =
       typeof parsed.name === 'string' && parsed.name.trim().length > 0
@@ -783,7 +868,9 @@ export function loadSavedThemes(): SavedThemeProfile[] {
         createdAt: typeof item.createdAt === 'number' ? item.createdAt : Date.now(),
         uiTheme: VALID_UI_THEMES.has(item.uiTheme) ? item.uiTheme : 'dark',
         boardTheme: VALID_BOARD_THEMES.has(item.boardTheme) ? item.boardTheme : 'walnut',
-        pieceSet: VALID_PIECE_SETS.has(item.pieceSet) ? item.pieceSet : 'atelier',
+        pieceSet: isValidPieceSetId(item.pieceSet)
+          ? item.pieceSet
+          : migrateLegacyPieceSet(item.pieceSet).pieceSet,
         customTheme: sanitizeCustomTheme(item.customTheme),
       }));
   } catch {

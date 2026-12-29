@@ -1,5 +1,12 @@
 import type { LanguageId, PieceColor } from '../types/chess';
 import { getBoardPieces, getTurnFromFen } from './chessRules';
+import {
+  getCustomExportPieceDataUri,
+  getExportPieceInnerSvg,
+  getExportPieceStyle,
+  getExportPieceViewBoxSize,
+  type ExportPieceStyle,
+} from './exportPieceVectors';
 import { escHtml } from './pdfPrintTheme';
 
 let diagramUidSeq = 1;
@@ -9,64 +16,16 @@ function nextDiagramUid(prefix: string): string {
 }
 
 /**
- * Pure vector SVG chess piece paths drawn inside a 45x45 piece coordinate space.
- * Zero dependency on OS Unicode chess glyphs!
+ * Crisp archival vector SVG pieces following the user's selected Export Piece Set
+ * (defaults to `ink_print` / Ink Engraving). Zero dependency on OS Unicode chess glyphs!
  */
-function renderPieceVectorSvg(role: string, color: PieceColor): string {
-  const isW = color === 'w';
-  const fill = isW ? '#FFFDF8' : '#231F1C';
-  const stroke = isW ? '#231F1C' : '#12100E';
-  const detailStroke = isW ? '#231F1C' : '#E7DEC8';
-
-  switch (role) {
-    case 'pawn':
-      return `<g fill="${fill}" stroke="${stroke}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M 22.5,9 C 19.5,9 17,11.4 17,14.4 C 17,16.5 18.2,18.3 20,19.2 C 17.5,20.8 16,23.6 16,27 C 16,29.2 17,31 18.5,32.2 L 14,36.5 L 31,36.5 L 26.5,32.2 C 28,31 29,29.2 29,27 C 29,23.6 27.5,20.8 25,19.2 C 26.8,18.3 28,16.5 28,14.4 C 28,11.4 25.5,9 22.5,9 z"/>
-        <line x1="13" y1="38.5" x2="32" y2="38.5" stroke-width="2"/>
-      </g>`;
-    case 'rook':
-      return `<g fill="${fill}" stroke="${stroke}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M 11,38.5 L 34,38.5 L 33,35 L 12,35 L 11,38.5 z"/>
-        <path d="M 14,35 L 14,31.5 L 31,31.5 L 31,35 L 14,35 z"/>
-        <path d="M 15.5,31.5 L 17,17.5 L 28,17.5 L 29.5,31.5 L 15.5,31.5 z"/>
-        <path d="M 13,17.5 L 13,10.5 L 17,10.5 L 17,13.5 L 20.5,13.5 L 20.5,10.5 L 24.5,10.5 L 24.5,13.5 L 28,13.5 L 28,10.5 L 32,10.5 L 32,17.5 L 13,17.5 z"/>
-        <line x1="16.5" y1="20" x2="28.5" y2="20" stroke="${detailStroke}" stroke-width="1.1"/>
-      </g>`;
-    case 'knight':
-      return `<g fill="${fill}" stroke="${stroke}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M 22,10 C 31.5,11 36.5,18 36,38.5 L 13,38.5 C 13,30 22,26.5 21,19.5 C 18.5,21.5 15.5,24 12,23.5 C 10.5,23.2 9.5,21.5 10.2,19.5 C 11.5,16 15.5,12.5 18,11 L 17.5,8.5 L 21,10.2 L 23.5,8 L 24,10.3 z"/>
-        <circle cx="16.5" cy="15.5" r="1.3" fill="${detailStroke}" stroke="none"/>
-      </g>`;
-    case 'bishop':
-      return `<g fill="${fill}" stroke="${stroke}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="22.5" cy="8.5" r="2.3"/>
-        <path d="M 15,32 C 19,34 26,34 30,32 C 30.5,30 30,29 29,27.5 C 31,24.5 31.5,19.5 22.5,11 C 13.5,19.5 14,24.5 16,27.5 C 15,29 14.5,30 15,32 z"/>
-        <path d="M 11.5,38.5 C 15.5,36.5 29.5,36.5 33.5,38.5 L 31,34.5 C 26,35.5 19,35.5 14,34.5 L 11.5,38.5 z"/>
-        <line x1="19.5" y1="19.5" x2="25.5" y2="19.5" stroke="${detailStroke}" stroke-width="1.4"/>
-        <line x1="22.5" y1="16.5" x2="22.5" y2="22.5" stroke="${detailStroke}" stroke-width="1.4"/>
-      </g>`;
-    case 'queen':
-      return `<g fill="${fill}" stroke="${stroke}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="8" cy="13" r="2"/>
-        <circle cx="15" cy="10" r="2"/>
-        <circle cx="22.5" cy="8.5" r="2"/>
-        <circle cx="30" cy="10" r="2"/>
-        <circle cx="37" cy="13" r="2"/>
-        <path d="M 9,15 L 14,28.5 L 16.2,12 L 21,27 L 22.5,10.8 L 24,27 L 28.8,12 L 31,28.5 L 36,15 L 32,33 L 13,33 L 9,15 z"/>
-        <path d="M 12,33 C 16,35 29,35 33,33 L 34,38.5 L 11,38.5 L 12,33 z"/>
-        <line x1="13.5" y1="35.5" x2="31.5" y2="35.5" stroke="${detailStroke}" stroke-width="1.1"/>
-      </g>`;
-    case 'king':
-    default:
-      return `<g fill="${fill}" stroke="${stroke}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <line x1="22.5" y1="5.5" x2="22.5" y2="12" stroke-width="2"/>
-        <line x1="19.5" y1="8.5" x2="25.5" y2="8.5" stroke-width="2"/>
-        <path d="M 22.5,25 C 22.5,25 27,17.5 25.5,14 C 25.5,14 24.5,12 22.5,12 C 20.5,12 19.5,14 19.5,14 C 18,17.5 22.5,25 22.5,25"/>
-        <path d="M 12.5,37 C 18,40 27,40 32.5,37 L 32.5,30 C 32.5,30 40.5,25.5 38,19.5 C 34.5,13.5 25.5,16 22.5,23.5 C 19.5,16 10.5,13.5 7,19.5 C 4.5,25.5 12.5,30 12.5,30 L 12.5,37 z"/>
-        <line x1="13.5" y1="32.5" x2="31.5" y2="32.5" stroke="${detailStroke}" stroke-width="1.1"/>
-        <line x1="13.5" y1="35.5" x2="31.5" y2="35.5" stroke="${detailStroke}" stroke-width="1.1"/>
-      </g>`;
-  }
+function renderPieceVectorSvg(
+  role: string,
+  color: PieceColor,
+  style: ExportPieceStyle,
+  uniquePrefix: string
+): string {
+  return getExportPieceInnerSvg(role, color, style, uniquePrefix);
 }
 
 export interface MiniBoardPdfArrow {
@@ -92,6 +51,8 @@ export interface MiniBoardPdfOptions {
   editorialBwPalette?: boolean;
   /** Optional CSS class applied to the root `<svg>` element (e.g. `diagram-svg`). */
   svgClassName?: string;
+  /** Optional explicit piece style override; defaults to user's Export Piece Set setting (`ink_print`). */
+  pieceStyle?: ExportPieceStyle;
 }
 
 function squareToCenter(
@@ -189,10 +150,20 @@ export function renderMiniBoardSvgHtml(
 
       const piece = bySq.get(sqName);
       if (piece) {
-        const scale = sq / 45;
-        pieceSvgs.push(
-          `<g transform="translate(${x.toFixed(2)}, ${y.toFixed(2)}) scale(${scale.toFixed(4)})">${renderPieceVectorSvg(piece.role, piece.color)}</g>`
-        );
+        const pieceStyle = options?.pieceStyle ?? getExportPieceStyle();
+        const customUri = getCustomExportPieceDataUri(pieceStyle, piece.role, piece.color);
+        if (customUri) {
+          const pad = sq * 0.04;
+          pieceSvgs.push(
+            `<image href="${customUri.replace(/"/g, '&quot;')}" x="${(x + pad).toFixed(2)}" y="${(y + pad).toFixed(2)}" width="${(sq - pad * 2).toFixed(2)}" height="${(sq - pad * 2).toFixed(2)}" preserveAspectRatio="xMidYMid meet" />`
+          );
+        } else {
+          const scale = sq / getExportPieceViewBoxSize(pieceStyle);
+          const pUid = `pdfp-${diagramUidSeq}-${sqName}`;
+          pieceSvgs.push(
+            `<g transform="translate(${x.toFixed(2)}, ${y.toFixed(2)}) scale(${scale.toFixed(5)})">${renderPieceVectorSvg(piece.role, piece.color, pieceStyle, pUid)}</g>`
+          );
+        }
       }
     }
   }
@@ -204,7 +175,7 @@ export function renderMiniBoardSvgHtml(
       const cx = margin + col * sq + sq / 2;
       const cy = boardPx + margin * 0.78;
       coordSvgs.push(
-        `<text x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" font-family="JetBrains Mono, Consolas, monospace" font-size="${fontSize}" text-anchor="middle" fill="#6E6356">${files[fileIdx]}</text>`
+        `<text x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" font-family="JetBrains Mono, Consolas, monospace" font-size="${fontSize}" text-anchor="middle" fill="#4A433B">${files[fileIdx]}</text>`
       );
     }
     for (let row = 0; row < 8; row++) {
@@ -212,7 +183,7 @@ export function renderMiniBoardSvgHtml(
       const cx = margin * 0.44;
       const cy = row * sq + sq / 2 + fontSize * 0.35;
       coordSvgs.push(
-        `<text x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" font-family="JetBrains Mono, Consolas, monospace" font-size="${fontSize}" text-anchor="middle" fill="#6E6356">${rankIdx + 1}</text>`
+        `<text x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" font-family="JetBrains Mono, Consolas, monospace" font-size="${fontSize}" text-anchor="middle" fill="#4A433B">${rankIdx + 1}</text>`
       );
     }
   }
@@ -505,21 +476,31 @@ export function renderWdlBarHtml(
   const dNorm = sum > 0 ? (dRaw / sum) * 100 : 0;
   const lNorm = sum > 0 ? Math.max(0, 100 - wNorm - dNorm) : 0;
 
+  // Largest-Remainder rounding to tenths so displayed percentages sum to exact 100.0%
+  const rawTenths = [wNorm * 10, dNorm * 10, lNorm * 10];
+  const baseTenths = rawTenths.map((v) => Math.floor(v));
+  let rem = sum > 0 ? 1000 - baseTenths.reduce((a, b) => a + b, 0) : 0;
+  const order = rawTenths
+    .map((v, i) => ({ i, frac: v - baseTenths[i] }))
+    .sort((a, b) => b.frac - a.frac);
+  for (let k = 0; k < rem && k < order.length; k++) baseTenths[order[k].i] += 1;
+  const [wDisp, dDisp, lDisp] = baseTenths.map((t) => (t / 10).toFixed(1));
+
   return `
     <div class="proportion-card">
       <div class="proportion-header">
         <span>${isNl ? 'Winst / Remise / Verlies Verdeling' : 'Win / Draw / Loss Distribution'}</span>
-        <span class="mono">${wRaw.toFixed(1)}% / ${dRaw.toFixed(1)}% / ${lRaw.toFixed(1)}%</span>
+        <span class="mono">${wDisp}% / ${dDisp}% / ${lDisp}%</span>
       </div>
       <div class="wdl-bar" role="img" aria-label="${escHtml(isNl ? 'Winst Remise Verlies Balk' : 'Win Draw Loss Bar')}">
-        <div class="wdl-seg-w" style="width:${wNorm.toFixed(2)}%;"></div>
-        <div class="wdl-seg-d" style="width:${dNorm.toFixed(2)}%;"></div>
+        <div class="wdl-seg-w" style="width:${wNorm.toFixed(2)}%;border-right:1px solid #FFFDF9;"></div>
+        <div class="wdl-seg-d" style="width:${dNorm.toFixed(2)}%;border-right:1px solid #FFFDF9;"></div>
         <div class="wdl-seg-l" style="width:${lNorm.toFixed(2)}%;"></div>
       </div>
       <div class="proportion-legend">
-        <span class="legend-item"><span class="legend-swatch" style="background:#1F6E4A;"></span>${isNl ? 'Winst' : 'Win'}: <strong>${wRaw.toFixed(1)}%</strong></span>
-        <span class="legend-item"><span class="legend-swatch" style="background:#B8AD9E;"></span>${isNl ? 'Remise' : 'Draw'}: <strong>${dRaw.toFixed(1)}%</strong></span>
-        <span class="legend-item"><span class="legend-swatch" style="background:#9E2A22;"></span>${isNl ? 'Verlies' : 'Loss'}: <strong>${lRaw.toFixed(1)}%</strong></span>
+        <span class="legend-item"><span class="legend-swatch" style="background:#1F6E4A;"></span>${isNl ? 'Winst' : 'Win'}: <strong>${wDisp}%</strong></span>
+        <span class="legend-item"><span class="legend-swatch" style="background:#B8AD9E;"></span>${isNl ? 'Remise' : 'Draw'}: <strong>${dDisp}%</strong></span>
+        <span class="legend-item"><span class="legend-swatch" style="background:#9E2A22;"></span>${isNl ? 'Verlies' : 'Loss'}: <strong>${lDisp}%</strong></span>
       </div>
     </div>
   `;

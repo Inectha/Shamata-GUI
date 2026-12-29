@@ -1,4 +1,10 @@
 import type { LanguageId, UserPlayerProfile } from '../types/chess';
+import {
+  buildClassicalFanSymbolDefsSvg,
+  getExportPieceStyle,
+  getExportPieceViewBox,
+  type ExportPieceStyle,
+} from './exportPieceVectors';
 import { formatDisplayComment } from './gameTree';
 
 export const SHAMATA_LOGO_PLACEHOLDER = '__SHAMATA_LOGO_DATA_URI__';
@@ -45,17 +51,20 @@ export function getInlineFallbackLogoDataUri(): string {
   return `data:image/svg+xml;utf8,${encodeURIComponent(getInlineFallbackLogoSvg(44))}`;
 }
 
-export const FAN_SYMBOL_DEFS_SVG = `<svg style="display:none" aria-hidden="true" width="0" height="0" viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg"><defs><symbol id="fan-K" viewBox="0 0 45 45"><path d="M22.5 5.5v6.5M19.5 8.5h6" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><path d="M22.5 25c0 0 4.5-7.5 3-11-1-2.5-5-2.5-6 0-1.5 3.5 3 11 3 11" fill="currentColor"/><path d="M12.5 37c5.5 3 14.5 3 20 0v-7s8-4.5 5.5-10.5c-3.5-6-12.5-3.5-15.5 4-3-7.5-12-10-15.5-4C4.5 25.5 12.5 30 12.5 30v7z" fill="currentColor"/></symbol><symbol id="fan-Q" viewBox="0 0 45 45"><circle cx="8" cy="13" r="2.6" fill="currentColor"/><circle cx="15" cy="10" r="2.6" fill="currentColor"/><circle cx="22.5" cy="8.5" r="2.6" fill="currentColor"/><circle cx="30" cy="10" r="2.6" fill="currentColor"/><circle cx="37" cy="13" r="2.6" fill="currentColor"/><path d="M9 15l5 13.5 2.2-16.5L21 27l1.5-16.2L24 27l4.8-15 2.2 16.5L36 15l-4 18H13L9 15z" fill="currentColor"/><path d="M12 33c4 2 17 2 21 0l1 5.5H11L12 33z" fill="currentColor"/></symbol><symbol id="fan-R" viewBox="0 0 45 45"><path d="M11 38.5h23l-1-3.5H12l-1 3.5zM14 35v-3.5h17V35H14zM15.5 31.5L17 17.5h11l1.5 14h-14zM13 17.5v-7h4v3h3.5v-3h4v3H28v-3h4v7H13z" fill="currentColor"/></symbol><symbol id="fan-B" viewBox="0 0 45 45"><circle cx="22.5" cy="8.5" r="2.8" fill="currentColor"/><path d="M15 32c4 2 11 2 15 0 .5-2 0-3-1-4.5 2-3 2.5-8-6.5-16.5-9 8.5-8.5 13.5-6.5 16.5-1 1.5-1.5 2.5-1 4.5z" fill="currentColor"/><path d="M11.5 38.5c4-2 18-2 22 0L31 34.5c-5 1-12 1-17 0l-2.5 4z" fill="currentColor"/><path d="M22.5 16.5v6M19.5 19.5h6" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/></symbol><symbol id="fan-N" viewBox="0 0 45 45"><path d="M22 10c9.5 1 14.5 8 14 28.5H13c0-8.5 9-12 8-19-2.5 2-5.5 4.5-9 4-1.5-.3-2.5-2-1.8-4 1.3-3.5 5.3-7 7.8-8.5l-.5-2.5L21 10.2 23.5 8l.5 2.3z" fill="currentColor"/><circle cx="16.5" cy="15.5" r="1.6" fill="#FFFFFF"/></symbol></defs></svg>`;
+export const FAN_SYMBOL_DEFS_SVG = buildClassicalFanSymbolDefsSvg();
 
 /**
  * Converts chess SAN piece designators (K, Q, R, B, N) to inline SVG Figurine Algebraic
  * Notation (`<svg class="fan-g"><use href="#fan-*"/></svg>`) paired with a hidden `.fan-copy`
  * span so Ctrl+F and text selection in PDF viewers still find plain SAN strings like `Nf3`.
+ * Also handles compact notation without spaces (e.g. `1.Nf3`, `1...Bg7`).
  */
-export function formatSanToFanHtml(sanText: string): string {
+export function formatSanToFanHtml(sanText: string, styleOverride?: ExportPieceStyle): string {
+  const activeStyle = styleOverride ?? getExportPieceStyle();
+  const vb = getExportPieceViewBox(activeStyle);
   const escaped = escHtml(sanText);
   return escaped.replace(
-    /(^|[\s(])([KQRBN])(?=[a-h1-8x])|(=)([QRBN])(?=$|[\s+#!?,.;:)\]])/g,
+    /(^|[\s(.])([KQRBN])(?=[a-h1-8x])|(=)([QRBN])(?=$|[\s+#!?,.;:)\]])/g,
     (
       _m,
       p1: string | undefined,
@@ -65,7 +74,7 @@ export function formatSanToFanHtml(sanText: string): string {
     ) => {
       const prefix = p1 ?? p2 ?? '';
       const letter = l1 ?? l2 ?? '';
-      return `${prefix}<svg class="fan-g" aria-hidden="true" width="12" height="12" viewBox="0 0 45 45"><use href="#fan-${letter}"/></svg><span class="fan-copy">${letter}</span>`;
+      return `${prefix}<svg class="fan-g" aria-hidden="true" width="12" height="12" viewBox="${vb}"><use href="#fan-${letter}"/></svg><span class="fan-copy">${letter}</span>`;
     }
   );
 }
@@ -249,7 +258,10 @@ export const WARM_ATELIER_PRINT_CSS = `
     text-align: right;
     font-size: 10px;
     color: #574F46;
-    line-height: 1.45;
+    line-height: 1.65;
+    padding: 2px 4px 4px 0;
+    white-space: nowrap;
+    align-self: flex-start;
     flex-shrink: 0;
   }
 
@@ -942,9 +954,9 @@ export const WARM_ATELIER_PRINT_CSS = `
   .move-main {
     font-family: "Inter", "Segoe UI", sans-serif;
     font-weight: 700;
-    font-size: 9.3pt;
+    font-size: 9.2pt;
     white-space: nowrap;
-    color: #161616;
+    color: #1A1612;
   }
 
   .move-var1 {
@@ -1083,7 +1095,7 @@ export function wrapDossierDocument(options: WrapDossierDocumentOptions): string
 <style>${WARM_ATELIER_PRINT_CSS}</style>
 </head>
 <body>
-  ${FAN_SYMBOL_DEFS_SVG}
+  ${buildClassicalFanSymbolDefsSvg(getExportPieceStyle())}
   <div class="doc-shell">
     ${renderBrandHeaderHtml(options.title, lang, mergedBrand)}
     ${options.bodyHtml}

@@ -38,6 +38,7 @@ import type {
   RepertoireChapter,
   RepertoireNoveltyScanResponse,
 } from '../types/chess';
+import { Button } from './ui/Button';
 
 interface RepertoireStudioModalProps {
   embedded?: boolean;
@@ -259,33 +260,24 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              onClick={onImportPgnChapter}
-              className="flex items-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--sh-text-primary)] hover:border-sh-accent"
-            >
+            <Button variant="secondary" size="sm" onClick={onImportPgnChapter}>
               <FolderOpen className="h-3.5 w-3.5 text-sh-accent-text" />
               <span>{isNl ? 'Importeer .PGN' : 'Import .PGN'}</span>
-            </button>
-            <button
-              onClick={() => setShowCreateForm((v) => !v)}
-              className="flex items-center gap-1.5 rounded bg-[#C99A5B] px-3 py-1.5 text-xs font-semibold text-[#161514] hover:bg-[#D7AA6B]"
-            >
+            </Button>
+            <Button variant="primary" size="sm" onClick={() => setShowCreateForm((v) => !v)}>
               <Plus className="h-3.5 w-3.5" />
               <span>{isNl ? 'Bewaar Huidige Boom' : 'Save Current Tree'}</span>
-            </button>
+            </Button>
             {!embedded && (
-              <button
-                onClick={onClose}
-                className="rounded p-1.5 text-[var(--sh-text-muted)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]"
-              >
+              <Button variant="ghost" size="sm" className="w-7 px-0" onClick={onClose} aria-label={isNl ? 'Sluiten' : 'Close'}>
                 <X className="h-4 w-4" />
-              </button>
+              </Button>
             )}
           </div>
         </div>
 
         {showCreateForm && (
-          <div className="flex flex-wrap items-center gap-2 border-b border-sh-border-subtle bg-[#201C16] px-5 py-2.5 text-xs">
+          <div className="flex flex-wrap items-center gap-2 border-b border-sh-border-subtle bg-[var(--sh-bg-elevated)] px-5 py-2.5 text-xs">
             <input
               type="text"
               value={newTitleDraft}
@@ -295,35 +287,37 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                   ? 'Naam van nieuw hoofdstuk (bijv. Zwart: Grunfeld 4.Bf4)...'
                   : 'Chapter title (e.g. Black: Grunfeld 4.Bf4)...'
               }
-              className="min-w-0 flex-1 rounded border border-sh-border-strong bg-sh-app px-2.5 py-1.5 text-xs text-sh-primary focus:border-sh-accent focus:outline-none"
+              className="h-7 min-w-0 flex-1 rounded-[var(--sh-radius-input,2px)] border border-sh-border-strong bg-sh-app px-2.5 text-xs text-sh-primary focus:border-sh-accent focus:outline-none"
             />
-            <div className="flex rounded border border-sh-border-subtle bg-sh-app p-0.5 text-[11px]">
+            <div className="flex h-7 items-center rounded-[var(--sh-radius-btn,2px)] border border-sh-border-subtle bg-sh-app p-0.5 text-[11px]">
               {(['w', 'b'] as const).map((s) => (
                 <button
                   key={s}
+                  type="button"
                   onClick={() => setNewSideDraft(s)}
-                  className={`rounded px-2.5 py-1 ${
+                  className={`inline-flex h-6 items-center justify-center rounded-[var(--sh-radius-btn,2px)] px-2.5 transition ${
                     newSideDraft === s
-                      ? 'bg-[#C99A5B] font-semibold text-[#161514]'
-                      : 'text-sh-muted'
+                      ? 'bg-[var(--sh-primary-bg)] font-semibold text-[var(--sh-text-primary)]'
+                      : 'text-sh-muted hover:text-sh-primary'
                   }`}
                 >
                   {s === 'w' ? (isNl ? 'Wit' : 'White') : isNl ? 'Zwart' : 'Black'}
                 </button>
               ))}
             </div>
-            <button
+            <Button
+              variant="primary"
+              size="sm"
               onClick={() => {
                 if (!newTitleDraft.trim()) return;
                 onSaveCurrentTreeAsChapter(newTitleDraft.trim(), newSideDraft, '');
                 setNewTitleDraft('');
                 setShowCreateForm(false);
               }}
-              className="flex items-center gap-1 rounded bg-[#C99A5B] px-3 py-1.5 font-semibold text-[#161514]"
             >
               <Check className="h-3.5 w-3.5" />
               <span>{isNl ? 'Toevoegen' : 'Create'}</span>
-            </button>
+            </Button>
           </div>
         )}
 
@@ -348,11 +342,12 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                 ).map((tab) => (
                   <button
                     key={tab.id}
+                    type="button"
                     onClick={() => setSideFilter(tab.id)}
-                    className={`flex-1 rounded py-1 font-medium transition ${
+                    className={`inline-flex h-7 flex-1 items-center justify-center rounded-[var(--sh-radius-btn,2px)] text-[11px] font-medium transition ${
                       sideFilter === tab.id
-                        ? 'bg-[#C99A5B] font-semibold text-[#161514]'
-                        : 'bg-sh-panel text-sh-muted hover:text-sh-primary'
+                        ? 'border border-[var(--sh-primary-border)] bg-[var(--sh-primary-bg)] font-semibold text-[var(--sh-text-primary)]'
+                        : 'border border-transparent bg-sh-panel text-sh-muted hover:text-sh-primary'
                     }`}
                   >
                     {tab.label}
@@ -488,7 +483,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                         onChange={(e) =>
                           onUpdateChapterMeta(selectedChapter.id, { title: e.target.value })
                         }
-                        className="w-full rounded border border-sh-border-subtle bg-sh-app px-2.5 py-1.5 text-sm font-semibold text-sh-primary focus:border-sh-accent focus:outline-none"
+                        className="h-8 w-full rounded-[var(--sh-radius-input,2px)] border border-sh-border-subtle bg-sh-app px-2.5 text-sm font-semibold text-sh-primary focus:border-sh-accent focus:outline-none"
                       />
                       <div className="flex flex-wrap items-center gap-2 text-xs">
                         <select
@@ -498,7 +493,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                               side: e.target.value as PieceColor,
                             })
                           }
-                          className="rounded border border-sh-border-subtle bg-sh-app px-2 py-1 text-xs text-sh-primary focus:border-sh-accent focus:outline-none"
+                          className="h-7 rounded-[var(--sh-radius-input,2px)] border border-sh-border-subtle bg-sh-app px-2 text-xs text-sh-primary focus:border-sh-accent focus:outline-none"
                         >
                           <option value="w">{isNl ? 'Wit-repertoire' : 'White Repertoire'}</option>
                           <option value="b">{isNl ? 'Zwart-repertoire' : 'Black Repertoire'}</option>
@@ -510,7 +505,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                             onUpdateChapterMeta(selectedChapter.id, { eco: e.target.value })
                           }
                           placeholder="ECO"
-                          className="w-20 rounded border border-sh-border-subtle bg-sh-app px-2 py-1 font-mono text-xs text-sh-accent-text focus:border-sh-accent focus:outline-none"
+                          className="h-7 w-20 rounded-[var(--sh-radius-input,2px)] border border-sh-border-subtle bg-sh-app px-2 font-mono text-xs text-sh-accent-text focus:border-sh-accent focus:outline-none"
                         />
                         <select
                           aria-label={isNl ? 'FSRS-6 Doelretentie' : 'FSRS-6 Target Retention'}
@@ -521,7 +516,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                               targetRetention: Number(e.target.value),
                             })
                           }
-                          className="rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-app)] px-2 py-1 font-mono text-xs text-[var(--sh-text-primary)] focus:border-[var(--sh-accent-text)] focus:outline-none"
+                          className="h-7 rounded-[var(--sh-radius-input,2px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-app)] px-2 font-mono text-xs text-[var(--sh-text-primary)] focus:border-[var(--sh-accent-text)] focus:outline-none"
                         >
                           <option value="0.85">{isNl ? '85% · Onderhoud' : '85% · Maintenance'}</option>
                           <option value="0.9">{isNl ? '90% · Standaard' : '90% · Standard'}</option>
@@ -534,42 +529,43 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                             onUpdateChapterMeta(selectedChapter.id, { notes: e.target.value })
                           }
                           placeholder={isNl ? 'Plan / strategie-notities...' : 'Strategic notes...'}
-                          className="min-w-0 flex-1 rounded border border-sh-border-subtle bg-sh-app px-2.5 py-1 text-xs text-sh-secondary focus:border-sh-accent focus:outline-none"
+                          className="h-7 min-w-0 flex-1 rounded-[var(--sh-radius-input,2px)] border border-sh-border-subtle bg-sh-app px-2.5 text-xs text-sh-secondary focus:border-sh-accent focus:outline-none"
                         />
                       </div>
                     </div>
 
                     {confirmAction === 'delete' ? (
                       <div className="flex items-center gap-1.5">
-                        <button
+                        <Button
+                          variant="danger"
+                          size="sm"
                           onClick={() => {
                             onDeleteChapter(selectedChapter.id);
                             setConfirmAction(null);
                           }}
-                          className="rounded border border-[var(--sh-status-danger-border)] bg-[var(--sh-status-danger-bg)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--sh-status-danger)] hover:opacity-90"
                         >
                           {isNl ? 'Bevestig verwijderen' : 'Confirm delete'}
-                        </button>
-                        <button
-                          onClick={() => setConfirmAction(null)}
-                          className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-1.5 text-[11px] text-[var(--sh-text-secondary)]"
-                        >
+                        </Button>
+                        <Button variant="secondary" size="sm" onClick={() => setConfirmAction(null)}>
                           {isNl ? 'Annuleer' : 'Cancel'}
-                        </button>
+                        </Button>
                       </div>
                     ) : (
-                      <button
+                      <Button
+                        variant="danger"
+                        size="md"
+                        className="w-8 px-0"
                         onClick={() => setConfirmAction('delete')}
-                        className="rounded-[2px] border border-[var(--sh-border-subtle)] bg-transparent p-2 text-[var(--sh-text-muted)] transition hover:border-[var(--sh-status-danger-border)] hover:bg-[var(--sh-status-danger-bg)] hover:text-[var(--sh-status-danger)]"
                         title={isNl ? 'Verwijder hoofdstuk' : 'Delete chapter'}
+                        aria-label={isNl ? 'Verwijder hoofdstuk' : 'Delete chapter'}
                       >
                         <Trash2 className="h-4 w-4" />
-                      </button>
+                      </Button>
                     )}
                   </div>
 
                   {/* Primary Repertoire Actions */}
-                  <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--sh-border-subtle)] pt-3">
+                  <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[var(--sh-border-subtle)] pt-3">
                     {(() => {
                       const ap = analyzeRepertoireAntiPrep(
                         selectedChapter,
@@ -581,7 +577,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                         <span
                           data-testid="repertoire-health-badge"
                           title={ap.coachingNote}
-                          className={`inline-flex items-center gap-1 rounded-[var(--sh-radius-btn,3px)] border px-2 py-1 font-mono text-[10.5px] font-semibold tabular-nums ${
+                          className={`inline-flex h-7 items-center gap-1 rounded-[var(--sh-radius-btn,2px)] border px-2 font-mono text-[10.5px] font-semibold tabular-nums ${
                             ap.status === 'strong'
                               ? 'border-[var(--sh-status-success-border)] bg-[var(--sh-status-success-bg)] text-[var(--sh-status-success)]'
                               : ap.status === 'mixed'
@@ -593,102 +589,104 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                         </span>
                       );
                     })()}
-                    <button
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       onClick={() => {
                         onOpenChapterTreeAtNode(selectedChapter);
                         onClose();
                       }}
-                      className="flex items-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-xs font-medium text-[var(--sh-text-primary)] hover:border-[var(--sh-accent-text)]"
                     >
                       <ArrowRight className="h-3.5 w-3.5 text-[var(--sh-accent-text)]" />
                       <span>{isNl ? 'Open in Analyseboom' : 'Open in Move Tree'}</span>
-                    </button>
+                    </Button>
 
                     {confirmAction === 'overwrite' ? (
                       <div className="flex items-center gap-1">
-                        <button
+                        <Button
+                          variant="primary"
+                          size="sm"
                           onClick={() => {
                             onUpdateChapterFromCurrentTree(selectedChapter.id);
                             setConfirmAction(null);
                           }}
-                          className="rounded border border-[var(--sh-accent-text)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-xs font-semibold text-[var(--sh-accent-text)]"
                         >
                           {isNl ? 'Ja, overschrijf' : 'Yes, overwrite'}
-                        </button>
-                        <button
-                          onClick={() => setConfirmAction(null)}
-                          className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-1.5 text-xs text-[var(--sh-text-secondary)]"
-                        >
+                        </Button>
+                        <Button variant="secondary" size="sm" onClick={() => setConfirmAction(null)}>
                           {isNl ? 'Annuleer' : 'Cancel'}
-                        </button>
+                        </Button>
                       </div>
                     ) : (
-                      <button
+                      <Button
+                        variant="secondary"
+                        size="sm"
                         onClick={() => setConfirmAction('overwrite')}
-                        className="flex items-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-xs font-medium text-[var(--sh-accent-text)] hover:border-[var(--sh-accent-text)]"
                       >
                         <RefreshCw className="h-3.5 w-3.5 text-[var(--sh-accent-text)]" />
                         <span>
                           {isNl ? 'Overschrijf met Analyseboom' : 'Update from Current Tree'}
                         </span>
-                      </button>
+                      </Button>
                     )}
 
-                    <button
+                    <Button
+                      variant="primary"
+                      size="sm"
                       onClick={() => {
                         onStartDrill(selectedChapter, 'srs');
                         onClose();
                       }}
-                      className="flex items-center gap-1.5 rounded bg-[var(--sh-primary-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--sh-primary-fg)] hover:bg-[var(--sh-primary-bg-hover)]"
                     >
                       <GraduationCap className="h-3.5 w-3.5" />
                       <span>SRS Drill</span>
-                    </button>
+                    </Button>
 
-                    <button
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       onClick={() => {
                         onStartDrill(selectedChapter, 'random');
                         onClose();
                       }}
-                      className="flex items-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-xs font-medium text-[var(--sh-accent-text)] hover:border-[var(--sh-accent-text)]"
                     >
-                      <Shuffle className="h-3.5 w-3.5" />
+                      <Shuffle className="h-3.5 w-3.5 text-[var(--sh-accent-text)]" />
                       <span>{isNl ? 'Train Alle Zijlijnen' : 'Branch Drill'}</span>
-                    </button>
+                    </Button>
 
                     {onStart360Drill && (
-                      <button
-                        type="button"
+                      <Button
+                        variant="secondary"
+                        size="sm"
                         data-testid="repertoire-start-360-drill-btn"
                         onClick={() => {
                           onStart360Drill();
                           onClose();
                         }}
-                        className="flex items-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--sh-text-primary)] hover:border-[var(--sh-accent-text)]"
                       >
                         <Layers className="h-3.5 w-3.5 text-[var(--sh-accent-text)]" />
                         <span>{isNl ? '360 Beslisdrill' : '360 Decision Drill'}</span>
-                      </button>
+                      </Button>
                     )}
 
                     {onMergePgnIntoChapter && (
-                      <button
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        active={showMergeForm}
                         onClick={() => {
                           setShowMergeForm((v) => !v);
                           setMergeFeedback(null);
                         }}
-                        className={`flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs transition ${
-                          showMergeForm
-                            ? 'border-sh-accent bg-[#2C2419] text-[#F2DFC2]'
-                            : 'border-sh-border-strong bg-[#23211E] text-sh-primary hover:border-sh-accent'
-                        }`}
                       >
                         <GitMerge className="h-3.5 w-3.5 text-sh-accent-text" />
                         <span>{isNl ? 'PGN Samenvoegen' : 'Merge PGN'}</span>
-                      </button>
+                      </Button>
                     )}
 
-                    <button
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       disabled={scanningId === selectedChapter.id}
                       onClick={async () => {
                         setScanningId(selectedChapter.id);
@@ -704,7 +702,6 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                           setScanningId(null);
                         }
                       }}
-                      className="flex items-center gap-1.5 rounded border border-sh-border-strong bg-[#23211E] px-2.5 py-1.5 text-xs text-sh-primary hover:border-sh-accent disabled:opacity-50"
                     >
                       {scanningId === selectedChapter.id ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin text-sh-accent-text" />
@@ -712,51 +709,44 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                         <Sparkles className="h-3.5 w-3.5 text-sh-accent-text" />
                       )}
                       <span>{isNl ? 'Scan Nieuwtjes' : 'Scan Novelties'}</span>
-                    </button>
+                    </Button>
 
                     <div className="ml-auto flex items-center gap-1.5">
                       {confirmAction === 'resetSrs' ? (
                         <div className="flex items-center gap-1">
-                          <button
+                          <Button
+                            variant="danger"
+                            size="sm"
                             onClick={() => {
                               onResetChapterSrs(selectedChapter);
                               setConfirmAction(null);
                             }}
-                            className="rounded border border-[#8C3F3A] bg-[#5C2220] px-2 py-1.5 text-[11px] font-semibold text-[#FFE0DC]"
                           >
                             {isNl ? 'Bevestig reset' : 'Confirm reset'}
-                          </button>
-                          <button
-                            onClick={() => setConfirmAction(null)}
-                            className="rounded border border-sh-border-strong bg-sh-panel px-2 py-1.5 text-[11px] text-sh-secondary"
-                          >
+                          </Button>
+                          <Button variant="secondary" size="sm" onClick={() => setConfirmAction(null)}>
                             ✕
-                          </button>
+                          </Button>
                         </div>
                       ) : (
-                        <button
+                        <Button
+                          variant="secondary"
+                          size="sm"
                           onClick={() => setConfirmAction('resetSrs')}
                           title={isNl ? 'Reset SRS geheugenscores' : 'Reset SRS progress'}
-                          className="flex items-center gap-1 rounded border border-sh-border-strong bg-sh-panel px-2 py-1.5 text-[11px] text-sh-muted hover:border-sh-accent hover:text-sh-primary"
                         >
-                          <RotateCcw className="h-3 w-3" />
+                          <RotateCcw className="h-3.5 w-3.5 text-sh-accent-text" />
                           <span>Reset SRS</span>
-                        </button>
+                        </Button>
                       )}
-                      <button
-                        onClick={() => onExportPgn(selectedChapter)}
-                        className="flex items-center gap-1 rounded border border-sh-border-strong bg-sh-panel px-2.5 py-1.5 text-[11px] text-sh-secondary hover:border-sh-accent"
-                      >
+                      <Button variant="secondary" size="sm" onClick={() => onExportPgn(selectedChapter)}>
                         <Save className="h-3.5 w-3.5 text-sh-accent-text" />
                         <span>.PGN</span>
-                      </button>
-                      <button
-                        onClick={() => onExportPdf(selectedChapter)}
-                        className="flex items-center gap-1 rounded border border-sh-border-strong bg-sh-panel px-2.5 py-1.5 text-[11px] text-sh-secondary hover:border-sh-accent"
-                      >
+                      </Button>
+                      <Button variant="secondary" size="sm" onClick={() => onExportPdf(selectedChapter)}>
                         <FileDown className="h-3.5 w-3.5 text-sh-accent-text" />
                         <span>.PDF</span>
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 </div>
@@ -918,11 +908,12 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                         {([1, 3, 10] as const).map((n) => (
                           <button
                             key={n}
+                            type="button"
                             onClick={() => setScanMinGames(n)}
-                            className={`rounded px-1.5 py-0.5 font-mono text-[10px] transition ${
+                            className={`inline-flex h-6 items-center rounded-[var(--sh-radius-btn,2px)] border px-2 font-mono text-[10px] transition ${
                               scanMinGames === n
-                                ? 'bg-[var(--sh-primary-bg)] font-semibold text-[var(--sh-primary-fg)]'
-                                : 'border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-secondary)] hover:text-[var(--sh-text-primary)]'
+                                ? 'border-[var(--sh-primary-border)] bg-[var(--sh-primary-bg)] font-semibold text-[var(--sh-text-primary)]'
+                                : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-secondary)] hover:text-[var(--sh-text-primary)]'
                             }`}
                           >
                             {n}+
@@ -934,11 +925,12 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                         {([0, 2000, 2200, 2400] as const).map((elo) => (
                           <button
                             key={elo}
+                            type="button"
                             onClick={() => setScanMinElo(elo)}
-                            className={`rounded px-1.5 py-0.5 font-mono text-[10px] transition ${
+                            className={`inline-flex h-6 items-center rounded-[var(--sh-radius-btn,2px)] border px-2 font-mono text-[10px] transition ${
                               scanMinElo === elo
-                                ? 'bg-[var(--sh-primary-bg)] font-semibold text-[var(--sh-primary-fg)]'
-                                : 'border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-secondary)] hover:text-[var(--sh-text-primary)]'
+                                ? 'border-[var(--sh-primary-border)] bg-[var(--sh-primary-bg)] font-semibold text-[var(--sh-text-primary)]'
+                                : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-secondary)] hover:text-[var(--sh-text-primary)]'
                             }`}
                           >
                             {elo === 0 ? (isNl ? 'Alle' : 'All') : `${elo}+`}
@@ -952,11 +944,12 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                         {([0, 2015, 2020, 2024] as const).map((yr) => (
                           <button
                             key={yr}
+                            type="button"
                             onClick={() => setScanMinYear(yr)}
-                            className={`rounded px-1.5 py-0.5 font-mono text-[10px] transition ${
+                            className={`inline-flex h-6 items-center rounded-[var(--sh-radius-btn,2px)] border px-2 font-mono text-[10px] transition ${
                               scanMinYear === yr
-                                ? 'bg-[var(--sh-primary-bg)] font-semibold text-[var(--sh-primary-fg)]'
-                                : 'border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-secondary)] hover:text-[var(--sh-text-primary)]'
+                                ? 'border-[var(--sh-primary-border)] bg-[var(--sh-primary-bg)] font-semibold text-[var(--sh-text-primary)]'
+                                : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-secondary)] hover:text-[var(--sh-text-primary)]'
                             }`}
                           >
                             {yr === 0 ? (isNl ? 'Alle' : 'All') : `${yr}+`}
@@ -968,9 +961,9 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                         data-testid="repertoire-antiprep-filter"
                         aria-pressed={antiPrepOnly}
                         onClick={() => setAntiPrepOnly((v) => !v)}
-                        className={`rounded border px-2 py-0.5 text-[10px] font-semibold transition ${
+                        className={`inline-flex h-6 items-center rounded-[var(--sh-radius-btn,2px)] border px-2 text-[10px] font-semibold transition ${
                           antiPrepOnly
-                            ? 'border-[var(--sh-accent-text)] bg-[var(--sh-primary-bg)] text-[var(--sh-primary-fg)]'
+                            ? 'border-[var(--sh-accent-text)] bg-[var(--sh-primary-bg)] text-[var(--sh-text-primary)]'
                             : 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-secondary)] hover:text-[var(--sh-text-primary)]'
                         }`}
                       >
@@ -1022,8 +1015,9 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                                       {dev.maxElo > 0 ? ` · ${dev.maxElo}` : ''}
                                     </span>
                                     {onAddDeviationToChapter && selectedChapter && (
-                                      <button
-                                        type="button"
+                                      <Button
+                                        variant={isAdded ? 'secondary' : 'primary'}
+                                        size="xs"
                                         disabled={isAdded}
                                         onClick={() => {
                                           const ok = onAddDeviationToChapter(
@@ -1040,11 +1034,6 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                                             }));
                                           }
                                         }}
-                                        className={`rounded px-2 py-0.5 text-[10.5px] font-semibold transition ${
-                                          isAdded
-                                            ? 'bg-[#26382B] text-[#86C397]'
-                                            : 'bg-[#C99A5B] text-[#161514] hover:bg-[#D7AA6B]'
-                                        }`}
                                       >
                                         {isAdded
                                           ? isNl
@@ -1053,7 +1042,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                                           : isNl
                                             ? '+ Voeg toe'
                                             : '+ Add'}
-                                      </button>
+                                      </Button>
                                     )}
                                   </div>
                                 </div>
@@ -1147,16 +1136,17 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                           </button>
                           <div className="flex shrink-0 items-center gap-2">
                             {onStartLineDrill && (
-                              <button
+                              <Button
+                                variant="secondary"
+                                size="xs"
                                 onClick={() => {
                                   onStartLineDrill(selectedChapter, ln.leafNodeId);
                                   onClose();
                                 }}
-                                className="flex items-center gap-1 rounded border border-[#C99A5B]/55 bg-sh-elevated px-2 py-0.5 text-[10.5px] font-medium text-sh-accent-text hover:bg-[#352C20]"
                               >
-                                <GraduationCap className="h-3 w-3" />
+                                <GraduationCap className="h-3 w-3 text-sh-accent-text" />
                                 <span>{isNl ? 'Oefen' : 'Drill'}</span>
-                              </button>
+                              </Button>
                             )}
                             <span className="font-mono text-[10.5px] text-sh-muted">
                               {Math.ceil(ln.plyCount / 2)}m

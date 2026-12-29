@@ -210,7 +210,7 @@ foreach ($wfRel in $workflowGuardFiles) {
     $wfPath = Join-Path $appRoot $wfRel
     if (Test-Path $wfPath) {
         $wfText = Get-Content $wfPath -Raw -Encoding UTF8
-        if ($wfText -match 'Trademark Compliance Guard') {
+        if ($wfText -match 'Trademark.*Guard') {
             $checkedGuards += (Split-Path $wfRel -Leaf)
             $hasRecurse = $wfText -match 'Get-ChildItem[^\r\n]*-Recurse'
             $hasLegacyGlob = $wfText -match 'src\\\*\*\\\*\.ts'
@@ -238,6 +238,18 @@ if ($tmHits.Count -gt 0) {
     foreach ($h in $tmHits) {
         $relHit = $h.Path.Substring($appRoot.Length).TrimStart('\', '/')
         $warnings += "Trademark Compliance Guard hit: ${relHit}:$($h.LineNumber)"
+    }
+}
+
+# Zero-Hotlink Guard (no external chess piece CDN URLs or hotlinking packages)
+$hlPattern = ('images\.' + 'chesscomfiles' + '\.com') + '|' + ('@ultra' + 'chess/pieces')
+$hlFiles = @($tmFiles) + @((Join-Path $appRoot 'package.json'))
+$hlHits = @(Select-String -Path $hlFiles -Pattern $hlPattern -CaseSensitive:$false)
+Write-Host ("ZeroHotlink   : {0}" -f $(if ($hlHits.Count -eq 0) { 'OK (0 external piece hotlinks)' } else { "WARN ($($hlHits.Count) hit(s))" }))
+if ($hlHits.Count -gt 0) {
+    foreach ($h in $hlHits) {
+        $relHit = $h.Path.Substring($appRoot.Length).TrimStart('\', '/')
+        $warnings += "Zero-Hotlink Guard hit: ${relHit}:$($h.LineNumber)"
     }
 }
 
@@ -304,7 +316,7 @@ if ($pkg) {
     if ($pkg.dependencies) {
         $depNames = @($pkg.dependencies.PSObject.Properties.Name | Sort-Object)
     }
-    $expectedDeps = @('@ultrachess/pieces', 'chessops', 'cm-chessboard', 'dockview', 'dockview-core', 'lucide-react', 'react', 'react-dom')
+    $expectedDeps = @('chessops', 'cm-chessboard', 'dockview', 'dockview-core', 'lucide-react', 'react', 'react-dom')
     $unexpectedDeps = @($depNames | Where-Object { $expectedDeps -notcontains $_ })
     $missingDeps = @($expectedDeps | Where-Object { $depNames -notcontains $_ })
     $allPkgNames = @($depNames)
@@ -312,8 +324,8 @@ if ($pkg) {
         $allPkgNames += @($pkg.devDependencies.PSObject.Properties.Name)
     }
     $nativeAddons = @($allPkgNames | Where-Object { $_ -match '^(usb|serialport|@serialport/.*|noble|@abandonware/noble|node-hid|ffi-napi|ref-napi)$' })
-    $depsOk = ($depNames.Count -eq 8) -and ($unexpectedDeps.Count -eq 0) -and ($missingDeps.Count -eq 0) -and ($nativeAddons.Count -eq 0)
-    Write-Host ("Runtime Deps  : {0}/8 (nativeAddons={1}) - {2}" -f $depNames.Count, $nativeAddons.Count, $(if ($depsOk) { 'OK' } else { 'WARN' }))
+    $depsOk = ($depNames.Count -eq 7) -and ($unexpectedDeps.Count -eq 0) -and ($missingDeps.Count -eq 0) -and ($nativeAddons.Count -eq 0)
+    Write-Host ("Runtime Deps  : {0}/7 (nativeAddons={1}) - {2}" -f $depNames.Count, $nativeAddons.Count, $(if ($depsOk) { 'OK' } else { 'WARN' }))
     if (-not $depsOk) {
         $warnings += "package.json runtime-dependency guard faalde (count=$($depNames.Count), extra=[$($unexpectedDeps -join ', ')], missing=[$($missingDeps -join ', ')], native=[$($nativeAddons -join ', ')])"
     }

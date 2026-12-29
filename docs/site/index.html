@@ -4,90 +4,192 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self';" />
-  <title>Shamata — See the Best Move and the Human Move</title>
-  <meta name="description" content="Free, open-source offline desktop chess studio bundled with Shamata NNUE 1.0.0 (58.3M Pure-RL games)." />
+  <title>Shamata v3.1.0 — See the Best Move and the Human Move</title>
+  <meta name="description" content="Free, offline-first open-source chess studio bundled with Shamata NNUE 1.0.0 (58.3M Pure-RL), grandmaster-secondant commentary, 40+ piece sets, physical E-Boards, and vector-SVG PDF dossiers." />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <header class="hero">
-    <div class="container">
-      <p class="eyebrow">Open Source · MIT GUI · GPLv3 Engine · Offline-First</p>
-      <h1>Shamata</h1>
-      <p class="subtitle">See the best move <em>and</em> the human move.</p>
-      <p class="lead">
-        A quiet, tactile desktop chess studio bundled with <strong>Shamata NNUE 1.0.0</strong>
-        (58.3M pure-RL self-play games, zero external eval) — built for club players, coaches, and tournament preparation.
-      </p>
-      <div class="cta-row">
-        <a class="btn btn-primary" href="#install">60-Second Install</a>
-        <a class="btn btn-secondary" href="#try">10-Second Preview</a>
+    <div class="container hero-grid">
+      <div class="hero-copy">
+        <div class="brand-row">
+          <img src="./assets/icon.png" alt="Shamata crown seal" class="brand-seal" width="44" height="44" />
+          <span class="eyebrow">v3.1.0 · MIT GUI · GPLv3 Engine · Offline-First</span>
+        </div>
+        <h1>Shamata</h1>
+        <p class="subtitle">See the best move <em>and</em> the human move.</p>
+        <p class="lead">
+          A quiet, tactile desktop chess studio bundled with <strong>Shamata NNUE 1.0.0</strong>
+          (embedded <code>gen13-v2-58m</code>, 58.3M pure-RL self-play games). Deep deterministic commentary
+          for both White and Black, offline preparation, physical E-Boards, and print-ready study dossiers —
+          with zero subscriptions and zero telemetry.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="#install">Download v3.1.0</a>
+          <a class="btn btn-secondary" href="#tour">Watch 15s Tour</a>
+          <a class="btn btn-secondary" href="#exports">Sample Exports</a>
+          <a class="btn btn-ghost" href="https://github.com/Inectha/Shamata-GUI">GitHub →</a>
+        </div>
+        <div class="meta-strip">
+          <span>Windows · Linux · macOS (arm64)</span>
+          <span class="dot">·</span>
+          <span>EN / NL</span>
+          <span class="dot">·</span>
+          <span>8 Studio Themes</span>
+          <span class="dot">·</span>
+          <span>40+ Offline Piece Sets</span>
+        </div>
       </div>
+
+      <figure class="hero-media">
+        <img src="./assets/shamata-demo-v310.gif" alt="15-second animated tour of Shamata Chess Studio v3.1.0" width="960" height="540" />
+        <figcaption>15-second tour · Bundled <strong>Shamata NNUE 1.0.0</strong> (<code>gen13-v2-58m</code>), 100% offline.</figcaption>
+      </figure>
     </div>
   </header>
 
   <main class="container">
-    <section id="try" class="card">
-      <h2>10-Second Preview: Objective vs. Practical</h2>
-      <p class="muted">Compare the solid arrow (Objective Best) with the dashed ringed arrow (Practical Human choice).</p>
-      <div class="tablist" role="tablist" aria-label="Example positions">
-        <button role="tab" type="button" aria-selected="true" data-scene="trap">Practical Trap</button>
-        <button role="tab" type="button" aria-selected="false" data-scene="xray">Piece Surplus X-Ray</button>
-        <button role="tab" type="button" aria-selected="false" data-scene="chess960">Desktop &amp; E-Board Chess960</button>
+    <section id="tour" class="card">
+      <div class="section-head">
+        <h2>Interactive Studio Tour</h2>
+        <p class="muted">Explore all four calm workspaces, daylight Warm Parchment elevation, multi-engine disagreement, and physical E-Boards.</p>
       </div>
-      <div class="scene-stage" id="scene-stage">
-        <div class="scene-copy">
-          <h3 id="scene-title">Practical Trap — Obj +0.3 vs. Human +0.9</h3>
-          <p id="scene-desc">
-            The engine highlights a quiet prophylactic move (solid arrow), while club players overwhelmingly stumble on a natural central push (dashed ringed arrow).
-          </p>
-          <p class="legend">
-            <span class="badge">Solid arrow: Best Move</span>
-            <span class="badge badge-dashed">Dashed ring: Human Move</span>
+      <div class="tablist" role="tablist" aria-label="Studio workspace tour">
+        <button role="tab" type="button" aria-selected="true" data-scene="dark">Dark Studio &amp; Story</button>
+        <button role="tab" type="button" aria-selected="false" data-scene="light">Light Parchment &amp; X-Ray</button>
+        <button role="tab" type="button" aria-selected="false" data-scene="broadcast">Broadcast &amp; Disagreement</button>
+        <button role="tab" type="button" aria-selected="false" data-scene="eboard">Physical &amp; Virtual E-Boards</button>
+        <button role="tab" type="button" aria-selected="false" data-scene="welcome">Welcome &amp; 10s Example</button>
+      </div>
+      <div class="tour-stage">
+        <figure class="tour-figure">
+          <img id="tour-img" src="./assets/dark-studio-analysis.png" alt="Dark Studio Analysis pillar running Shamata NNUE 1.0.0" />
+        </figure>
+        <div class="tour-copy">
+          <span class="badge" id="tour-badge">Analysis · Alt+1</span>
+          <h3 id="tour-title">Dark Studio &amp; Full SHAMATA_JSON v2 Story</h3>
+          <p id="tour-desc">
+            Compare the objective engine move with the practical human choice side by side. Every live SHAMATA_JSON v2 signal —
+            piece impact surplus, position tension, only-move lifelines, volatility, Syzygy hits, and time pressure — translates
+            into clear prose for both White and Black without altering the engine's human move selection.
           </p>
         </div>
-        <div class="board-demo" aria-hidden="true">
-          <div class="arrow-solid" id="demo-solid"></div>
-          <div class="arrow-human" id="demo-human"></div>
-          <div class="demo-label" id="demo-label">Best vs. Human</div>
-        </div>
+      </div>
+    </section>
+
+    <section id="features" class="card">
+      <div class="section-head">
+        <h2>What's New in v3.1.0</h2>
+        <p class="muted">Refined for club improvers, tournament players, coaches, and seconds.</p>
+      </div>
+      <div class="grid-3">
+        <article class="feature-box">
+          <h3>Grandmaster-Secondant Commentary</h3>
+          <p class="muted">100% local, deterministic narratives for both White and Black: verified 4–6 ply tactical motifs, strong-move highlights, PV-simulated multi-engine disagreement, and full <code>SHAMATA_JSON</code> v2 coverage.</p>
+        </article>
+        <article class="feature-box">
+          <h3>Classical Pieces &amp; 40+ Set Browser</h3>
+          <p class="muted">Bundled classical sets (<em>Staunton Atelier</em>, <em>Chessnut</em>, <em>Spatial</em>) plus a searchable <strong>Download Hub → Pieces</strong> catalog with 40+ sanitized offline sets, previews, and SPDX license badges.</p>
+        </article>
+        <article class="feature-box">
+          <h3>Print-Ready Vector-SVG Exports</h3>
+          <p class="muted">Crisp print-ready pieces (<em>Ink Engraving</em>, <em>Chessnut</em>, or your own imported folder/Hub set) across all 7 PDF and PNG exports — zero blurry OS Unicode symbols.</p>
+        </article>
+        <article class="feature-box">
+          <h3>Move Speech &amp; Engine Balance All</h3>
+          <p class="muted">Bilingual EN/NL Move Speech (TTS) alongside Studio Sound with themed missing-voice guidance, plus 1-click multi-engine <strong>Balance All</strong> co-tuning and a custom 10-swatch + hex arrow palette.</p>
+        </article>
+        <article class="feature-box">
+          <h3>Desktop &amp; E-Board Chess960</h3>
+          <p class="muted">Native <code>X-FEN</code> and <code>K×R</code> castling across <code>#0–959</code> starting positions, plus 4-square physical castling guidance across built-in <em>Simulator</em> and <em>Experimental</em> hardware adapters.</p>
+        </article>
+        <article class="feature-box">
+          <h3>Free &amp; Offline-First ($0 OSS)</h3>
+          <p class="muted">MIT-licensed GUI with GPLv3 <strong>Shamata NNUE 1.0.0</strong> bundled, <code>engine-manifest.json</code> SHA-256 checks, zero external piece hotlinks, and zero cloud accounts required.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="exports" class="card">
+      <div class="section-head">
+        <h2>Clickable Sample Exports</h2>
+        <p class="muted">Every document is generated offline with vector-SVG chess pieces and clean archival typography. Click any preview to open the real file.</p>
+      </div>
+      <div class="grid-4">
+        <a class="export-card" href="./assets/Shamata-Game-Analysis-Sample.pdf" target="_blank" rel="noopener">
+          <div class="export-thumb">
+            <img src="./assets/sample-game-analysis.png" alt="Sample Game Analysis PDF preview" />
+          </div>
+          <div class="export-meta">
+            <strong>Game Analysis PDF</strong>
+            <span>2-col FAN · Turning points · Eval arc</span>
+          </div>
+        </a>
+        <a class="export-card" href="./assets/Shamata-Scouting-Dossier-Sample.pdf" target="_blank" rel="noopener">
+          <div class="export-thumb">
+            <img src="./assets/sample-scouting-dossier.png" alt="Sample Opponent Scouting Dossier PDF preview" />
+          </div>
+          <div class="export-meta">
+            <strong>Scouting Dossier PDF</strong>
+            <span>Wilson 95% CI · 3×2 Phase×Clock heatmap</span>
+          </div>
+        </a>
+        <a class="export-card" href="./assets/Shamata-Coach-Worksheet-Sample.pdf" target="_blank" rel="noopener">
+          <div class="export-thumb">
+            <img src="./assets/sample-coach-worksheet.png" alt="Sample Spoiler-Free Coach Worksheet PDF preview" />
+          </div>
+          <div class="export-meta">
+            <strong>Coach Worksheet PDF</strong>
+            <span>Spoiler-free puzzles · Separate answer key</span>
+          </div>
+        </a>
+        <a class="export-card" href="./assets/Shamata-Museum-Card-Sample.png" target="_blank" rel="noopener">
+          <div class="export-thumb">
+            <img src="./assets/Shamata-Museum-Card-Sample.png" alt="Sample 1080x1350 Museum Card PNG preview" />
+          </div>
+          <div class="export-meta">
+            <strong>Museum Card PNG</strong>
+            <span>1080×1350 shareable game card</span>
+          </div>
+        </a>
       </div>
     </section>
 
     <section id="install" class="card">
-      <h2>60-Second Install</h2>
+      <div class="section-head">
+        <h2>60-Second Install (v3.1.0)</h2>
+        <p class="muted">Verified SHA-256 / SHA-512 checksums and GitHub build provenance are published with every release.</p>
+      </div>
       <div class="grid-3">
         <div class="install-box">
           <h3>Windows (x64)</h3>
-          <p class="muted">NSIS installer with <code>.pgn</code> file association and silent updates, or portable ZIP.</p>
-          <a class="link" href="https://github.com/Inectha/Shamata-GUI/releases/latest">Download Latest Release →</a>
+          <p class="muted">Recommended NSIS installer with <code>.pgn</code> file association and formatted Markdown in-app updates, or portable ZIP.</p>
+          <a class="link" href="https://github.com/Inectha/Shamata-GUI/releases/latest">Download Windows Installer / ZIP →</a>
         </div>
         <div class="install-box">
-          <h3>Linux (Source / CI Target)</h3>
-          <p class="muted">Build from source today; AppImage/.deb targets and Chessnut/FTDI udev rules are included in the repo.</p>
-          <a class="link" href="https://github.com/Inectha/Shamata-GUI/blob/main/SUPPORTED_EBOARDS.md">Supported E-Boards →</a>
+          <h3>Linux (x64)</h3>
+          <p class="muted"><code>AppImage</code> and <code>.deb</code> packages with bundled Shamata-NNUE (<code>x86-64-v2</code>) and WebHID udev rules for physical E-Boards.</p>
+          <a class="link" href="https://github.com/Inectha/Shamata-GUI/releases/latest">Download AppImage / .deb →</a>
         </div>
         <div class="install-box">
-          <h3>macOS (Source / Roadmap)</h3>
-          <p class="muted">Build from source today; native ARM64 packaging and notarization are planned on the release roadmap.</p>
-          <a class="link" href="https://github.com/Inectha/Shamata-GUI/blob/main/USER_GUIDE.md">Read User Guide →</a>
+          <h3>macOS (Apple Silicon · Community)</h3>
+          <p class="muted">Unsigned ARM64 <code>.dmg</code> / <code>.zip</code> (<code>$0</code> OSS policy). Run <code>xattr -cr /Applications/Shamata.app</code> once after moving to Applications.</p>
+          <a class="link" href="https://github.com/Inectha/Shamata-GUI/releases/latest">View Community Build →</a>
         </div>
       </div>
-    </section>
-
-    <section class="card compact">
-      <h2>Built for Honest Chess Analysis</h2>
-      <ul class="facts">
-        <li><strong>Zero walls of data:</strong> 2-column GM scoresheet, plain-language Story, and collapsible Pro tools.</li>
-        <li><strong>No live spoilers:</strong> Central spoiler-lock blocks evaluations, arrows, and E-Board LEDs during training &amp; sparring.</li>
-        <li><strong>Physical wood ready (honest 3-tier):</strong> Built-in <em>Simulator</em> plus <em>Experimental</em> adapters for DGT LiveChess, Chessnut WebHID, Millennium ChessLink, DGT Direct Serial, DGT Pegasus BLE, and Chessnut BLE.</li>
-      </ul>
     </section>
   </main>
 
   <footer class="footer">
-    <div class="container">
-      <span>Shamata · Free &amp; Open Source · MIT GUI + GPLv3 Shamata-NNUE</span>
-      <a href="https://github.com/Inectha/Shamata-GUI">GitHub</a>
+    <div class="container footer-inner">
+      <span>Shamata · Free &amp; Open Source · MIT GUI + GPLv3 Shamata-NNUE 1.0.0</span>
+      <nav class="footer-links" aria-label="Project links">
+        <a href="https://github.com/Inectha/Shamata-GUI">GitHub</a>
+        <a href="https://github.com/Inectha/Shamata-GUI/releases/latest">Releases</a>
+        <a href="https://github.com/Inectha/Shamata-GUI/blob/main/USER_GUIDE.md">User Guide</a>
+        <a href="https://github.com/Inectha/Shamata-GUI/blob/main/SUPPORTED_EBOARDS.md">Supported E-Boards</a>
+        <a href="https://github.com/Inectha/Shamata-NNUE">Shamata-NNUE Engine</a>
+      </nav>
     </div>
   </footer>
   <script src="./app.js"></script>

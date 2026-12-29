@@ -55,7 +55,7 @@ export interface UseStudioCommandsDeps {
   setFlipped: React.Dispatch<React.SetStateAction<boolean>>;
   setShowDownloadHubModal: React.Dispatch<React.SetStateAction<boolean>>;
   setDownloadHubInitialTab: React.Dispatch<
-    React.SetStateAction<'pgn' | 'online' | 'books' | 'engines' | 'syzygy'>
+    React.SetStateAction<'pgn' | 'online' | 'books' | 'engines' | 'syzygy' | 'pieces'>
   >;
   setShowLiveBroadcastsModal: React.Dispatch<React.SetStateAction<boolean>>;
   setShowBroadcastModal: React.Dispatch<React.SetStateAction<boolean>>;

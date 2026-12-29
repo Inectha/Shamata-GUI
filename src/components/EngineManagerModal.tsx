@@ -50,7 +50,18 @@ interface EngineManagerModalProps {
   onSelectSyzygyDir: (engineId: string) => Promise<void>;
 }
 
-const ARROW_SWATCHES = ['#C99A5B', '#6FA3B8', '#88AE78', '#B884A6', '#D47B6A', '#A89F91'];
+const ARROW_SWATCHES = [
+  '#C99A5B', // Antique Gold
+  '#8A5D1F', // Warm Bronze
+  '#56B4E9', // Sky Blue (Okabe-Ito)
+  '#0072B2', // Deep Sapphire (Okabe-Ito)
+  '#70B289', // Sage Emerald
+  '#009E73', // Tournament Teal (Okabe-Ito)
+  '#B884A6', // Dusty Plum
+  '#D55E00', // Vermilion (Okabe-Ito)
+  '#D47B6A', // Warm Terracotta
+  '#A89F91', // Pewter Slate
+];
 
 const CORE_OPTION_NAMES = new Set([
   'threads',
@@ -64,7 +75,7 @@ const DIAGNOSTICS_OPTION_NAMES = new Set(['telemetrylog', 'ponder']);
 
 function isBundledShamataEngine(eng: EngineConfig): boolean {
   if (!isShamataEngineConfig(eng)) return false;
-  return (
+return (
     eng.id === 'eng_shamata_native' ||
     /[\\/](?:resources[\\/])?engines[\\/]shamata(?:\.exe)?$/i.test(eng.path) ||
     /[\\/]Shamata-[^\\/]+[\\/]/i.test(eng.path)
@@ -124,7 +135,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
     onProbeEngine(selected.id).finally(() => {
       if (active) setProbingId(null);
     });
-    return () => {
+return () => {
       active = false;
     };
   }, [selected?.id]);
@@ -230,6 +241,46 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
         hash: tuned.hashMb,
       });
       setAutotuneNote(lang === 'nl' ? tuned.explanationNl : tuned.explanationEn);
+    } finally {
+      setAutotuning(false);
+    }
+  };
+
+  const enabledCount = useMemo(() => engines.filter((e) => e.enabled).length, [engines]);
+  const [selectedProfileId, setSelectedProfileId] = useState<string>('');
+
+  const handleAutoTuneAllActive = async () => {
+    const activeEngines = engines.filter((e) => e.enabled);
+    if (activeEngines.length === 0) return;
+    setAutotuning(true);
+    setAutotuneNote(null);
+    try {
+      const hw = await fetchHardwareProfile();
+      const slots = activeEngines.length;
+      const summaryParts: string[] = [];
+      const tunedMap = new Map<string, { threads: number; hash: number }>();
+      for (const eng of activeEngines) {
+        const tuned = computeEngineAutotune({
+          hardware: hw,
+          engineName: eng.name,
+          enginePath: eng.path,
+          mode: 'analysis',
+          concurrentSlots: slots,
+        });
+        tunedMap.set(eng.id, { threads: tuned.threads, hash: tuned.hashMb });
+        summaryParts.push(`${eng.name}: ${tuned.threads}T / ${tuned.hashMb} MB`);
+      }
+      onUpdateEngines(
+        engines.map((e) => {
+          const t = tunedMap.get(e.id);
+          return t ? { ...e, threads: t.threads, hash: t.hash } : e;
+        })
+      );
+      setAutotuneNote(
+        lang === 'nl'
+          ? `Gezamenlijk gebalanceerd over ${slots} actieve engines — ${summaryParts.join(' · ')}`
+          : `Co-balanced across ${slots} active engines — ${summaryParts.join(' · ')}`
+      );
     } finally {
       setAutotuning(false);
     }
@@ -536,7 +587,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                     const isShamata = isShamataEngineConfig(eng);
                     const isBundled = isBundledShamataEngine(eng);
                     const netPill = isShamata ? getShamataNetPillLabel(eng) : '';
-                    return (
+return (
                       <div
                         key={eng.id}
                         onClick={() => setSelectedId(eng.id)}
@@ -697,21 +748,45 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                             )}
                           </div>
                           {isShamataEngineConfig(selected) && (
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-[10.5px] font-medium text-sh-muted">
-                                {lang === 'nl' ? 'Shamata Profiel:' : 'Shamata Profile:'}
-                              </span>
-                              {SHAMATA_PROFILES.map((prof) => (
-                                <Button
-                                  key={prof.id}
-                                  variant="secondary"
-                                  size="xs"
-                                  onClick={() => updateSelected(applyShamataProfile(selected, prof.id))}
-                                  title={lang === 'nl' ? prof.descriptionNl : prof.descriptionEn}
-                                >
-                                  {lang === 'nl' ? prof.labelNl : prof.labelEn}
-                                </Button>
-                              ))}
+                            <div className="flex flex-wrap items-center gap-2">
+                              <label
+                                htmlFor="shamata-profile-select"
+                                className="text-[10.5px] font-medium text-sh-muted"
+                              >
+                                {lang === 'nl' ? 'Shamata Profiel' : 'Shamata Profile'}
+                              </label>
+                              <select
+                                id="shamata-profile-select"
+                                data-testid="shamata-profile-select"
+                                value={selectedProfileId}
+                                onChange={(e) => {
+                                  const nextId = e.target.value;
+                                  setSelectedProfileId(nextId);
+                                  if (nextId) {
+                                    updateSelected(
+                                      applyShamataProfile(selected, nextId as (typeof SHAMATA_PROFILES)[number]['id'])
+                                    );
+                                  }
+                                }}
+                                className="h-7 rounded-[var(--sh-radius-input,2px)] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2 text-[11px] font-medium text-[var(--sh-text-primary)] outline-none focus:border-[var(--sh-accent-text)]"
+                              >
+                                <option value="">
+                                  {lang === 'nl' ? 'Kies profiel…' : 'Select profile…'}
+                                </option>
+                                {SHAMATA_PROFILES.map((prof) => (
+                                  <option key={prof.id} value={prof.id}>
+                                    {lang === 'nl' ? prof.labelNl : prof.labelEn}
+                                  </option>
+                                ))}
+                              </select>
+                              {selectedProfileId && (
+                                <span className="text-[10.5px] text-sh-muted">
+                                  {(() => {
+                                    const p = SHAMATA_PROFILES.find((item) => item.id === selectedProfileId);
+                                    return p ? (lang === 'nl' ? p.descriptionNl : p.descriptionEn) : '';
+                                  })()}
+                                </span>
+                              )}
                             </div>
                           )}
                         </div>
@@ -767,21 +842,38 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                       <span>{t(lang, 'activeInAnalysis')}</span>
                     </label>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="text-[11px] text-sh-muted">{t(lang, 'arrowColor')}:</span>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         {ARROW_SWATCHES.map((hex) => (
                           <button
                             key={hex}
+                            type="button"
                             onClick={() => updateSelected({ color: hex })}
-                            className={`h-5 w-5 rounded-full border-2 transition ${
-                              selected.color === hex
+                            title={hex}
+                            aria-label={`${t(lang, 'arrowColor')} ${hex}`}
+                            className={`h-4.5 w-4.5 rounded-full border-2 transition ${
+                              selected.color.toUpperCase() === hex.toUpperCase()
                                 ? 'scale-110 border-sh-primary'
-                                : 'border-transparent opacity-70 hover:opacity-100'
+                                : 'border-transparent opacity-75 hover:opacity-100'
                             }`}
                             style={{ backgroundColor: hex }}
                           />
                         ))}
+                        <label
+                          className="ml-1 flex cursor-pointer items-center gap-1 rounded-[var(--sh-radius-btn,3px)] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-1.5 py-0.5 font-mono text-[10px] text-sh-secondary hover:border-[var(--sh-accent-text)]"
+                          title={lang === 'nl' ? 'Eigen pijlkleur kiezen' : 'Pick custom arrow color'}
+                        >
+                          <input
+                            type="color"
+                            data-testid="engine-arrow-custom-color"
+                            aria-label={lang === 'nl' ? 'Eigen pijlkleur kiezen' : 'Pick custom arrow color'}
+                            value={/^#[0-9a-fA-F]{6}$/.test(selected.color) ? selected.color : '#C99A5B'}
+                            onChange={(e) => updateSelected({ color: e.target.value })}
+                            className="h-3.5 w-3.5 cursor-pointer border-0 bg-transparent p-0"
+                          />
+                          <span>{selected.color.toUpperCase()}</span>
+                        </label>
                       </div>
                     </div>
                   </div>
@@ -793,28 +885,55 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                     <div className="text-[10.5px] font-semibold tracking-wider text-sh-accent-text uppercase">
                       {t(lang, 'generalSettings')}
                     </div>
-                    <Button
-                      variant="secondary"
-                      size="xs"
-                      disabled={autotuning}
-                      onClick={() => void handleAutoTuneSelected()}
-                      title={
-                        lang === 'nl'
-                          ? 'Stel CPU Threads en Hash automatisch af op de architectuur van deze computer'
-                          : 'Automatically tune CPU Threads and Hash for this computer’s architecture'
-                      }
-                    >
-                      {autotuning ? (
-                        <Loader2 className="h-3 w-3 animate-spin" />
-                      ) : (
-                        <Gauge className="h-3 w-3" />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {enabledCount >= 2 && (
+                        <Button
+                          variant="secondary"
+                          size="xs"
+                          disabled={autotuning}
+                          data-testid="engine-autotune-all-btn"
+                          onClick={() => void handleAutoTuneAllActive()}
+                          title={
+                            lang === 'nl'
+                              ? 'Verdeel CPU-threads en RAM-hash eerlijk over alle actieve engines tegelijk'
+                              : 'Balance CPU threads and RAM hash across all enabled engines running side by side'
+                          }
+                        >
+                          {autotuning ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <Gauge className="h-3 w-3" />
+                          )}
+                          <span>
+                            {lang === 'nl'
+                              ? `Balanceer alle (${enabledCount})`
+                              : `Balance All (${enabledCount})`}
+                          </span>
+                        </Button>
                       )}
-                      <span>
-                        {lang === 'nl'
-                          ? 'Auto-Tune (Deze PC)'
-                          : 'Auto-Tune (This PC)'}
-                      </span>
-                    </Button>
+                      <Button
+                        variant="secondary"
+                        size="xs"
+                        disabled={autotuning}
+                        onClick={() => void handleAutoTuneSelected()}
+                        title={
+                          lang === 'nl'
+                            ? 'Stel CPU Threads en Hash automatisch af op de architectuur van deze computer'
+                            : 'Automatically tune CPU Threads and Hash for this computer’s architecture'
+                        }
+                      >
+                        {autotuning ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <Gauge className="h-3 w-3" />
+                        )}
+                        <span>
+                          {lang === 'nl'
+                            ? 'Auto-Tune (Deze PC)'
+                            : 'Auto-Tune (This PC)'}
+                        </span>
+                      </Button>
+                    </div>
                   </div>
                   {autotuneNote && (
                     <div className="mb-2.5 rounded border border-[var(--sh-accent-text)]/50 bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-[11px] text-[var(--sh-accent-text)]">
@@ -930,7 +1049,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                           : opt.defaultValue;
                         const looksLikePath = /file|path|book|weights|syzygy|dir/i.test(opt.name);
 
-                        return (
+return (
                           <div
                             key={opt.name}
                             className="flex flex-wrap items-center justify-between gap-3 py-2"
@@ -1064,7 +1183,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                             const currentValue = hasCustom
                               ? selected.customOptions![opt.name]
                               : opt.defaultValue;
-                            return (
+return (
                               <div
                                 key={opt.name}
                                 className="flex flex-wrap items-center justify-between gap-3 py-2"

@@ -1,7 +1,11 @@
 import React, { useMemo } from 'react';
 import stauntyRaw from '../../node_modules/cm-chessboard/assets/pieces/staunty.svg?raw';
 import standardRaw from '../../node_modules/cm-chessboard/assets/pieces/standard.svg?raw';
-import { MINIMAL_PIECES_SVG } from '../core/minimalPiecesSvg';
+import {
+  CHESSNUT_PIECES_SVG,
+  CLASSICAL_PIECE_VIEWBOX,
+  SPATIAL_PIECES_SVG,
+} from '../core/bundledClassicalPiecesSvg';
 import {
   applyCustomThemeCssVars,
   DEFAULT_CUSTOM_THEME,
@@ -95,11 +99,18 @@ export const PIECE_SETS: PieceSetMeta[] = [
     subtitleNl: 'Hoog contrast klassieke boekdruk',
   },
   {
-    id: 'minimal',
-    name: 'Atelier Minimal',
-    nameNl: 'Atelier Minimaal',
-    subtitle: 'Clean geometric Staunton silhouettes',
-    subtitleNl: 'Strakke geometrische Staunton-silhouetten',
+    id: 'chessnut',
+    name: 'Chessnut',
+    nameNl: 'Chessnut',
+    subtitle: 'Full classical tournament Staunton (Apache-2.0)',
+    subtitleNl: 'Volle klassieke toernooi-Staunton (Apache-2.0)',
+  },
+  {
+    id: 'spatial',
+    name: 'Spatial',
+    nameNl: 'Spatial',
+    subtitle: 'Timeless sculpted classic (MIT)',
+    subtitleNl: 'Tijdloos klassiek met zachte diepte (MIT)',
   },
   {
     id: 'custom_tint',
@@ -521,8 +532,8 @@ export const BOARD_THEMES: Record<BoardThemeId, BoardThemeMeta> = {
     dark: '#8C735B',
     lightAccent: '#E5DACB',
     darkAccent: '#836A53',
-    coordOnLight: '#7A624C',
-    coordOnDark: '#DFD3C3',
+    coordOnLight: '#5C4633',
+    coordOnDark: '#EDE3D6',
     lastMoveLight: 'rgba(201, 154, 91, 0.42)',
     lastMoveDark: 'rgba(201, 154, 91, 0.48)',
     border: '#2C2622',
@@ -566,8 +577,8 @@ export const BOARD_THEMES: Record<BoardThemeId, BoardThemeMeta> = {
     dark: '#2A2724',
     lightAccent: '#4D4742',
     darkAccent: '#252220',
-    coordOnLight: '#9A9186',
-    coordOnDark: '#7C746B',
+    coordOnLight: '#D8D1C7',
+    coordOnDark: '#CFC7BC',
     lastMoveLight: 'rgba(201, 154, 91, 0.32)',
     lastMoveDark: 'rgba(201, 154, 91, 0.36)',
     border: '#24211E',
@@ -581,8 +592,8 @@ export const BOARD_THEMES: Record<BoardThemeId, BoardThemeMeta> = {
     dark: '#769656',
     lightAccent: '#F3F3DC',
     darkAccent: '#6C8B4D',
-    coordOnLight: '#5C7640',
-    coordOnDark: '#EEEED2',
+    coordOnLight: '#495F31',
+    coordOnDark: '#F2F2DC',
     lastMoveLight: 'rgba(246, 246, 105, 0.55)',
     lastMoveDark: 'rgba(186, 202, 43, 0.62)',
     border: '#323F26',
@@ -611,8 +622,8 @@ export const BOARD_THEMES: Record<BoardThemeId, BoardThemeMeta> = {
     dark: '#7D97B0',
     lightAccent: '#E7ECEF',
     darkAccent: '#718BA4',
-    coordOnLight: '#5B728A',
-    coordOnDark: '#DEE3E6',
+    coordOnLight: '#3F5368',
+    coordOnDark: '#EDF2F5',
     lastMoveLight: 'rgba(94, 194, 183, 0.42)',
     lastMoveDark: 'rgba(94, 194, 183, 0.48)',
     border: '#2D3944',
@@ -734,9 +745,17 @@ function applyTournamentFinish(
     .replace(/#FFFFFF/gi, blackHighlight);
 }
 
-let cachedSets: Record<PieceSetId, ExtractedGroups> | null = null;
+function normalizePieceSvgKeys(raw: Record<string, string>): ExtractedGroups {
+  const out: ExtractedGroups = {};
+  for (const [k, v] of Object.entries(raw)) {
+    out[k.toLowerCase()] = v;
+  }
+  return out;
+}
 
-function getPieceMarkupTable(): Record<PieceSetId, ExtractedGroups> {
+let cachedSets: Record<string, ExtractedGroups> | null = null;
+
+function getPieceMarkupTable(): Record<string, ExtractedGroups> {
   if (cachedSets) return cachedSets;
 
   const stauntyGroups = extractPieceGroups(stauntyRaw);
@@ -809,12 +828,13 @@ function getPieceMarkupTable(): Record<PieceSetId, ExtractedGroups> {
   cachedSets = {
     atelier: atelierGroups,
     staunty: stauntyGroups,
+    chessnut: normalizePieceSvgKeys(CHESSNUT_PIECES_SVG),
+    spatial: normalizePieceSvgKeys(SPATIAL_PIECES_SVG),
     tournament: tournamentGroups,
     royal_wood: royalWoodGroups,
     obsidian_gold: obsidianGoldGroups,
     nordic_frost: nordicFrostGroups,
     ink_print: inkPrintGroups,
-    minimal: extractPieceGroups(MINIMAL_PIECES_SVG),
     custom_tint: customTintGroups,
   };
   return cachedSets;
@@ -889,6 +909,36 @@ export const PieceMaterialDefs: React.FC<{ customTheme?: CustomThemeConfig }> = 
       <linearGradient id="shamata-minimal-b-grad" x1="15%" y1="8%" x2="85%" y2="92%">
         <stop offset="0%" stopColor="#46403A" />
         <stop offset="100%" stopColor="#221E1A" />
+      </linearGradient>
+      <linearGradient id="shamata-book-w-grad" x1="18%" y1="8%" x2="84%" y2="92%">
+        <stop offset="0%" stopColor="#FCF7EE" />
+        <stop offset="55%" stopColor="#F0E6D5" />
+        <stop offset="100%" stopColor="#DFCFB2" />
+      </linearGradient>
+      <linearGradient id="shamata-book-b-grad" x1="16%" y1="6%" x2="85%" y2="94%">
+        <stop offset="0%" stopColor="#524840" />
+        <stop offset="50%" stopColor="#352E28" />
+        <stop offset="100%" stopColor="#211C18" />
+      </linearGradient>
+      <linearGradient id="shamata-editorial-w-grad" x1="18%" y1="8%" x2="84%" y2="92%">
+        <stop offset="0%" stopColor="#FFFBF4" />
+        <stop offset="55%" stopColor="#F3EADA" />
+        <stop offset="100%" stopColor="#E2D3B8" />
+      </linearGradient>
+      <linearGradient id="shamata-editorial-b-grad" x1="16%" y1="6%" x2="85%" y2="94%">
+        <stop offset="0%" stopColor="#4E453D" />
+        <stop offset="50%" stopColor="#302A25" />
+        <stop offset="100%" stopColor="#1D1916" />
+      </linearGradient>
+      <linearGradient id="shamata-neo-w-grad" x1="18%" y1="8%" x2="84%" y2="92%">
+        <stop offset="0%" stopColor="#FFFFFF" />
+        <stop offset="55%" stopColor="#EFE8DC" />
+        <stop offset="100%" stopColor="#DED2BE" />
+      </linearGradient>
+      <linearGradient id="shamata-neo-b-grad" x1="16%" y1="6%" x2="85%" y2="94%">
+        <stop offset="0%" stopColor="#4A453F" />
+        <stop offset="50%" stopColor="#2F2A26" />
+        <stop offset="100%" stopColor="#1C1916" />
       </linearGradient>
       <linearGradient id="shamata-custom-w-grad" x1="18%" y1="8%" x2="84%" y2="92%">
         <stop offset="0%" stopColor={customTheme.whitePieceTop} />
@@ -991,9 +1041,56 @@ export function setCustomPieceImages(
   customPieceListeners.forEach((fn) => fn());
 }
 
+const hubPieceCache = new Map<string, Record<string, string>>();
+const hubPiecePending = new Set<string>();
+const hubPieceListeners = new Set<() => void>();
+
+export function registerHubPieceImages(hubId: string, images: Record<string, string>): void {
+  const normalized: Record<string, string> = {};
+  for (const [k, v] of Object.entries(images)) {
+    normalized[k.toLowerCase()] = v;
+  }
+  hubPieceCache.set(hubId, normalized);
+  hubPiecePending.delete(hubId);
+  hubPieceListeners.forEach((fn) => fn());
+}
+
+export function unregisterHubPieceImages(hubId: string): void {
+  hubPieceCache.delete(hubId);
+  hubPiecePending.delete(hubId);
+  hubPieceListeners.forEach((fn) => fn());
+}
+
+export function requestHubPieceImages(hubId: string): Record<string, string> | null {
+  if (hubPieceCache.has(hubId)) return hubPieceCache.get(hubId)!;
+  if (hubPiecePending.has(hubId)) return null;
+  const api = (typeof window !== 'undefined'
+    ? (window as unknown as {
+        shamata?: { hubLoadPieceSet?: (id: string) => Promise<{ ok: boolean; images?: Record<string, string> }> };
+      }).shamata
+    : undefined);
+  if (!api?.hubLoadPieceSet) return null;
+  hubPiecePending.add(hubId);
+  void api
+    .hubLoadPieceSet(hubId)
+    .then((res) => {
+      if (res?.ok && res.images) {
+        registerHubPieceImages(hubId, res.images);
+      } else {
+        hubPiecePending.delete(hubId);
+      }
+    })
+    .catch(() => {
+      hubPiecePending.delete(hubId);
+    });
+  return null;
+}
+
 export const ChessPieceSvg: React.FC<ChessPieceSvgProps> = React.memo(
   ({ color, role, set, className = '', elevated = false, shadowStyle = 'soft' }) => {
     const key = `${color}${ROLE_CHAR_MAP[role]}`;
+    const isHubSet = typeof set === 'string' && set.startsWith('hub:');
+    const hubId = isHubSet ? set.slice(4) : '';
     const [customRev, setCustomRev] = React.useState(0);
 
     React.useEffect(() => {
@@ -1004,6 +1101,22 @@ export const ChessPieceSvg: React.FC<ChessPieceSvgProps> = React.memo(
         customPieceListeners.delete(listener);
       };
     }, [set]);
+
+    React.useEffect(() => {
+      if (!isHubSet || !hubId) return;
+      const listener = () => setCustomRev((v) => v + 1);
+      hubPieceListeners.add(listener);
+      requestHubPieceImages(hubId);
+      return () => {
+        hubPieceListeners.delete(listener);
+      };
+    }, [isHubSet, hubId]);
+
+    const hubImgUrl = useMemo(() => {
+      if (!isHubSet || !hubId) return null;
+      return hubPieceCache.get(hubId)?.[key] ?? null;
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isHubSet, hubId, key, customRev]);
 
     const customImgUrl = useMemo(() => {
       if (set !== 'custom_tint') return null;
@@ -1017,18 +1130,26 @@ export const ChessPieceSvg: React.FC<ChessPieceSvgProps> = React.memo(
       return table[set]?.[key] ?? table.atelier[key] ?? '';
     }, [set, key]);
 
+    // Static 2-layer contact shadow grounds pieces on the board; elevated adds lift during drag
     const filter = elevated
-      ? 'drop-shadow(0 12px 14px rgba(10, 8, 6, 0.62))'
+      ? 'drop-shadow(0 12px 16px rgba(10, 8, 6, 0.58)) drop-shadow(0 3px 5px rgba(10, 8, 6, 0.34))'
       : shadowStyle === 'none'
         ? 'none'
         : shadowStyle === 'deep'
-          ? 'drop-shadow(0 4px 5px rgba(10, 8, 6, 0.58))'
-          : 'drop-shadow(0 2.5px 2.5px rgba(14, 11, 8, 0.36))';
+          ? 'drop-shadow(0 1px 1px rgba(10, 8, 6, 0.45)) drop-shadow(0 4px 6px rgba(10, 8, 6, 0.52))'
+          : 'drop-shadow(0 1px 1px rgba(14, 11, 8, 0.32)) drop-shadow(0 3px 4px rgba(14, 11, 8, 0.24))';
+    const pieceViewBox =
+      set === 'chessnut'
+        ? CLASSICAL_PIECE_VIEWBOX.chessnut
+        : set === 'spatial'
+          ? CLASSICAL_PIECE_VIEWBOX.spatial
+          : '0 0 40 40';
 
-    if (customImgUrl) {
+    const imgSrc = hubImgUrl || customImgUrl;
+    if (imgSrc) {
       return (
         <img
-          src={customImgUrl}
+          src={imgSrc}
           alt={key}
           draggable={false}
           className={`select-none pointer-events-none object-contain ${className}`}
@@ -1039,7 +1160,7 @@ export const ChessPieceSvg: React.FC<ChessPieceSvgProps> = React.memo(
 
     return (
       <svg
-        viewBox="0 0 40 40"
+        viewBox={pieceViewBox}
         className={`select-none pointer-events-none ${className}`}
         style={{ filter }}
         dangerouslySetInnerHTML={{ __html: markup }}

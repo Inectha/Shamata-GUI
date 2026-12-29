@@ -84,6 +84,7 @@ import {
   downloadAndInstallUpdate,
   isPrereleaseVersion,
   parseSemver,
+  selectAssetForPlatform,
   selectTargetRelease,
 } from '../../../electron/updater';
 import {
@@ -190,6 +191,44 @@ function createFakeTimers() {
     activeCount: () => active.size,
   };
 }
+
+describe('WP4 — Cross-OS updater asset selection matrix', () => {
+  const sampleAssets = [
+    { name: 'Shamata-Setup-3.1.0-win-x64.exe', browser_download_url: 'https://example.com/win.exe', size: 100 },
+    { name: 'Shamata-3.1.0-win-x64.zip', browser_download_url: 'https://example.com/win.zip', size: 100 },
+    { name: 'Shamata-3.1.0-linux-x64.AppImage', browser_download_url: 'https://example.com/linux.AppImage', size: 100 },
+    { name: 'Shamata-3.1.0-linux-x64.deb', browser_download_url: 'https://example.com/linux.deb', size: 100 },
+    { name: 'Shamata-3.1.0-macos-arm64.dmg', browser_download_url: 'https://example.com/mac.dmg', size: 100 },
+    { name: 'Shamata-3.1.0-macos-arm64.zip', browser_download_url: 'https://example.com/mac.zip', size: 100 },
+  ];
+
+  it('selects platform-appropriate installer assets on win32, linux and darwin', () => {
+    expect(selectAssetForPlatform(sampleAssets, 'win32', true)).toMatchObject({
+      assetType: 'nsis',
+      asset: { name: 'Shamata-Setup-3.1.0-win-x64.exe' },
+    });
+    expect(selectAssetForPlatform(sampleAssets, 'win32', false)).toMatchObject({
+      assetType: 'zip',
+      asset: { name: 'Shamata-3.1.0-win-x64.zip' },
+    });
+    expect(selectAssetForPlatform(sampleAssets, 'linux')).toMatchObject({
+      assetType: 'appimage',
+      asset: { name: 'Shamata-3.1.0-linux-x64.AppImage' },
+    });
+    expect(selectAssetForPlatform(sampleAssets, 'darwin')).toMatchObject({
+      assetType: 'dmg',
+      asset: { name: 'Shamata-3.1.0-macos-arm64.dmg' },
+    });
+    expect(selectAssetForPlatform(sampleAssets.slice(0, 2), 'linux')).toEqual({
+      asset: null,
+      assetType: null,
+    });
+    expect(selectAssetForPlatform(sampleAssets.slice(0, 2), 'darwin')).toEqual({
+      asset: null,
+      assetType: null,
+    });
+  });
+});
 
 describe('Win32 updater relaunch & window visibility recovery', () => {
   describe('GitHub repository coordinates & offline fallback', () => {

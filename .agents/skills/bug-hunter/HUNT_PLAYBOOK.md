@@ -80,3 +80,15 @@ Dit playbook vertaalt concrete bugs uit eerdere sessies naar **herbruikbare jach
   5. **Sparring-klok, Repertoire-promotie & `[fen]`-pijlen (WP0):** Pauzeer sparring-klokken tijdens `pendingCoachAlert` én fysieke bord-sync, geef `extractPromotionFromUci(oppChild.uci)` mee bij repertoire-tegenzet, en reset `rightDragFrom`/`rightDragCurrent` bij `[fen]`-wissel.
 - **Jachtregel:** Test elke wijziging aan `eboard/`, `ChessBoardPanel`, `useSparringAndMatch` of `useRepertoireWorkflow` tegen `stateMachine.test.ts`, `eboardBridge.test.ts`, `themeContrastAndTokens.test.ts` (recursieve `src/components/` scan), en `16-eboard-simulator-and-livechess.spec.ts`.
 
+## 14. Untrusted GitHub Markdown & Cross-OS Updater/Lifecycle Defecten (`v3.1.0` Sneeuwvlok)
+- **Brondefectklassen:**
+  1. **Markdown XSS / ReDoS / In-Window Navigatie (`safeMarkdown.ts`, `SafeMarkdown.tsx`):** GitHub release notes zijn untrusted input. Verbied `dangerouslySetInnerHTML`, raw-HTML passthrough, backtracking-regexes (eis lineaire `O(n)` scanner + `64 KB` cap) en naakte `<a href>`. Render links altijd als `<button type="button">` en valideer `new URL(u).protocol === 'https:'` in **zowel** renderer als `electron/main.ts` `openExternal` IPC.
+  2. **POSIX / macOS Lifecycle & Asset-Drift (`main.ts`, `updater.ts`):** Verifieer op non-Windows dat `window-all-closed` op `darwin` geen actieve singletons (`uciManager`/`eboardBridge`) sloopt, `app.on('open-file')` `.pgn` opent, en `updater.ts` OS-specifieke assets (`.AppImage`/`.deb`/`.dmg`) selecteert zonder Windows `.exe`-lekkage.
+- **Jachtregel:** Eis een Vitest XSS/ReDoS fuzz-suite (`< 50 ms` worst-case) + platform-matrix unit tests (`win32`/`linux`/`darwin`) vóór elke `UpdateModal`/updater-release.
+
+## 15. OS-Unicode Export Drift & User-Downloaded SVG Sanitization (`v3.1.0` Overhaul)
+- **Brondefectklassen:**
+  1. **OS-Unicode in Canvas/HTML exports (`museumCardExport.ts`, `coachWorksheetExport.ts`):** Ruwe Unicode-schaaktekens breken cross-OS en missen coördinaten; antwoordenblad toonde gespeelde blunder i.p.v. beste zet.
+  2. **Externe SVG's & `<defs>`-ID-botsingen (`pieceSetHub.ts`, `ChessPieces.tsx`):** Externe SVG's vereisen main-only HTTPS-allowlist, whitelist sanitizing, `^[a-z0-9_-]+$` path-guard, atomische opslag en per-stuk/per-diagram ID-scoping (bevroren CSP via `data:image/svg+xml;base64,...`).
+- **Jachtregel:** Verifieer exports met Vitest (0 Unicode, coördinaten, flip) + `read_file` PNG-inspectie, en test elke Hub SVG-importer op `<script>`/`<foreignObject>`/`on*`/`../`.
+

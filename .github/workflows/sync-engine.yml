@@ -272,3 +272,5 @@ jobs:
       tag: ${{ needs.sync-engine.outputs.tag }}
     permissions:
       contents: write
+      id-token: write
+      attestations: write

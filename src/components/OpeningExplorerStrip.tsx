@@ -20,6 +20,8 @@ export interface OpeningExplorerStripProps {
   onChangeMinElo: (minElo: number) => void;
   onPlayMoveSan: (san: string) => void;
   loading?: boolean;
+  repertoireSans?: Set<string>;
+  onAddGapToDrill?: (san: string) => void;
 }
 
 const STANDARD_ELO_THRESHOLDS = [0, 2000, 2200, 2400] as const;
@@ -60,6 +62,8 @@ export const OpeningExplorerStrip: React.FC<OpeningExplorerStripProps> = ({
   onChangeMinElo,
   onPlayMoveSan,
   loading = false,
+  repertoireSans,
+  onAddGapToDrill,
 }) => {
   const [collapsed, setCollapsed] = useState(false);
 
@@ -206,7 +210,31 @@ export const OpeningExplorerStrip: React.FC<OpeningExplorerStripProps> = ({
                         }`}
                       >
                         <td className="px-2 py-1 font-semibold text-[var(--sh-text-primary)]">
-                          {st.san}
+                          <span>{st.san}</span>
+                          {!isLowSample &&
+                            repertoireSans &&
+                            repertoireSans.size > 0 &&
+                            !repertoireSans.has(st.san) && (
+                              <span
+                                data-testid={`opening-coverage-gap-${st.san}`}
+                                className="ml-1.5 inline-flex items-center gap-1 rounded-[2px] border border-[var(--sh-status-warning-border)] bg-[var(--sh-status-warning-bg)] px-1 py-0.5 font-sans text-[9px] font-medium text-[var(--sh-status-warning)]"
+                              >
+                                {t(lang, 'coverageGapBadge')}
+                                {onAddGapToDrill && (
+                                  <button
+                                    type="button"
+                                    title={t(lang, 'addGapToDrill')}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onAddGapToDrill(st.san);
+                                    }}
+                                    className="underline"
+                                  >
+                                    +
+                                  </button>
+                                )}
+                              </span>
+                            )}
                         </td>
                         <td className="px-1.5 py-1 text-right text-[var(--sh-text-secondary)]">
                           {st.games.toLocaleString(locale)}

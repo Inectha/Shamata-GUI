@@ -111,7 +111,9 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
     });
 
     const polyline = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
-    const yTicks = [yMin, Math.round((yMin + yMax) / 2), yMax];
+    const roundStep = 50;
+    const midTick = Math.round((yMin + yMax) / 2 / roundStep) * roundStep;
+    const yTicks = [yMin, midTick, yMax];
 
     return {
       width,
@@ -310,15 +312,27 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
                 );
               })}
 
+              <defs>
+                <linearGradient id="shamata-elo-area-grad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="var(--shamata-accent, #C99A5B)" stopOpacity="0.24" />
+                  <stop offset="100%" stopColor="var(--shamata-accent, #C99A5B)" stopOpacity="0.02" />
+                </linearGradient>
+              </defs>
               {svgChart.coords.length > 1 && (
-                <polyline
-                  fill="none"
-                  stroke="var(--shamata-accent, #C99A5B)"
-                  strokeWidth="2.4"
-                  strokeLinejoin="round"
-                  strokeLinecap="round"
-                  points={svgChart.polyline}
-                />
+                <>
+                  <polygon
+                    fill="url(#shamata-elo-area-grad)"
+                    points={`${svgChart.coords[0].x.toFixed(1)},${(svgChart.height - svgChart.padBottom).toFixed(1)} ${svgChart.polyline} ${svgChart.coords[svgChart.coords.length - 1].x.toFixed(1)},${(svgChart.height - svgChart.padBottom).toFixed(1)}`}
+                  />
+                  <polyline
+                    fill="none"
+                    stroke="var(--shamata-accent, #C99A5B)"
+                    strokeWidth="2.4"
+                    strokeLinejoin="round"
+                    strokeLinecap="round"
+                    points={svgChart.polyline}
+                  />
+                </>
               )}
 
               {svgChart.coords.map((c, idx) => (

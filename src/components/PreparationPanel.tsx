@@ -61,6 +61,7 @@ import {
   type OpeningExplorerSourceOption,
 } from './OpeningExplorerStrip';
 import { Drill360Card, FsrsOverrideBar } from './TrainingCards';
+import { Button } from './ui/Button';
 
 interface PreparationPanelProps {
   lang: LanguageId;
@@ -600,67 +601,73 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2.5 py-1.5">
         <div className="flex items-center gap-1">
           <button
+            type="button"
             onClick={() => setActiveTab('database')}
-            className={`flex items-center gap-1 rounded px-2 py-1 text-[11.5px] font-medium transition ${
+            className={`inline-flex h-6 items-center gap-1 rounded-[var(--sh-radius-btn,2px)] border px-2 text-[11px] font-medium whitespace-nowrap transition ${
               activeTab === 'database'
-                ? 'bg-[var(--sh-bg-elevated)] text-sh-accent-text ring-1 ring-[#C99A5B]/45'
-                : 'text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
+                ? 'border-[var(--sh-primary-border)] bg-[var(--sh-bg-elevated)] text-sh-accent-text'
+                : 'border-transparent text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
             }`}
           >
-            <Database className="h-3.5 w-3.5" />
+            <Database className="h-3 w-3 shrink-0" />
             <span>
               {t(lang, 'dbTab')} ({totalDbBadgeCount.toLocaleString(lang === 'nl' ? 'nl-NL' : 'en-US')})
             </span>
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('library')}
-            className={`flex items-center gap-1 rounded px-2 py-1 text-[11.5px] font-medium transition ${
+            className={`inline-flex h-6 items-center gap-1 rounded-[var(--sh-radius-btn,2px)] border px-2 text-[11px] font-medium whitespace-nowrap transition ${
               activeTab === 'library'
-                ? 'bg-[var(--sh-bg-elevated)] text-sh-accent-text ring-1 ring-[#C99A5B]/45'
-                : 'text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
+                ? 'border-[var(--sh-primary-border)] bg-[var(--sh-bg-elevated)] text-sh-accent-text'
+                : 'border-transparent text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
             }`}
           >
-            <Bookmark className="h-3.5 w-3.5" />
+            <Bookmark className="h-3 w-3 shrink-0" />
             <span>
               {t(lang, 'myGamesTab')} ({savedGames.length})
             </span>
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('repertoire')}
-            className={`flex items-center gap-1 rounded px-2 py-1 text-[11.5px] font-medium transition ${
+            className={`inline-flex h-6 items-center gap-1 rounded-[var(--sh-radius-btn,2px)] border px-2 text-[11px] font-medium whitespace-nowrap transition ${
               activeTab === 'repertoire'
-                ? 'bg-[var(--sh-bg-elevated)] text-sh-accent-text ring-1 ring-[#C99A5B]/45'
-                : 'text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
+                ? 'border-[var(--sh-primary-border)] bg-[var(--sh-bg-elevated)] text-sh-accent-text'
+                : 'border-transparent text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
             }`}
           >
-            <BookOpen className="h-3.5 w-3.5" />
+            <BookOpen className="h-3 w-3 shrink-0" />
             <span>{t(lang, 'repertoireTab')}</span>
           </button>
         </div>
 
         {activeTab === 'database' && (
           <div className="flex flex-wrap items-center gap-1">
-            <button
+            <Button
+              variant="secondary"
+              size="xs"
               onClick={onOpenOpponentPrep}
               title={lang === 'nl' ? 'Tegenstander Scouting Dossier' : 'Opponent Scouting Dossier'}
-              className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-1 text-[11px] font-medium text-sh-accent-text hover:border-sh-accent"
             >
               <Target className="h-3 w-3 text-sh-accent-text" />
               <span>Scout</span>
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="secondary"
+              size="xs"
               onClick={() =>
                 onOpenDatabaseBrowser(searchMode === 'pawns' ? 'pawns' : searchMode === 'position' ? 'position' : 'all')
               }
-              className="flex items-center gap-1 rounded border border-[#C99A5B]/55 bg-[var(--sh-bg-elevated)] px-2 py-1 text-[11px] font-medium text-sh-accent-text hover:bg-[var(--sh-bg-elevated)]"
             >
-              <Maximize2 className="h-3 w-3" />
+              <Maximize2 className="h-3 w-3 text-sh-accent-text" />
               <span>{t(lang, 'openDbBrowserBtn')}</span>
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="secondary"
+              size="xs"
               onClick={onImportDatabasePgnFile}
               disabled={Boolean(dbImportProgress)}
-              className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-1 text-[11px] text-[var(--sh-text-secondary)] hover:border-sh-accent disabled:opacity-65"
             >
               {dbImportProgress ? (
                 <Loader2 className="h-3 w-3 animate-spin text-sh-accent-text" />
@@ -668,52 +675,40 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                 <FolderOpen className="h-3 w-3 text-sh-accent-text" />
               )}
               <span>{dbImportProgress ? (lang === 'nl' ? 'Laden...' : 'Loading...') : '+ PGN DB'}</span>
-            </button>
+            </Button>
           </div>
         )}
         {activeTab === 'library' && (
-          <button
-            onClick={onSaveCurrentToLibrary}
-            className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-1 text-[11px] text-[var(--sh-text-secondary)] hover:border-sh-accent"
-          >
+          <Button variant="secondary" size="xs" onClick={onSaveCurrentToLibrary}>
             <Plus className="h-3 w-3 text-sh-accent-text" />
             <span>{t(lang, 'saveCurrentBtn')}</span>
-          </button>
+          </Button>
         )}
         {activeTab === 'repertoire' && (
           <div className="flex flex-wrap items-center gap-1">
             {onStart360Drill && (
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="xs"
                 data-testid="prep-start-360-drill-btn"
                 onClick={onStart360Drill}
-                className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-1 text-[11px] font-medium text-[var(--sh-text-primary)] hover:border-[var(--sh-accent-text)]"
               >
                 <Target className="h-3 w-3 text-[var(--sh-accent-text)]" />
                 <span>{t(lang, 'drill360StartBtn')}</span>
-              </button>
+              </Button>
             )}
-            <button
-              onClick={onOpenRepertoireStudio}
-              className="flex items-center gap-1 rounded border border-[#C99A5B]/55 bg-[var(--sh-bg-elevated)] px-2 py-1 text-[11px] font-medium text-sh-accent-text hover:bg-[var(--sh-bg-elevated)]"
-            >
-              <Maximize2 className="h-3 w-3" />
+            <Button variant="secondary" size="xs" onClick={onOpenRepertoireStudio}>
+              <Maximize2 className="h-3 w-3 text-sh-accent-text" />
               <span>Studio</span>
-            </button>
-            <button
-              onClick={onImportPgnToRepertoire}
-              className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-1 text-[11px] text-[var(--sh-text-secondary)] hover:border-sh-accent"
-            >
+            </Button>
+            <Button variant="secondary" size="xs" onClick={onImportPgnToRepertoire}>
               <FolderOpen className="h-3 w-3 text-sh-accent-text" />
               <span>.PGN</span>
-            </button>
-            <button
-              onClick={() => setShowNewChapterForm((v) => !v)}
-              className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-1 text-[11px] text-[var(--sh-text-secondary)] hover:border-sh-accent"
-            >
+            </Button>
+            <Button variant="secondary" size="xs" onClick={() => setShowNewChapterForm((v) => !v)}>
               <Plus className="h-3 w-3 text-sh-accent-text" />
               <span>{t(lang, 'saveTreeBtn')}</span>
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -748,22 +743,24 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
         <div className="flex flex-1 flex-col overflow-hidden">
           <div className="flex flex-col gap-1.5 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2.5 py-2 text-[11px]">
             <div className="flex flex-wrap items-center justify-between gap-1.5">
-              <div className="flex flex-wrap rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-0.5">
+              <div className="flex flex-wrap gap-0.5 rounded-[var(--sh-radius-btn,2px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-0.5">
                 <button
+                  type="button"
                   onClick={() => setSearchMode('position')}
-                  className={`rounded px-2 py-0.5 transition ${
+                  className={`inline-flex h-6 items-center gap-1 rounded-[var(--sh-radius-btn,2px)] px-2 text-[11px] transition ${
                     searchMode === 'position'
-                      ? 'bg-[#C99A5B] font-semibold text-[#161514]'
+                      ? 'bg-[var(--sh-primary-bg)] font-semibold text-[var(--sh-text-primary)]'
                       : 'text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
                   }`}
                 >
                   {t(lang, 'localMode')}
                 </button>
                 <button
+                  type="button"
                   onClick={() => setSearchMode('all')}
-                  className={`flex items-center gap-1 rounded px-2 py-0.5 transition ${
+                  className={`inline-flex h-6 items-center gap-1 rounded-[var(--sh-radius-btn,2px)] px-2 text-[11px] transition ${
                     searchMode === 'all'
-                      ? 'bg-[#C99A5B] font-semibold text-[#161514]'
+                      ? 'bg-[var(--sh-primary-bg)] font-semibold text-[var(--sh-text-primary)]'
                       : 'text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
                   }`}
                 >
@@ -771,10 +768,11 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                   <span>{t(lang, 'allGamesMode')}</span>
                 </button>
                 <button
+                  type="button"
                   onClick={() => setSearchMode('pawns')}
-                  className={`flex items-center gap-1 rounded px-2 py-0.5 transition ${
+                  className={`inline-flex h-6 items-center gap-1 rounded-[var(--sh-radius-btn,2px)] px-2 text-[11px] transition ${
                     searchMode === 'pawns'
-                      ? 'bg-[#C99A5B] font-semibold text-[#161514]'
+                      ? 'bg-[var(--sh-primary-bg)] font-semibold text-[var(--sh-text-primary)]'
                       : 'text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
                   }`}
                 >
@@ -782,10 +780,11 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                   <span>{t(lang, 'pawnsMode')}</span>
                 </button>
                 <button
+                  type="button"
                   onClick={() => setSearchMode('book')}
-                  className={`flex items-center gap-1 rounded px-2 py-0.5 transition ${
+                  className={`inline-flex h-6 items-center gap-1 rounded-[var(--sh-radius-btn,2px)] px-2 text-[11px] transition ${
                     searchMode === 'book'
-                      ? 'bg-[#C99A5B] font-semibold text-[#161514]'
+                      ? 'bg-[var(--sh-primary-bg)] font-semibold text-[var(--sh-text-primary)]'
                       : 'text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
                   }`}
                 >
@@ -793,10 +792,11 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                   <span>.BIN Book</span>
                 </button>
                 <button
+                  type="button"
                   onClick={() => setSearchMode('tablebase')}
-                  className={`flex items-center gap-1 rounded px-2 py-0.5 transition ${
+                  className={`inline-flex h-6 items-center gap-1 rounded-[var(--sh-radius-btn,2px)] px-2 text-[11px] transition ${
                     searchMode === 'tablebase'
-                      ? 'bg-[#C99A5B] font-semibold text-[#161514]'
+                      ? 'bg-[var(--sh-primary-bg)] font-semibold text-[var(--sh-text-primary)]'
                       : tbEligible
                         ? 'text-[var(--sh-accent-text)] hover:text-[var(--sh-text-primary)]'
                         : 'text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
@@ -809,10 +809,11 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                   )}
                 </button>
                 <button
+                  type="button"
                   onClick={() => setSearchMode('masters')}
-                  className={`flex items-center gap-1 rounded px-2 py-0.5 transition ${
+                  className={`inline-flex h-6 items-center gap-1 rounded-[var(--sh-radius-btn,2px)] px-2 text-[11px] transition ${
                     searchMode === 'masters'
-                      ? 'bg-[#C99A5B] font-semibold text-[#161514]'
+                      ? 'bg-[var(--sh-primary-bg)] font-semibold text-[var(--sh-text-primary)]'
                       : 'text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
                   }`}
                 >
@@ -825,19 +826,19 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
             {searchMode !== 'masters' && searchMode !== 'book' && searchMode !== 'tablebase' && (
               <div className="flex flex-wrap items-center gap-1.5">
                 <div className="relative min-w-[120px] flex-1">
-                  <Search className="pointer-events-none absolute top-1.5 left-2 h-3 w-3 text-[var(--sh-text-muted)]" />
+                  <Search className="pointer-events-none absolute top-1/2 left-2 h-3 w-3 -translate-y-1/2 text-[var(--sh-text-muted)]" />
                   <input
                     type="text"
                     value={dbFilterQuery}
                     onChange={(e) => setDbFilterQuery(e.target.value)}
                     placeholder={t(lang, 'searchPlayerEco')}
-                    className="w-full rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] py-1 pr-2 pl-6 text-[11px] text-[var(--sh-text-primary)] placeholder:text-[var(--sh-text-muted)] focus:border-sh-accent focus:outline-none"
+                    className="h-6 w-full rounded-[var(--sh-radius-input,2px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] pr-2 pl-6 text-[11px] text-[var(--sh-text-primary)] placeholder:text-[var(--sh-text-muted)] focus:border-sh-accent focus:outline-none"
                   />
                 </div>
                 <select
                   value={dbResultFilter}
                   onChange={(e) => setDbResultFilter(e.target.value)}
-                  className="rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-1.5 py-1 text-[10.5px] text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
+                  className="h-6 rounded-[var(--sh-radius-input,2px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-1.5 text-[10.5px] text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
                 >
                   <option value="all">{t(lang, 'colResultShort')}: All</option>
                   <option value="1-0">1-0</option>
@@ -847,7 +848,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                 <select
                   value={dbMinElo}
                   onChange={(e) => setDbMinElo(Number(e.target.value))}
-                  className="rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-1.5 py-1 text-[10.5px] text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
+                  className="h-6 rounded-[var(--sh-radius-input,2px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-1.5 text-[10.5px] text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
                 >
                   <option value={0}>Elo: All</option>
                   <option value={2000}>2000+</option>
@@ -861,7 +862,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                     <select
                       value={dbSourceFilter}
                       onChange={(e) => setDbSourceFilter(e.target.value)}
-                      className="max-w-[140px] rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-1.5 py-1 text-[10.5px] text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
+                      className="h-6 max-w-[140px] rounded-[var(--sh-radius-input,2px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-1.5 text-[10.5px] text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
                     >
                       <option value="all">{t(lang, 'filterSourceAll')}</option>
                       {sourceNames.map((src) => (
@@ -872,16 +873,19 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                     </select>
                     {dbSourceFilter !== 'all' &&
                       dbSources.some((s) => s.name === dbSourceFilter && !s.isBuiltIn) && (
-                        <button
+                        <Button
+                          variant="danger"
+                          size="xs"
+                          className="w-6 px-0"
                           onClick={() => {
                             const target = dbSources.find((s) => s.name === dbSourceFilter);
                             if (target) onRemoveDatabaseSource(target.id);
                           }}
                           title={t(lang, 'removeDbTooltip')}
-                          className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] p-1 text-[var(--sh-text-muted)] hover:border-[var(--sh-status-danger-border)] hover:text-[var(--sh-status-danger)]"
+                          aria-label={t(lang, 'removeDbTooltip')}
                         >
                           <Trash2 className="h-3 w-3" />
-                        </button>
+                        </Button>
                       )}
                   </div>
                 )}
@@ -1041,13 +1045,10 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                   <span className="text-[10.5px] font-semibold tracking-wider text-[var(--sh-text-muted)] uppercase">
                     Polyglot Opening Books (.bin)
                   </span>
-                  <button
-                    onClick={onAddPolyglotBook}
-                    className="flex items-center gap-1 rounded border border-[#C99A5B]/55 bg-[var(--sh-bg-elevated)] px-2 py-1 text-[11px] font-medium text-sh-accent-text hover:bg-[var(--sh-bg-elevated)]"
-                  >
-                    <Plus className="h-3 w-3" />
+                  <Button variant="secondary" size="xs" onClick={onAddPolyglotBook}>
+                    <Plus className="h-3 w-3 text-sh-accent-text" />
                     <span>+ .BIN Book</span>
-                  </button>
+                  </Button>
                 </div>
 
                 {polyglotBooks.length > 0 && (
@@ -1595,20 +1596,24 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                 </div>
 
                 <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                  <button
+                  <Button
+                    variant="secondary"
+                    size="xs"
                     onClick={() => onLoadRepertoireChapter(chap)}
-                    className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-1 text-[11px] font-medium text-[var(--sh-text-secondary)] transition hover:border-sh-accent hover:text-[var(--sh-text-primary)]"
                   >
                     {t(lang, 'openInTree')}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="xs"
                     onClick={() => onUpdateChapterFromCurrentTree(chap.id)}
                     title={lang === 'nl' ? 'Overschrijf dit hoofdstuk met de huidige analyseboom' : 'Update this chapter from current analysis tree'}
-                    className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] px-2 py-1 text-[11px] text-sh-accent-text transition hover:border-sh-accent"
                   >
                     {lang === 'nl' ? 'Bijwerken' : 'Update'}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="xs"
                     onClick={() => {
                       setShowHint(false);
                       onStartRepertoireDrill(chap, 'srs');
@@ -1618,12 +1623,13 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                         ? 'Spaced Repetition (SRS): traint alle zijvarianten en zwakke plekken eerst'
                         : 'Spaced Repetition (SRS): drills all sidelines prioritizing due & missed moves'
                     }
-                    className="flex items-center gap-1 rounded bg-[#C99A5B]/20 px-2 py-1 text-[11px] font-medium text-[#E8C088] ring-1 ring-[#C99A5B]/40 transition hover:bg-[#C99A5B] hover:text-[#161514]"
                   >
-                    <GraduationCap className="h-3.5 w-3.5" />
+                    <GraduationCap className="h-3 w-3" />
                     <span>SRS Drill</span>
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="xs"
                     onClick={() => {
                       setShowHint(false);
                       onStartRepertoireDrill(chap, 'random');
@@ -1633,12 +1639,13 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                         ? 'Train vanuit beginpositie door een willekeurige tak van het repertoire'
                         : 'Play from the start through randomized repertoire branches'
                     }
-                    className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] px-2 py-1 text-[11px] text-[var(--sh-text-secondary)] transition hover:border-sh-accent hover:text-[var(--sh-text-primary)]"
                   >
                     <Shuffle className="h-3 w-3 text-sh-accent-text" />
                     <span>{lang === 'nl' ? 'Zijlijnen' : 'Branches'}</span>
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="xs"
                     disabled={noveltyScanningId === chap.id}
                     onClick={async () => {
                       setNoveltyScanningId(chap.id);
@@ -1656,7 +1663,6 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                         ? 'Scan nieuwtjes & nieuwe database-afwijkingen tegen je hele database'
                         : 'Scan novelties & uncovered database deviations against your library'
                     }
-                    className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] px-2 py-1 text-[11px] text-[var(--sh-text-secondary)] transition hover:border-sh-accent hover:text-[var(--sh-text-primary)] disabled:opacity-50"
                   >
                     {noveltyScanningId === chap.id ? (
                       <Loader2 className="h-3 w-3 animate-spin text-sh-accent-text" />
@@ -1664,23 +1670,25 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                       <Sparkles className="h-3 w-3 text-sh-accent-text" />
                     )}
                     <span>{lang === 'nl' ? 'Nieuwtjes' : 'Novelties'}</span>
-                  </button>
+                  </Button>
                   <div className="ml-auto flex items-center gap-1">
-                    <button
+                    <Button
+                      variant="secondary"
+                      size="xs"
                       onClick={() => onExportRepertoireChapterPgn(chap)}
                       title={lang === 'nl' ? 'Exporteer repertoire-hoofdstuk als .PGN' : 'Export repertoire chapter as .PGN'}
-                      className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] px-2 py-1 text-[11px] text-[var(--sh-text-secondary)] hover:border-sh-accent hover:text-[var(--sh-text-primary)]"
                     >
                       <Save className="h-3 w-3 text-sh-accent-text" />
                       <span>.PGN</span>
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="xs"
                       onClick={() => onExportRepertoireChapterPdf(chap)}
                       title={lang === 'nl' ? 'Exporteer repertoirekaart als .PDF' : 'Export repertoire sheet as .PDF'}
-                      className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] px-2 py-1 text-[11px] text-[var(--sh-text-secondary)] hover:border-sh-accent hover:text-[var(--sh-text-primary)]"
                     >
                       <span>.PDF</span>
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </div>
