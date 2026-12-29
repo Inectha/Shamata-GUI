@@ -58,3 +58,5 @@ Blijvende lessen voor het professioneel beheren van `github.com/Inectha/Shamata-
 - **Cross-OS Vitest platform stubs:** Tests exercising Windows-only updater paths (`downloadAndInstallUpdate`) must stub `process.platform = 'win32'` in `beforeEach` and restore in `afterEach` so `ubuntu-latest` CI jobs pass cleanly.
 - **Race-free UCI smoke checks:** Never pipe `printf "...\nquit\n" | ./shamata`; spawn via Node.js, enable both `HumanMode=true` and `BroadcastJson=true`, wait for `^bestmove `, then send `quit`, and verify `uciok`, `SHAMATA_JSON`, and `bestmove`.
 - **GitHub Pages bootstrap:** Use `enablement: true` on `actions/configure-pages@v5` so the first deploy can enable Pages automatically when the repo allows it.
+- **Retired macOS runner label:** GitHub Actions retired `macos-14`; keep both `ci.yml` and `release.yml` on `macos-15`.
+- **First-time GitHub Pages enablement:** Default `GITHUB_TOKEN` returns `Resource not accessible by integration` on `create-pages-site`; enable Pages once via repository Settings (`Source: GitHub Actions`) or `gh api -X POST repos/.../pages -f build_type=workflow`.
