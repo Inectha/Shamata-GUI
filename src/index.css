@@ -1151,6 +1151,12 @@ html[data-theme="light"][data-tone="cool"] .eval-axis-tick {
   color: #4D6075 !important;
 }
 
+.eval-graph-marker[data-cls="blunder"] { background-color: #C85A53; }
+.eval-graph-marker[data-cls="mistake"] { background-color: #D27D56; }
+.eval-graph-marker[data-cls="inaccuracy"] { background-color: #D4A253; }
+.eval-graph-marker[data-cls="brilliant"] { background-color: #5EC2B7; }
+.eval-graph-marker[data-cls="great"] { background-color: #6EA8D6; }
+
 html[data-theme="light"][data-tone="cool"] ::-webkit-scrollbar-track {
   background: #E4ECF5;
 }

@@ -40,36 +40,135 @@ export interface SecondantMoveContext {
   sharpness?: number;
 }
 
-const MOTIF_CLAUSE_NL: Record<TacticalMotifId, string> = {
-  backRankMate: 'achterlijnmat',
-  zugzwang: 'zetdwang',
-  interference: 'interferentie',
-  attraction: 'lokzet',
-  deflection: 'afleiding',
-  capturingDefender: 'uitschakelen van de verdediger',
-  trappedPiece: 'ingesloten stuk',
-  fork: 'vork',
-  skewer: 'spies',
-  pin: 'penning',
-  quietMove: 'stille tussenzet',
+interface MotifGrammar {
+  badge: string;
+  indefinite: string;
+  decisiveClause: string;
+}
+
+const MOTIF_GRAMMAR_NL: Record<TacticalMotifId, MotifGrammar> = {
+  backRankMate: {
+    badge: 'achterlijnmat',
+    indefinite: 'een achterlijnmat',
+    decisiveClause: 'een beslissend achterlijnmat',
+  },
+  zugzwang: {
+    badge: 'zetdwang',
+    indefinite: 'zetdwang',
+    decisiveClause: 'beslissende zetdwang',
+  },
+  interference: {
+    badge: 'interferentie',
+    indefinite: 'een interferentie',
+    decisiveClause: 'een beslissende interferentie',
+  },
+  attraction: {
+    badge: 'lokzet',
+    indefinite: 'een lokzet',
+    decisiveClause: 'een beslissende lokzet',
+  },
+  deflection: {
+    badge: 'afleiding',
+    indefinite: 'een afleiding',
+    decisiveClause: 'een beslissende afleiding',
+  },
+  capturingDefender: {
+    badge: 'uitschakelen van de verdediger',
+    indefinite: 'het uitschakelen van de verdediger',
+    decisiveClause: 'het beslissende uitschakelen van de verdediger',
+  },
+  trappedPiece: {
+    badge: 'ingesloten stuk',
+    indefinite: 'een ingesloten stuk',
+    decisiveClause: 'een beslissend ingesloten stuk',
+  },
+  fork: {
+    badge: 'vork',
+    indefinite: 'een vork',
+    decisiveClause: 'een beslissende vork',
+  },
+  skewer: {
+    badge: 'spies',
+    indefinite: 'een spies',
+    decisiveClause: 'een beslissende spies',
+  },
+  pin: {
+    badge: 'penning',
+    indefinite: 'een penning',
+    decisiveClause: 'een beslissende penning',
+  },
+  quietMove: {
+    badge: 'stille tussenzet',
+    indefinite: 'een stille tussenzet',
+    decisiveClause: 'een beslissende stille tussenzet',
+  },
 };
 
-const MOTIF_CLAUSE_EN: Record<TacticalMotifId, string> = {
-  backRankMate: 'back-rank mate',
-  zugzwang: 'zugzwang',
-  interference: 'interference',
-  attraction: 'attraction sacrifice',
-  deflection: 'deflection',
-  capturingDefender: 'removing the defender',
-  trappedPiece: 'trapped piece',
-  fork: 'fork',
-  skewer: 'skewer',
-  pin: 'pin',
-  quietMove: 'quiet killer move',
+const MOTIF_GRAMMAR_EN: Record<TacticalMotifId, MotifGrammar> = {
+  backRankMate: {
+    badge: 'back-rank mate',
+    indefinite: 'a back-rank mate',
+    decisiveClause: 'a decisive back-rank mate',
+  },
+  zugzwang: {
+    badge: 'zugzwang',
+    indefinite: 'zugzwang',
+    decisiveClause: 'decisive zugzwang',
+  },
+  interference: {
+    badge: 'interference',
+    indefinite: 'an interference',
+    decisiveClause: 'a decisive interference',
+  },
+  attraction: {
+    badge: 'attraction sacrifice',
+    indefinite: 'an attraction sacrifice',
+    decisiveClause: 'a decisive attraction sacrifice',
+  },
+  deflection: {
+    badge: 'deflection',
+    indefinite: 'a deflection',
+    decisiveClause: 'a decisive deflection',
+  },
+  capturingDefender: {
+    badge: 'removing the defender',
+    indefinite: 'removing the defender',
+    decisiveClause: 'decisively removing the defender',
+  },
+  trappedPiece: {
+    badge: 'trapped piece',
+    indefinite: 'a trapped piece',
+    decisiveClause: 'a decisive trapped piece',
+  },
+  fork: {
+    badge: 'fork',
+    indefinite: 'a fork',
+    decisiveClause: 'a decisive fork',
+  },
+  skewer: {
+    badge: 'skewer',
+    indefinite: 'a skewer',
+    decisiveClause: 'a decisive skewer',
+  },
+  pin: {
+    badge: 'pin',
+    indefinite: 'a pin',
+    decisiveClause: 'a decisive pin',
+  },
+  quietMove: {
+    badge: 'quiet killer move',
+    indefinite: 'a quiet killer move',
+    decisiveClause: 'a decisive quiet killer move',
+  },
 };
 
-function formatMotifPhrase(motif: MotifEvidence, isNl: boolean): string {
-  const lbl = isNl ? MOTIF_CLAUSE_NL[motif.id] : MOTIF_CLAUSE_EN[motif.id];
+function formatMotifPhrase(
+  motif: MotifEvidence,
+  isNl: boolean,
+  form: 'badge' | 'indefinite' | 'decisiveClause' = 'indefinite'
+): string {
+  const rec = isNl ? MOTIF_GRAMMAR_NL[motif.id] : MOTIF_GRAMMAR_EN[motif.id];
+  const lbl = rec[form];
   const targets = motif.targetSquares.slice(0, 2).join('/');
   return targets ? `${lbl} (${targets})` : lbl;
 }
@@ -204,11 +303,11 @@ function diagnoseConcreteMotif(ctx: SecondantMoveContext, isNl: boolean): string
   // 0. Verified 4–6 ply tactical motif from motifTagger.ts (grandmaster broadcast depth)
   const leadPunishMotif = ctx.punishMotifs?.find((m) => m.id !== 'quietMove');
   if (leadPunishMotif) {
-    const motifText = formatMotifPhrase(leadPunishMotif, isNl);
+    const motifText = formatMotifPhrase(leadPunishMotif, isNl, 'decisiveClause');
     const lineStr = punishSans.length >= 2 ? ` (${punishSans.join(' ')})` : '';
     return isNl
-      ? `loopt in een beslissende ${motifText}${lineStr}`
-      : `walks into a decisive ${motifText}${lineStr}`;
+      ? `loopt in ${motifText}${lineStr}`
+      : `walks into ${motifText}${lineStr}`;
   }
 
   // 1. Direct tactical refutation in opponent's immediate reply
@@ -391,17 +490,18 @@ export class SecondantCommentaryTracker {
     const seed = params.ply * 11 + hashString(params.san);
 
     if (concreteMotif) {
-      const mText = formatMotifPhrase(concreteMotif, isNl);
+      const mIndef = formatMotifPhrase(concreteMotif, isNl, 'indefinite');
+      const mBadge = formatMotifPhrase(concreteMotif, isNl, 'badge');
       const pool = isNl
         ? [
-            `Sterke vondst van ${side}: ${params.san} zet een ${mText} in gang${pvNote}.`,
-            `Scherp gerekend! Met ${params.san} benut ${side} het tactische motief ${mText}${pvNote}.`,
-            `Prachtig thema: ${params.san} grijpt direct in met een ${mText}${pvNote}.`,
+            `Sterke vondst van ${side}: ${params.san} zet ${mIndef} in gang${pvNote}.`,
+            `Scherp gerekend! Met ${params.san} benut ${side} het tactische motief ${mBadge}${pvNote}.`,
+            `Prachtig thema: ${params.san} grijpt direct in met ${mIndef}${pvNote}.`,
           ]
         : [
-            `Strong find by ${side}: ${params.san} sets up a ${mText}${pvNote}.`,
-            `Sharp calculation! With ${params.san}, ${side} unleashes a ${mText}${pvNote}.`,
-            `Fine resource: ${params.san} strikes immediately with a ${mText}${pvNote}.`,
+            `Strong find by ${side}: ${params.san} sets up ${mIndef}${pvNote}.`,
+            `Sharp calculation! With ${params.san}, ${side} unleashes ${mIndef}${pvNote}.`,
+            `Fine resource: ${params.san} strikes immediately with ${mIndef}${pvNote}.`,
           ];
       return this.pickVariant('strong_motif', seed, pool);
     }
@@ -660,8 +760,8 @@ export class SecondantCommentaryTracker {
     const missedMotif = ctx.missedMotifs?.find((m) => m.id !== 'quietMove');
     const motifTail = missedMotif
       ? isNl
-        ? ` met een ${formatMotifPhrase(missedMotif, true)}`
-        : `, unleashing a ${formatMotifPhrase(missedMotif, false)}`
+        ? ` met ${formatMotifPhrase(missedMotif, true, 'indefinite')}`
+        : `, unleashing ${formatMotifPhrase(missedMotif, false, 'indefinite')}`
       : '';
 
     if (pvSans.length >= 2) {

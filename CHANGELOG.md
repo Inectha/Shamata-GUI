@@ -2,6 +2,25 @@
 
 All notable changes to **Shamata** are documented in this file.
 
+## [3.1.4] — 2026-12-29
+
+### What's new
+- **Eval-Aware Position Headlines & Two-Pass Game Review (`shamataStory.ts`, `electron/uci/uciBatchReview.ts`, `BroadcastAnalysisModal.tsx`):**
+  - Shamata Studio now reflects strongly winning or losing evaluations (`|cp| >= 250` or forced mate) in the position headline instead of labeling decided positions as *"balanced"* or *"sound structure"*.
+  - Extracted `BatchGameReviewRunner` out of `electron/uciManager.ts` (shrinking it by ~147 lines) with optional two-pass verification on critical turning points (`Standard` / `Deep` presets; `Fast` stays single-pass), atomic result replacement, pre-start ETA estimates on preset cards, monotone `role="progressbar"` + `aria-live="polite"` plain-language progress (*Scanning game… → Verifying key moments…*), and async `stdin` `EPIPE` error protection.
+- **Two-Tier Deterministic Analysis Stress-Lab (`analysisProseLinter.ts`, `analysisStressLab.test.ts`, `scripts/fixtures/golden_gm_corpus.mjs`, `scripts/audit_studio_corpus.mjs`, `.github/workflows/stress-lab.yml`):**
+  - Added an EN/NL prose linter catching decided-as-balanced headlines, article/noun grammar errors, Dunglish leaks, `+0.00`, pipe-concatenated boilerplate, PDF sentence length, and consecutive duplicate openers.
+  - Added Tier-1 Vitest metamorphic `w↔b` symmetry, corrupt `SHAMATA_JSON`/Cloud/PV fuzzing, and a deterministic 2-pass cancel/leak harness.
+  - Switched `audit_studio_corpus.mjs` from `Threads 2` / `go depth 11` to deterministic `Threads 1` / `go nodes` across 32 Studio positions, 4 Secondant pin probes, and a 25-game Golden GM regression corpus (`--full`), wired into `ci.yml` (`timeout-minutes: 15`) and a nightly `stress-lab.yml` workflow (`timeout-minutes: 45`, `retention-days: 7`).
+
+### Try this first
+- Open **Analysis → Shamata Broadcast Analysis**: each preset now displays an upfront time estimate, and `Standard`/`Deep` runs double-check key swings in a second pass with calm, clear progress.
+
+### Fixed
+- **EN/NL Motif Grammar:** Replaced concatenated article templates with structured EN/NL grammar records (`badge`, `indefinite`, `decisiveClause`), fixing `"a attraction sacrifice"` → `"an attraction sacrifice"`, `"a interference"` → `"an interference"`, `"een beslissende uitschakelen van de verdediger"` → `"het beslissende uitschakelen van de verdediger"`, and `"een zetdwang"` → `"zetdwang"`.
+- **Light-Theme Contrast & Eval Graph Polish:** Added missing `.nag-glyph[data-nag-code="7"]` Light-theme color in `src/lightTheme.css`, migrated `EvalGraphPanel` classification markers from inline dark hexes to theme-safe `.eval-graph-marker[data-cls=...]` tokens, dampened volatility diamonds when both adjacent plies are already strongly decided (`|cp| >= 400` same sign or same-side mate), and prevented the `Last Book Move` pill from clipping the `-3` Y-axis label on early openings at `1280×720`.
+- **Monolith & Sample Parity Guards:** Added `pm_status.ps1` ceilings for `motifTagger.ts` (`<= 2000`), `shamataStory.ts` (`<= 1500`), and `broadcastAnalysis.ts` (`<= 1100`), added `ShamataStudioPanel.tsx` to `themeParityAndReliefs.test.ts`, and added automated SHA-256 parity checks between `docs/samples/` / `docs/screenshots/samples/` and `docs/site/assets/` in `pm_status.ps1`, `ci.yml`, and `release.yml`.
+
 ## [3.1.3] — 2026-12-29
 
 ### What's new

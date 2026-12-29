@@ -660,17 +660,22 @@ function registerIpcHandlers(): void {
         enginePath: string;
         items: BatchEvalRequestItem[];
         movetimeMs: number;
+        syzygyPath?: string;
+        twoPass?: boolean;
+        selectiveMultiPv?: boolean;
       }
     ) => {
       return getOrCreateManager().runBatchGameReview(
         payload.enginePath,
         payload.items,
         payload.movetimeMs,
-        (completed, total) => {
+        (completed, total, stage) => {
           if (mainWindow && !mainWindow.isDestroyed()) {
-            mainWindow.webContents.send('uci:batchProgress', { completed, total });
+            mainWindow.webContents.send('uci:batchProgress', { completed, total, stage });
           }
-        }
+        },
+        payload.syzygyPath,
+        { twoPass: payload.twoPass, selectiveMultiPv: payload.selectiveMultiPv }
       );
     }
   );

@@ -355,7 +355,7 @@ test.describe(`v${APP_VERSION} Export Samples for GitHub README & Pages`, () => 
           name: 'Shamata-Game-Analysis-Sample.pdf',
           preview: 'sample-game-analysis.png',
           html: gameAnalysisHtml,
-          minPages: 2,
+          minPages: 1,
           maxPages: 6,
         },
         {

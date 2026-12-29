@@ -29,10 +29,12 @@ const api = {
     ipcRenderer.on('uci:update', handler);
     return () => ipcRenderer.removeListener('uci:update', handler);
   },
-  onBatchProgress: (callback: (progress: { completed: number; total: number }) => void) => {
+  onBatchProgress: (
+    callback: (progress: { completed: number; total: number; stage?: 'pass1' | 'pass2' }) => void
+  ) => {
     const handler = (
       _event: Electron.IpcRendererEvent,
-      progress: { completed: number; total: number }
+      progress: { completed: number; total: number; stage?: 'pass1' | 'pass2' }
     ) => callback(progress);
     ipcRenderer.on('uci:batchProgress', handler);
     return () => ipcRenderer.removeListener('uci:batchProgress', handler);

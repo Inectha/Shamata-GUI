@@ -98,12 +98,16 @@ function formatMaterialWord(absDelta: number, isNl: boolean): string {
 }
 
 function formatDutchMotifClause(motifId: string, lang: LanguageId): string {
+  const lbl = getMotifBadgeLabel(motifId as Parameters<typeof getMotifBadgeLabel>[0], lang).toLowerCase();
   if (lang !== 'nl') {
-    return `a ${getMotifBadgeLabel(motifId as Parameters<typeof getMotifBadgeLabel>[0], lang).toLowerCase()}`;
+    if (motifId === 'zugzwang' || motifId === 'capturingDefender') return lbl;
+    const article = /^[aeiou]/i.test(lbl) ? 'an' : 'a';
+    return `${article} ${lbl}`;
   }
   if (motifId === 'capturingDefender') return 'het uitschakelen van een verdediger';
+  if (motifId === 'zugzwang') return 'zetdwang';
   if (motifId === 'trappedPiece') return 'een ingesloten stuk';
-  return `een ${getMotifBadgeLabel(motifId as Parameters<typeof getMotifBadgeLabel>[0], lang).toLowerCase()}`;
+  return `een ${lbl}`;
 }
 
 function isBlunderCandidate(cand: ShamataStudioCandidate, bestObjCp: number): boolean {
@@ -1184,12 +1188,45 @@ export function buildShamataMoveStory(
         ? Math.max(0, ...nonBlunderCandidates.map((c) => c.tension_cp ?? 0))
         : 0;
 
+  const topLine = pvLines?.[0];
+  const effectiveMoverMate =
+    topLine?.scoreMate !== undefined && topLine?.scoreMate !== null && topLine.scoreMate !== 0
+      ? sideToMove === 'w'
+        ? topLine.scoreMate
+        : -topLine.scoreMate
+      : null;
+  const effectiveMoverCp =
+    topLine?.scoreCp !== undefined && topLine?.scoreCp !== null
+      ? sideToMove === 'w'
+        ? topLine.scoreCp
+        : -topLine.scoreCp
+      : bestObjCp;
+
   let headline: string;
-  if (tier === 'critical' || (!tier && s >= 75)) {
+  const isSharpTier = tier === 'critical' || tier === 'sharp' || (!tier && s >= 55);
+  if (
+    (effectiveMoverMate !== null && effectiveMoverMate > 0) ||
+    effectiveMoverCp >= 250
+  ) {
+    headline = isSharpTier
+      ? isNl
+        ? `Winnend tactisch initiatief voor ${sideLabel} — concrete berekening beslist de partij.`
+        : `Winning tactical initiative for ${sideLabel} — concrete calculation converts the advantage.`
+      : isNl
+        ? `Beslissend voordeel voor ${sideLabel} — focus op zuivere afwikkeling zonder tegenspel toe te laten.`
+        : `Decisive advantage for ${sideLabel} — focus on clean conversion and denying counterplay.`;
+  } else if (
+    (effectiveMoverMate !== null && effectiveMoverMate < 0) ||
+    effectiveMoverCp <= -250
+  ) {
+    headline = isNl
+      ? `Zware verdedigende stelling voor ${sideLabel} — ${oppLabel} heeft een beslissend voordeel.`
+      : `Difficult defensive position for ${sideLabel} — ${oppLabel} holds a decisive advantage.`;
+  } else if (tier === 'critical' || (!tier && s >= 75)) {
     headline = isNl
       ? `Kritieke stelling voor ${sideLabel} — één onnauwkeurigheid kan direct beslissend zijn.`
       : `Critical knife-edge position for ${sideLabel} — a single inaccuracy can decide the game immediately.`;
-  } else if (tier === 'sharp' || (!tier && s >= 55)) {
+  } else if (isSharpTier) {
     headline = isNl
       ? `Scherpe, tactische strijd (${sideLabel} aan zet) — concrete rekenvarianten wegen zwaarder dan algemene principes.`
       : `Sharp tactical struggle (${sideLabel} to move) — concrete calculation outweighs general positional rules.`;

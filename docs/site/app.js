@@ -32,7 +32,7 @@ const SCENES = {
     title: 'Calm Welcome & 1-Click 10-Second Example',
     desc: 'Start with a serene 3-goal welcome screen and launch a pre-analyzed middlegame instantly to inspect Best vs. Human arrows, Sharpness, and Position Story before the engine even finishes warming up.',
     img: './assets/welcome-onboarding.png',
-    alt: 'Shamata v3.1.1 Welcome screen and Player Profile onboarding',
+    alt: 'Shamata v3.1.4 Welcome screen and Player Profile onboarding',
   },
 };
 

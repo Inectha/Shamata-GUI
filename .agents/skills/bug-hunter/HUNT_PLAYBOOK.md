@@ -116,3 +116,9 @@ Dit playbook vertaalt concrete bugs uit eerdere sessies naar **herbruikbare jach
   3. **PDF Broadcast Header-Hygiëne (`pdfGameAndRepertoire.ts`):** Ruwe `https://lichess.org/broadcast/...` URL's en dubbele spelernamen in de ECO-kaart zijn vervangen door `Lichess Broadcast` en compacte `date · Round` ondertiteling.
 - **Jachtregel (Verplicht):** Draai altijd `secondantPdfCoherence.test.ts` (`PDF-INV-01..09`) én verifieer dat `export-samples.spec.ts` nul spookpenningen, nul `+0.00` en nul ` | ` doorlaat.
 
+## 19. Analyse Stress-Lab & 2-Pass Determinisme (`2026-12-29` `/vergadering`)
+- **Defectklasse:** `audit_studio_corpus.mjs` draaide op `Threads 2` (niet-deterministische zoekpaden), 2-pass/`MultiPV=2` ontbeerde een cancel/leak-harness voor `MultiPV=1`-herstel en ghost-overlays, en automatische tests misten kleurflip (`w↔b`), corrupte `SHAMATA_JSON`/Cloud-fuzzing, EN/NL grammatica-linting (`"een beslissende uitschakelen"`, `"a attraction sacrifice"`) en `docs/samples/` ↔ `docs/site/assets/` drift-checks.
+- **Jachtregel (2-laags Stress-Lab):**
+  1. **Tier-1 (`<5s` Vitest):** Altijd metamorfische `w↔b` kleurflip, corrupte `SHAMATA_JSON`/Cloud-fuzzing, arrow-legaliteit, EN/NL Proza-Linter (`|cp|>=250` ≠ `evenwicht/balance/sound`, `a [aeiou]`, `een uitschakelen/zetdwang`, `<= 26` woorden/zin in PDF, `0` dubbele openers) en een 2-Pass Cancel/Leak Harness (`MultiPV=1` herstel + `0` spook-overlays/audio).
+  2. **Tier-2 (`Threads 1` + vaste `go nodes`):** Draai de 25-PGN *Golden GM-Regression Corpus* deterministisch zonder `movetime`-flakiness of broze raw-proza snapshots (`stress-lab.yml`), plus SHA-256 sync-check op `docs/samples/` ↔ `docs/site/assets/`.
+

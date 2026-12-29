@@ -1,0 +1,53 @@
+name: Analysis Stress-Lab (Full Deterministic Corpus)
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stress-lab-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stress-lab:
+    name: Full 32-Position + 25-Game Golden GM Corpus
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Tier-1 Vitest Stress-Lab
+        run: npx vitest run src/core/__tests__/analysisStressLab.test.ts src/core/__tests__/shamataStoryCoherence.test.ts src/core/__tests__/secondantPdfCoherence.test.ts src/core/__tests__/cloudEngineUx.test.ts
+
+      - name: Tier-2 Full Deterministic Live Corpus (Threads=1, fixed nodes)
+        shell: pwsh
+        run: |
+          node scripts/audit_studio_corpus.mjs --full 2>&1 | Tee-Object -FilePath stress-lab-report.txt
+          $code = $LASTEXITCODE
+          "### Analysis Stress-Lab Report" | Out-File -Append -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8
+          '```text' | Out-File -Append -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8
+          Get-Content stress-lab-report.txt | Select-Object -Last 60 | Out-File -Append -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8
+          '```' | Out-File -Append -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8
+          exit $code
+
+      - name: Upload Stress-Lab Report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: analysis-stress-lab-report
+          path: stress-lab-report.txt
+          retention-days: 7

@@ -30,6 +30,7 @@ import {
   type UciOptionDescriptor,
 } from './uci/uciParsers';
 import { PersistentHorizonWorker } from './uci/uciHorizonWorker';
+import { BatchGameReviewRunner } from './uci/uciBatchReview';
 
 export {
   computeWarmWorkerSyzygyOptionUpdate,
@@ -1236,8 +1237,7 @@ export class UciMultiEngineManager {
   private startDebounceTimer: NodeJS.Timeout | null = null;
   private lastSearchRequest: { fen: string; isThreatSearch: boolean; maxDepth: number } | null =
     null;
-  private batchCancelled = false;
-  private activeBatchProc: ChildProcessWithoutNullStreams | null = null;
+  private batchRunner = new BatchGameReviewRunner(resolveBundledNnueEvalFile);
   private playWorkers = new Map<PlayWorkerSlot, PersistentUciPlayWorker>();
   private horizonWorkers = new Map<string, PersistentHorizonWorker>();
 
@@ -1503,172 +1503,25 @@ export class UciMultiEngineManager {
     enginePath: string,
     items: BatchEvalRequestItem[],
     movetimeMs: number,
-    onProgress: (completed: number, total: number) => void,
-    syzygyPath?: string
+    onProgress: (completed: number, total: number, stage?: 'pass1' | 'pass2') => void,
+    syzygyPath?: string,
+    options?: { twoPass?: boolean; selectiveMultiPv?: boolean }
   ): Promise<BatchEvalResultItem[]> {
-    this.cancelBatchReview();
-    this.batchCancelled = false;
-
-    if (!fs.existsSync(enginePath) || items.length === 0) {
-      return [];
-    }
-
-    return new Promise((resolve, reject) => {
-      const proc = spawn(enginePath, [], {
-        cwd: path.dirname(enginePath),
-        windowsHide: true,
-      });
-      this.activeBatchProc = proc;
-
-      const options = new Map<string, string>();
-      let evalFileDefaultIsEmbedded = false;
-      const results: BatchEvalResultItem[] = [];
-      let index = 0;
-      let currentTurn: 'w' | 'b' = 'w';
-      let currentCp: number | null = null;
-      let currentMate: number | null = null;
-      let currentWdl: [number, number, number] | undefined;
-      let currentPvUci: string[] = [];
-
-      const cleanup = () => {
-        if (this.activeBatchProc === proc) this.activeBatchProc = null;
-        try {
-          proc.stdin.write('quit\n');
-        } catch {
-          // ignore
-        }
-        setTimeout(() => {
-          try {
-            proc.kill();
-          } catch {
-            // ignore
-          }
-        }, 150);
-      };
-
-      const startNextItem = () => {
-        if (this.batchCancelled || index >= items.length) {
-          cleanup();
-          resolve(results);
-          return;
-        }
-        const item = items[index];
-        currentTurn = item.fen.trim().split(/\s+/)[1] === 'b' ? 'b' : 'w';
-        currentCp = 0;
-        currentMate = null;
-        currentWdl = undefined;
-        currentPvUci = [];
-
-        proc.stdin.write(`setoption name UCI_Chess960 value ${isChess960Fen(item.fen) ? 'true' : 'false'}\n`);
-        proc.stdin.write(`position fen ${item.fen}\n`);
-        proc.stdin.write(`go movetime ${Math.max(80, movetimeMs)}\n`);
-      };
-
-      proc.on('error', (err) => {
-        cleanup();
-        reject(err);
-      });
-
-      const rl = readline.createInterface({ input: proc.stdout });
-      rl.on('line', (raw) => {
-        const line = raw.trim();
-        if (line.startsWith(SHAMATA_CAPABILITIES_PREFIX)) {
-          const caps = parseShamataCapabilities(line);
-          if (caps?.evalNet) evalFileDefaultIsEmbedded = true;
-          return;
-        }
-        if (line.startsWith('option name ')) {
-          const m = /^option name (.+?) type /.exec(line);
-          if (m) {
-            const lower = m[1].trim().toLowerCase();
-            options.set(lower, m[1].trim());
-            if (lower === 'evalfile' && /default\s+<embedded>/i.test(line)) {
-              evalFileDefaultIsEmbedded = true;
-            }
-          }
-          return;
-        }
-        if (line === 'uciok') {
-          if (options.has('evalfile') && !evalFileDefaultIsEmbedded) {
-            const bundledNet = resolveBundledNnueEvalFile(enginePath);
-            if (bundledNet) {
-              proc.stdin.write(`setoption name ${options.get('evalfile')} value ${bundledNet}\n`);
-            }
-          }
-          if (options.has('threads')) {
-            proc.stdin.write(`setoption name ${options.get('threads')} value 2\n`);
-          }
-          if (options.has('hash')) {
-            proc.stdin.write(`setoption name ${options.get('hash')} value 128\n`);
-          }
-          if (options.has('uci_showwdl')) {
-            proc.stdin.write(`setoption name ${options.get('uci_showwdl')} value true\n`);
-          }
-          const validBatchSyz = resolveValidSyzygyPath(syzygyPath);
-          if (validBatchSyz && options.has('syzygypath')) {
-            proc.stdin.write(`setoption name ${options.get('syzygypath')} value ${validBatchSyz}\n`);
-          }
-          proc.stdin.write('isready\n');
-          return;
-        }
-        if (line === 'readyok') {
-          startNextItem();
-          return;
-        }
-        if (line.startsWith('info ')) {
-          const info = parseUciInfoLine(line, currentTurn);
-          if (info && !info.isBound && (info.multipv === undefined || info.multipv === 1)) {
-            if (info.scoreCp !== undefined && info.scoreCp !== null) {
-              currentCp = info.scoreCp;
-              currentMate = null;
-            }
-            if (info.scoreMate !== undefined && info.scoreMate !== null) {
-              currentMate = info.scoreMate;
-              currentCp = null;
-            }
-            if (info.wdl) currentWdl = info.wdl;
-            if (info.uciMoves && info.uciMoves.length > 0) {
-              currentPvUci = info.uciMoves;
-            }
-          }
-          return;
-        }
-        if (line.startsWith('bestmove ')) {
-          const parts = line.split(/\s+/);
-          const bestMoveUci = parts[1] && parts[1] !== '(none)' ? parts[1] : null;
-          const item = items[index];
-          if (item) {
-            // Handle terminal checkmate / stalemate positions where engine emits bestmove (none) immediately
-            results.push({
-              nodeId: item.nodeId,
-              fen: item.fen,
-              scoreCp: currentCp,
-              scoreMate: currentMate,
-              bestMoveUci,
-              wdl: currentWdl,
-              pvUci: currentPvUci.length > 0 ? currentPvUci : undefined,
-            });
-          }
-          index += 1;
-          onProgress(index, items.length);
-          startNextItem();
-        }
-      });
-
-      proc.stdin.write('uci\n');
-    });
+    return this.batchRunner.run(
+      enginePath,
+      items,
+      {
+        movetimeMs,
+        syzygyPath,
+        twoPass: options?.twoPass,
+        selectiveMultiPv: options?.selectiveMultiPv,
+      },
+      (completed, total, stage) => onProgress(completed, total, stage)
+    );
   }
 
   public cancelBatchReview(): void {
-    this.batchCancelled = true;
-    if (this.activeBatchProc) {
-      try {
-        this.activeBatchProc.kill();
-      } catch {
-        // ignore
-      }
-      this.activeBatchProc = null;
-    }
+    this.batchRunner.cancel();
   }
 
   private scheduleBroadcast(): void {

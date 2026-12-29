@@ -185,7 +185,7 @@ export interface StudioContextValue {
   lichessBotSnapshot: LichessBotSnapshot;
   selectedLichessLiveGameId: string | null;
   isReviewRunning: boolean;
-  reviewProgress: { completed: number; total: number } | null;
+  reviewProgress: { completed: number; total: number; stage?: 'pass1' | 'pass2' } | null;
   reviewSummary: Omit<GameReviewSummary, 'tree'> | null;
   handleBoardMove: (from: string, to: string, promotion?: PieceRole) => void;
   handleUpdateUserShapes: (arrows: BoardArrow[], highlights: string[]) => void;

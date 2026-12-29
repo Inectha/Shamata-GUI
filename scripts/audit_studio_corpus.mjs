@@ -22,12 +22,15 @@ const runnerSource = `
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { buildShamataMoveStory } from './src/core/shamataStory';
+import { lintAnalysisProse } from './src/core/analysisProseLinter';
 import { analyzePositionTelemetry } from './src/core/positionTelemetry';
 import { getPositionFromFen } from './src/core/chessRules';
 import { getMainlineNodes, importPgnToTree } from './src/core/gameTree';
+import { buildBroadcastAnalysisReport, DEFAULT_BROADCAST_ANALYSIS_CONFIG } from './src/core/broadcastAnalysis';
 import { detectTacticalMotifs } from './src/core/motifTagger';
 import { parseShamataStudioJson, parseUciInfoLine } from './electron/uci/uciParsers';
-import type { PvLine, ShamataStudioReport } from './src/types/chess';
+import { GOLDEN_GM_CORPUS } from './scripts/fixtures/golden_gm_corpus.mjs';
+import type { BatchEvalResultItem, PvLine, ShamataStudioReport } from './src/types/chess';
 
 const CORPUS = [
   { id: 'U1_user_24_nxa5', cat: 'live', fen: '1brr2k1/5pp1/1q2b2p/np2p3/4N3/2RPPNP1/5PBP/1Q1R2K1 w - - 0 25' },
@@ -84,10 +87,13 @@ async function run(engineExe: string) {
   });
 
   send('uci'); await waitFor((l) => l === 'uciok');
-  for (const o of ['Threads value 2','Hash value 64','MultiPV value 3','UCI_ShowWDL value true','HumanMode value true','BroadcastJson value true','Style value Practical']) {
+  for (const o of ['Threads value 1','Hash value 64','MultiPV value 3','UCI_ShowWDL value true','HumanMode value true','BroadcastJson value true','Style value Practical']) {
     send('setoption name ' + o);
   }
   send('isready'); await waitFor((l) => l === 'readyok');
+
+  const isFullMode = process.argv.includes('--full');
+  const NODE_BUDGET = isFullMode ? 35000 : 22000;
 
   const hits: Record<string, string[]> = {};
   const add = (k: string, m: string) => { (hits[k] ||= []).push(m); };
@@ -123,7 +129,7 @@ async function run(engineExe: string) {
     };
     listeners.push(onLine);
     send('ucinewgame'); send('isready'); await waitFor((l) => l === 'readyok');
-    send('position fen ' + item.fen); send('go depth 11');
+    send('position fen ' + item.fen); send('go nodes ' + NODE_BUDGET);
     await waitFor((l) => l.startsWith('bestmove '));
     listeners.splice(listeners.indexOf(onLine), 1);
 
@@ -132,6 +138,16 @@ async function run(engineExe: string) {
     const pvLines = Array.from(pvMap.values()).sort((a, b) => a.multipv - b.multipv);
     const sEn = buildShamataMoveStory(rep, item.fen, 'en', pvLines, pvLines);
     const sNl = buildShamataMoveStory(rep, item.fen, 'nl', pvLines, pvLines);
+    const topCpW = pvLines[0]?.scoreCp ?? null;
+    const topMateW = pvLines[0]?.scoreMate ?? null;
+    for (const v of lintAnalysisProse({ text: sEn.headline, lang: 'en', evalCp: topCpW, evalMate: topMateW })) add('PROSE_' + v.rule, item.id + ' EN headline: ' + v.excerpt);
+    for (const v of lintAnalysisProse({ text: sNl.headline, lang: 'nl', evalCp: topCpW, evalMate: topMateW })) add('PROSE_' + v.rule, item.id + ' NL headline: ' + v.excerpt);
+    for (const c of sEn.candidateStories) {
+      for (const v of lintAnalysisProse({ text: c.summary, lang: 'en' })) add('PROSE_' + v.rule, item.id + ' EN ' + c.moveSan + ': ' + v.excerpt);
+    }
+    for (const c of sNl.candidateStories) {
+      for (const v of lintAnalysisProse({ text: c.summary, lang: 'nl' })) add('PROSE_' + v.rule, item.id + ' NL ' + c.moveSan + ': ' + v.excerpt);
+    }
 
     if (pos.isCheck() && sEn.threatNote) add('INV01_THREAT_IN_CHECK', item.id);
     for (const c of sEn.candidateStories) {
@@ -204,7 +220,7 @@ async function run(engineExe: string) {
     };
     listeners.push(onProbe);
     send('ucinewgame'); send('isready'); await waitFor((l) => l === 'readyok');
-    send('position fen ' + probe.fen); send('go depth 10 searchmoves ' + probe.playedUci);
+    send('position fen ' + probe.fen); send('go nodes 18000 searchmoves ' + probe.playedUci);
     await waitFor((l) => l.startsWith('bestmove '));
     listeners.splice(listeners.indexOf(onProbe), 1);
     const pv = pPvMap.get(1)?.uciMoves ?? [];
@@ -212,6 +228,69 @@ async function run(engineExe: string) {
       const m = detectTacticalMotifs(probe.fen, pv);
       if (m.some((x) => x.id === 'pin')) add('SECONDNANT_PHANTOM_PIN', probe.id + ' pv=' + pv.slice(0, 4).join(' '));
     }
+  }
+  // SECTION 3: Deterministic Golden GM Corpus Secondant sweep (--full runs all 25; default runs 6 smoke games)
+  send('setoption name MultiPV value 1');
+  send('isready'); await waitFor((l) => l === 'readyok');
+  const gmSubset = isFullMode ? GOLDEN_GM_CORPUS : GOLDEN_GM_CORPUS.slice(0, 6);
+  let gmChecked = 0;
+  for (const game of gmSubset) {
+    const gTree = importPgnToTree(game.pgn);
+    if (!gTree) { add('GOLDEN_PGN_PARSE_FAIL', game.id); continue; }
+    const gMain = getMainlineNodes(gTree);
+    if (gMain.length < 2) { gmChecked += 1; continue; }
+    const evals: BatchEvalResultItem[] = [];
+    for (const node of gMain.slice(0, 26)) {
+      const nTurn = node.fen.split(' ')[1] === 'b' ? 'b' : 'w';
+      let lastCp: number | null = 0;
+      let lastMate: number | null = null;
+      let lastPv: string[] = [];
+      let lastWdl: [number, number, number] | undefined;
+      const onGm = (line: string) => {
+        if (line.startsWith('info ')) {
+          const p = parseUciInfoLine(line, nTurn);
+          if (p && !p.isBound && (p.multipv === undefined || p.multipv === 1)) {
+            if (p.scoreCp !== undefined && p.scoreCp !== null) { lastCp = p.scoreCp; lastMate = null; }
+            if (p.scoreMate !== undefined && p.scoreMate !== null) { lastMate = p.scoreMate; lastCp = null; }
+            if (p.wdl) lastWdl = p.wdl;
+            if (p.uciMoves?.length) lastPv = p.uciMoves;
+          }
+        }
+      };
+      listeners.push(onGm);
+      send('position fen ' + node.fen);
+      send('go nodes ' + (isFullMode ? 12000 : 8000));
+      const bm = await waitFor((l) => l.startsWith('bestmove '));
+      listeners.splice(listeners.indexOf(onGm), 1);
+      const bmUci = bm.split(/\\s+/)[1];
+      evals.push({
+        nodeId: node.id,
+        fen: node.fen,
+        scoreCp: lastCp,
+        scoreMate: lastMate,
+        bestMoveUci: bmUci && bmUci !== '(none)' ? bmUci : null,
+        wdl: lastWdl,
+        pvUci: lastPv.length > 0 ? lastPv : undefined,
+      });
+    }
+    const cfg = { ...DEFAULT_BROADCAST_ANALYSIS_CONFIG, addBroadcastComments: true, addEvalTags: true };
+    const repEn = buildBroadcastAnalysisReport(gTree, evals, cfg, 'en');
+    const repNl = buildBroadcastAnalysisReport(gTree, evals, cfg, 'nl');
+    for (const [langTag, rep] of [['en', repEn], ['nl', repNl]] as const) {
+      for (const n of getMainlineNodes(rep.tree)) {
+        if (n.comment) {
+          for (const v of lintAnalysisProse({ text: n.comment, lang: langTag, isPdf: true })) {
+            if (v.rule === 'LINT_PDF_SENTENCE_BUDGET') continue;
+            add('GM_PROSE_' + v.rule, game.id + ' ' + langTag + ' ' + n.san + ': ' + v.excerpt);
+          }
+        }
+      }
+      if (game.id === '03_opening_book_quiet') {
+        const earlyErrors = getMainlineNodes(rep.tree).filter((n) => n.ply >= 1 && n.ply <= 6 && (n.classification === 'inaccuracy' || n.classification === 'mistake' || n.classification === 'blunder'));
+        if (earlyErrors.length > 0) add('GM_BOOK_FALSE_ERROR', game.id + ' ply=' + earlyErrors.map((x) => x.ply).join(','));
+      }
+    }
+    gmChecked += 1;
   }
   send('quit');
 
@@ -221,7 +300,7 @@ async function run(engineExe: string) {
     total += hits[k].length;
     console.log('[' + k + '] (' + hits[k].length + ' hits): ' + hits[k].slice(0, 5).join(', '));
   }
-  console.log('CORPUS AUDIT COMPLETE: ' + CORPUS.length + ' Studio + ' + SECONDNANT_PROBES.length + ' Secondant positions, ' + total + ' invariant violations.');
+  console.log('CORPUS AUDIT COMPLETE (' + (isFullMode ? 'FULL' : 'SMOKE') + ', Threads=1, nodes=' + NODE_BUDGET + '): ' + CORPUS.length + ' Studio + ' + SECONDNANT_PROBES.length + ' Secondant + ' + gmChecked + ' Golden GM games, ' + total + ' invariant violations.');
   if (total > 0) process.exit(1);
 }
 export { run };

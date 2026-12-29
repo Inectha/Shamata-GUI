@@ -20,6 +20,7 @@ jobs:
   verify:
     name: Typecheck, Build, Tests & Release Guards
     runs-on: windows-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -70,6 +71,31 @@ jobs:
 
       - name: Run Vitest Suite
         run: npm test
+
+      - name: Deterministic Analysis Stress-Lab Smoke (Threads=1)
+        run: node scripts/audit_studio_corpus.mjs
+
+      - name: Sample Export SHA-256 Parity Gate
+        shell: pwsh
+        run: |
+          $drift = @()
+          foreach ($dir in @("docs/samples", "docs/screenshots/samples")) {
+            if (Test-Path $dir) {
+              Get-ChildItem -Path $dir -File | ForEach-Object {
+                $target = Join-Path "docs/site/assets" $_.Name
+                if (Test-Path $target) {
+                  $h1 = (Get-FileHash $_.FullName -Algorithm SHA256).Hash
+                  $h2 = (Get-FileHash $target -Algorithm SHA256).Hash
+                  if ($h1 -ne $h2) { $drift += "$dir/$($_.Name)" }
+                }
+              }
+            }
+          }
+          if ($drift.Count -gt 0) {
+            Write-Error "Sample export SHA-256 drift detected: $($drift -join ', ')"
+            exit 1
+          }
+          Write-Output "OK: docs/samples and docs/site/assets match SHA-256."
 
       - name: SHAMATA_JSON 2.0 Bundled Engine Contract Smoke
         shell: pwsh

@@ -521,6 +521,9 @@ export interface BatchEvalResultItem {
   bestMoveUci: string | null;
   wdl?: [number, number, number];
   pvUci?: string[];
+  secondBestCp?: number | null;
+  secondBestMate?: number | null;
+  secondBestMoveUci?: string | null;
 }
 
 export type BroadcastSourceKind = 'lichess' | 'custom-url' | 'dgt-file' | 'dgt-ws';
@@ -1035,11 +1038,14 @@ export interface ShamataElectronAPI {
     enginePath: string;
     items: BatchEvalRequestItem[];
     movetimeMs: number;
+    syzygyPath?: string;
+    twoPass?: boolean;
+    selectiveMultiPv?: boolean;
   }) => Promise<BatchEvalResultItem[]>;
   cancelBatchGameReview: () => Promise<void>;
   onEngineUpdate: (callback: (states: EngineLiveState[]) => void) => () => void;
   onBatchProgress: (
-    callback: (progress: { completed: number; total: number }) => void
+    callback: (progress: { completed: number; total: number; stage?: 'pass1' | 'pass2' }) => void
   ) => () => void;
   openPgnFile: () => Promise<{ fileName: string; content: string; tooLarge?: boolean } | null>;
   readPgnByPath: (filePath: string) => Promise<{ fileName: string; content: string; tooLarge?: boolean; error?: string } | null>;

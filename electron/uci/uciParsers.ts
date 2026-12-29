@@ -171,6 +171,9 @@ export interface BatchEvalResultItem {
   bestMoveUci: string | null;
   wdl?: [number, number, number];
   pvUci?: string[];
+  secondBestCp?: number | null;
+  secondBestMate?: number | null;
+  secondBestMoveUci?: string | null;
 }
 
 export const SHAMATA_JSON_PREFIX = 'info string SHAMATA_JSON ';

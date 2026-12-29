@@ -136,7 +136,7 @@ export interface StudioModalsProps {
   srsStore: SrsProgressStore;
   ratingLedger: PlayerRatingLedger;
   isReviewRunning: boolean;
-  reviewProgress: { completed: number; total: number } | null;
+  reviewProgress: { completed: number; total: number; stage?: 'pass1' | 'pass2' } | null;
   setReviewSummary: React.Dispatch<
     React.SetStateAction<Omit<GameReviewSummary, 'tree'> | null>
   >;

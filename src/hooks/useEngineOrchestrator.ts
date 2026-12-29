@@ -114,7 +114,7 @@ export interface UseEngineOrchestratorResult {
   horizonRootFen: string | null;
   setHorizonRootFen: React.Dispatch<React.SetStateAction<string | null>>;
   isReviewRunning: boolean;
-  reviewProgress: { completed: number; total: number } | null;
+  reviewProgress: { completed: number; total: number; stage?: 'pass1' | 'pass2' } | null;
   reviewSummary: Omit<GameReviewSummary, 'tree'> | null;
   setReviewSummary: React.Dispatch<React.SetStateAction<Omit<GameReviewSummary, 'tree'> | null>>;
   broadcastReport: BroadcastAnalysisReport | null;
@@ -230,6 +230,7 @@ export function useEngineOrchestrator(
   const [reviewProgress, setReviewProgress] = useState<{
     completed: number;
     total: number;
+    stage?: 'pass1' | 'pass2';
   } | null>(null);
   const [reviewSummary, setReviewSummary] = useState<Omit<GameReviewSummary, 'tree'> | null>(null);
   const [broadcastReport, setBroadcastReport] = useState<BroadcastAnalysisReport | null>(null);
@@ -858,18 +859,22 @@ export function useEngineOrchestrator(
 
       transitionStudioModeRef.current('batch_review', async () => {
         setIsReviewRunning(true);
-        setReviewProgress({ completed: 0, total: mainline.length });
+        setReviewProgress({ completed: 0, total: mainline.length, stage: 'pass1' });
         try {
           const items = [
             { nodeId: tree.rootId, fen: tree.nodes[tree.rootId].fen },
             ...mainline.map((n) => ({ nodeId: n.id, fen: n.fen })),
           ];
+          const enableDeepPass = config.preset === 'standard' || config.preset === 'deep';
           const results = await window.shamata!.runBatchGameReview({
             enginePath: chosen.path,
             items,
             movetimeMs: config.movetimeMs,
+            syzygyPath: chosen.syzygyPath,
+            twoPass: enableDeepPass,
+            selectiveMultiPv: enableDeepPass,
           });
-          if (results.length > 0) {
+          if (results.length > 0 && results.every((r) => Boolean(r))) {
             const report = buildBroadcastAnalysisReport(tree, results, config, lang);
             setTree(report.tree);
             setBroadcastReport(report);

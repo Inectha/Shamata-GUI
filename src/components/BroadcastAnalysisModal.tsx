@@ -27,7 +27,7 @@ interface BroadcastAnalysisModalProps {
   engines: EngineConfig[];
   totalMoves: number;
   isRunning: boolean;
-  progress: { completed: number; total: number } | null;
+  progress: { completed: number; total: number; stage?: 'pass1' | 'pass2' } | null;
   report: BroadcastAnalysisReport | null;
   onStart: (config: BroadcastAnalysisConfig) => void;
   onCancel: () => void;
@@ -102,6 +102,21 @@ export const BroadcastAnalysisModal: React.FC<BroadcastAnalysisModalProps> = ({
           Math.round(((progress.total - progress.completed) * config.movetimeMs) / 1000)
         )
       : 0;
+  const formatEtaLabel = (preset: BroadcastPresetId, ms: number): string => {
+    const moves = Math.max(1, totalMoves);
+    const hasVerify = preset === 'standard' || preset === 'deep';
+    const verifyExtraMs = hasVerify ? Math.min(8, Math.max(0, moves - 3)) * Math.min(2500, ms * 2) : 0;
+    const sec = Math.max(1, Math.round((moves * ms + verifyExtraMs) / 1000));
+    return sec >= 60 ? `~${Math.round(sec / 60)}m` : `~${sec}s`;
+  };
+  const stageLabel =
+    progress?.stage === 'pass2'
+      ? isNl
+        ? 'Keerpunten verdiepen...'
+        : 'Verifying key moments...'
+      : isNl
+        ? 'Partij scannen...'
+        : 'Scanning game...';
 
   return (
     <div
@@ -146,16 +161,26 @@ export const BroadcastAnalysisModal: React.FC<BroadcastAnalysisModalProps> = ({
           {isRunning ? (
             <div className="space-y-4 py-3">
               <div className="flex items-center justify-between text-xs">
-                <span className="flex items-center gap-2 font-medium text-[var(--sh-text-primary)]">
+                <span
+                  aria-live="polite"
+                  className="flex items-center gap-2 font-medium text-[var(--sh-text-primary)]"
+                >
                   <Loader2 className="h-4 w-4 animate-spin text-[var(--sh-accent-text,var(--shamata-accent,#C99A5B))]" />
-                  {isNl ? 'Partij wordt geanalyseerd...' : 'Analyzing game...'}
+                  {stageLabel}
                 </span>
                 <span className="font-mono tabular-nums text-[var(--sh-accent-text)]">
                   {progress?.completed ?? 0} / {progress?.total ?? totalMoves} ({pct}%)
                 </span>
               </div>
 
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--sh-bg-elevated)]">
+              <div
+                role="progressbar"
+                aria-label={stageLabel}
+                aria-valuenow={pct}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--sh-bg-elevated)]"
+              >
                 <div
                   className="h-full bg-[var(--shamata-accent,#C99A5B)] transition-all duration-200"
                   style={{ width: `${pct}%` }}
@@ -534,7 +559,9 @@ export const BroadcastAnalysisModal: React.FC<BroadcastAnalysisModalProps> = ({
                       }`}
                     >
                       <div className="text-[11px] font-semibold">{p.label}</div>
-                      <div className="font-mono text-[9.5px] text-[var(--sh-text-muted)]">{p.sub}</div>
+                      <div className="font-mono text-[9.5px] tabular-nums text-[var(--sh-text-muted)]">
+                        {p.sub} · {formatEtaLabel(p.id, p.id === 'custom' ? config.movetimeMs : PRESET_MS[p.id])}
+                      </div>
                     </button>
                   ))}
                 </div>

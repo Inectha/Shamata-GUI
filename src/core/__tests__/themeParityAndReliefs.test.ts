@@ -408,6 +408,7 @@ describe('Board reliefs, Lichess Bot transitions & Theme CSS parity regressions'
       'PreparationPanel.tsx',
       'MoveTreePanel.tsx',
       'PlayerRatingModal.tsx',
+      'ShamataStudioPanel.tsx',
     ]) {
       const src = fs.readFileSync(path.join(rootDir, 'components', panelFile), 'utf8');
       expect(src).toContain('var(--sh-bg-');

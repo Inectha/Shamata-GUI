@@ -429,6 +429,12 @@ html[data-theme="light"] .nag-glyph[data-nag-code="5"] { color: #7D5218 !importa
 html[data-theme="light"] .nag-glyph[data-nag-code="6"] { color: #825714 !important; }
 html[data-theme="light"] .nag-glyph[data-nag-code="2"] { color: #A34218 !important; }
 html[data-theme="light"] .nag-glyph[data-nag-code="4"] { color: #A3221B !important; }
+html[data-theme="light"] .nag-glyph[data-nag-code="7"] { color: #4A4237 !important; }
+html[data-theme="light"] .eval-graph-marker[data-cls="blunder"] { background-color: #9C2D26 !important; }
+html[data-theme="light"] .eval-graph-marker[data-cls="mistake"] { background-color: #9A4319 !important; }
+html[data-theme="light"] .eval-graph-marker[data-cls="inaccuracy"] { background-color: #7A5008 !important; }
+html[data-theme="light"] .eval-graph-marker[data-cls="brilliant"] { background-color: #156159 !important; }
+html[data-theme="light"] .eval-graph-marker[data-cls="great"] { background-color: #1E5485 !important; }
 html[data-theme="light"] .nag-glyph[data-nag-code="18"],
 html[data-theme="light"] .nag-glyph[data-nag-code="19"] { color: #2E261B !important; }
 html[data-theme="light"] .nag-glyph[data-nag-code="16"],

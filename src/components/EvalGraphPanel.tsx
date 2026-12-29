@@ -10,7 +10,7 @@ import {
 import { formatCanonicalEval } from '../core/evalFormat';
 import { evalToWhiteBarPercent } from '../core/gmMetrics';
 import { t } from '../core/i18n';
-import { CLASSIFICATION_META, getClassificationLabel } from '../core/moveClassification';
+import { getClassificationLabel } from '../core/moveClassification';
 import { isOpeningBookFen } from '../core/openings';
 import type { GameTree, LanguageId, MoveNode } from '../types/chess';
 
@@ -56,7 +56,7 @@ interface EvalGraphPanelProps {
   lang: LanguageId;
   tree: GameTree;
   isReviewRunning: boolean;
-  reviewProgress: { completed: number; total: number } | null;
+  reviewProgress: { completed: number; total: number; stage?: 'pass1' | 'pass2' } | null;
   reviewSummary: Omit<GameReviewSummary, 'tree'> | null;
   hasActiveEngine: boolean;
   bookFens?: Set<string>;
@@ -379,8 +379,23 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
                       />
                       {points.map((pt, i) => {
                         if (i === 0 || !pt.hasEval || !points[i - 1].hasEval) return null;
-                        const prevCp = points[i - 1].node.evalCp ?? 0;
+                        const prevNode = points[i - 1].node;
+                        const prevMate = prevNode.evalMate ?? null;
+                        const curMate = pt.node.evalMate ?? null;
+                        if (
+                          (prevMate !== null && curMate !== null && Math.sign(prevMate) === Math.sign(curMate))
+                        ) {
+                          return null;
+                        }
+                        const prevCp = prevNode.evalCp ?? 0;
                         const curCp = pt.node.evalCp ?? 0;
+                        if (
+                          Math.abs(prevCp) >= 400 &&
+                          Math.abs(curCp) >= 400 &&
+                          Math.sign(prevCp) === Math.sign(curCp)
+                        ) {
+                          return null;
+                        }
                         if (Math.abs(curCp - prevCp) < 150) return null;
                         return (
                           <polygon
@@ -475,24 +490,32 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
             </div>
 
             {/* Last Book Move Marker Pill */}
-            {lastBookPoint && (
-              <button
-                type="button"
-                data-testid="eval-last-book-marker"
-                title={`${t(lang, 'lastBookMoveTooltip')}: ${lastBookPoint.moveLabel}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onSelectNode(lastBookPoint.node.id);
-                }}
-                className="pointer-events-auto absolute bottom-1 z-10 inline-flex -translate-x-1/2 items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 text-[9.5px] font-semibold text-[var(--sh-text-primary)] shadow-sm transition hover:border-[var(--shamata-accent,#C99A5B)] hover:text-[var(--shamata-accent,#C99A5B)]"
-                style={{
-                  left: `${Math.max(4, Math.min(96, (lastBookPoint.x / 1000) * 100))}%`,
-                }}
-              >
-                <BookOpen className="h-2.5 w-2.5 shrink-0" />
-                <span>{t(lang, 'lastBookMove')}</span>
-              </button>
-            )}
+            {lastBookPoint && (() => {
+              const rawPct = (lastBookPoint.x / 1000) * 100;
+              const isNearLeft = rawPct < 16;
+              const isNearRight = rawPct > 84;
+              const posStyle: React.CSSProperties = isNearLeft
+                ? { left: '28px' }
+                : isNearRight
+                  ? { right: '8px' }
+                  : { left: `${rawPct}%` };
+              return (
+                <button
+                  type="button"
+                  data-testid="eval-last-book-marker"
+                  title={`${t(lang, 'lastBookMoveTooltip')}: ${lastBookPoint.moveLabel}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectNode(lastBookPoint.node.id);
+                  }}
+                  className={`pointer-events-auto absolute bottom-1 z-10 inline-flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 text-[9.5px] font-semibold text-[var(--sh-text-primary)] shadow-sm transition hover:border-[var(--shamata-accent,#C99A5B)] hover:text-[var(--shamata-accent,#C99A5B)] ${isNearLeft || isNearRight ? '' : '-translate-x-1/2'}`}
+                  style={posStyle}
+                >
+                  <BookOpen className="h-2.5 w-2.5 shrink-0" />
+                  <span>{t(lang, 'lastBookMove')}</span>
+                </button>
+              );
+            })()}
 
             {/* Non-distorted colorblind-safe HTML classification markers */}
             <div className="pointer-events-none absolute inset-0">
@@ -502,7 +525,6 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
                   return null;
                 }
                 const label = `${pt.moveLabel} (${pt.evalLabel}) — ${formatEvalGraphClassLabel(cls, lang)}`;
-                const dotColor = CLASSIFICATION_META[cls].darkColor;
                 const shapeClass =
                   cls === 'blunder'
                     ? 'h-2.5 w-2.5 rounded-full ring-1 ring-[var(--dv-group-view-background-color,#161514)]'
@@ -513,6 +535,7 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
                   <button
                     key={pt.node.id}
                     type="button"
+                    data-cls={cls}
                     aria-label={label}
                     title={label}
                     onClick={(e) => {
@@ -521,11 +544,10 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
                     }}
                     onMouseEnter={() => setHoveredIdx(pt.idx)}
                     onMouseLeave={() => setHoveredIdx(null)}
-                    className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer transition-transform hover:scale-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--shamata-accent,#C99A5B)] ${shapeClass}`}
+                    className={`eval-graph-marker pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer transition-transform hover:scale-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--shamata-accent,#C99A5B)] ${shapeClass}`}
                     style={{
                       left: `${(pt.x / 1000) * 100}%`,
                       top: `${pt.y}%`,
-                      backgroundColor: dotColor,
                     }}
                   />
                 );

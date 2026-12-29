@@ -286,6 +286,9 @@ $monolithCeilings = @{
     'electron\liveBroadcasts.ts' = 2200
     'electron\main.ts' = 2190
     'src\components\PlaySparPanel.tsx' = 1960
+    'src\core\motifTagger.ts' = 2000
+    'src\core\shamataStory.ts' = 1500
+    'src\core\broadcastAnalysis.ts' = 1100
 }
 $monolithBreaches = @()
 foreach ($mRel in ($monolithCeilings.Keys | Sort-Object)) {
@@ -298,7 +301,7 @@ foreach ($mRel in ($monolithCeilings.Keys | Sort-Object)) {
         }
     }
 }
-Write-Host ("Monolith Caps : {0}" -f $(if ($monolithBreaches.Count -eq 0) { 'OK (all 9 within ceiling)' } else { "WARN ($($monolithBreaches -join ', '))" }))
+Write-Host ("Monolith Caps : {0}" -f $(if ($monolithBreaches.Count -eq 0) { "OK (all $($monolithCeilings.Count) within ceiling)" } else { "WARN ($($monolithBreaches -join ', '))" }))
 if ($monolithBreaches.Count -gt 0) { $warnings += "Monoliet-groei boven v2.3.2-plafond: $($monolithBreaches -join ', ')" }
 
 # R5 Guard: src/App.tsx line count < 2000
@@ -384,6 +387,27 @@ if (Test-Path $manifestFile) {
     Write-Host "EngineManif.  : WARN (missing engine-manifest.json)"
     $warnings += "resources/engines/engine-manifest.json ontbreekt"
 }
+
+# Sample Export SHA-256 Parity (docs/samples & docs/screenshots/samples <-> docs/site/assets)
+$siteAssetsDir = Join-Path $appRoot 'docs\site\assets'
+$sampleDrift = @()
+foreach ($srcDirRel in @('docs\samples', 'docs\screenshots\samples')) {
+    $srcDir = Join-Path $appRoot $srcDirRel
+    if ((Test-Path $srcDir) -and (Test-Path $siteAssetsDir)) {
+        foreach ($sf in (Get-ChildItem -Path $srcDir -File)) {
+            $target = Join-Path $siteAssetsDir $sf.Name
+            if (Test-Path $target) {
+                $h1 = (Get-FileHash $sf.FullName -Algorithm SHA256).Hash
+                $h2 = (Get-FileHash $target -Algorithm SHA256).Hash
+                if ($h1 -ne $h2) {
+                    $sampleDrift += "$srcDirRel\$($sf.Name)"
+                }
+            }
+        }
+    }
+}
+Write-Host ("Sample Parity : {0}" -f $(if ($sampleDrift.Count -eq 0) { 'OK (SHA-256 synced)' } else { "WARN (drift: $($sampleDrift -join ', '))" }))
+if ($sampleDrift.Count -gt 0) { $warnings += "Sample export SHA-256 drift met docs/site/assets/: $($sampleDrift -join ', ')" }
 
 if ($warnings.Count -gt 0) {
     Write-Host ("=== Audit Warnings ({0}) ===" -f $warnings.Count) -ForegroundColor Yellow
