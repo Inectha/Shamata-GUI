@@ -51,3 +51,10 @@ Blijvende lessen voor het professioneel beheren van `github.com/Inectha/Shamata-
 
 16. **Multi-OS Release Matrix zonder Repo-Bloat (`v3.1.0` Vergadering, `$0` OSS-beleid)**
     - *Les:* Committeer nooit Linux/macOS engine-binaries in `Shamata-GUI` en publiceer nooit vanuit parallelle matrix-jobs direct naar `action-gh-release@v3` (race-conditie). Gebruik een fan-in `publish`-job, haal per OS-runner uitsluitend de eigen `Shamata-NNUE` release-binary op met SHA-256 + `SHAMATA_JSON` smoke-test, sluit vreemde OS-binaries uit van `extraResources`, gebruik gratis SignPath OSS voor Windows, en bouw macOS ARM64 permanent zonder betaald Apple Developer cert (`identity: null`) als secundaire *Community Build (Unsigned)* met `SHA256SUMS.txt`, `actions/attest-build-provenance` en `xattr -cr`-uitleg (geen `latest-mac.yml`/Squirrel.Mac).
+
+## v3.1.0 CI / Release / Pages Lessons (2026-12-29)
+- **CSS-comment trademark scans:** `release.yml` scans `.css` too — keep `src/lightTheme.css` comments free of protected third-party engine names.
+- **Zero-Hotlink Guard scope:** Exclude `__tests__` from the renderer `raw.githubusercontent.com|lichess1.org` scan in `ci.yml` so test fixtures and guard comments do not trigger false positives.
+- **Cross-OS Vitest platform stubs:** Tests exercising Windows-only updater paths (`downloadAndInstallUpdate`) must stub `process.platform = 'win32'` in `beforeEach` and restore in `afterEach` so `ubuntu-latest` CI jobs pass cleanly.
+- **Race-free UCI smoke checks:** Never pipe `printf "...\nquit\n" | ./shamata`; spawn via Node.js, enable both `HumanMode=true` and `BroadcastJson=true`, wait for `^bestmove `, then send `quit`, and verify `uciok`, `SHAMATA_JSON`, and `bestmove`.
+- **GitHub Pages bootstrap:** Use `enablement: true` on `actions/configure-pages@v5` so the first deploy can enable Pages automatically when the repo allows it.

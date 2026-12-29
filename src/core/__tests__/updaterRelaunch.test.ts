@@ -4,7 +4,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { PassThrough } from 'stream';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { mockHttpsGet, mockExecFile, mockOsTmpDir, mockElectronState } = vi.hoisted(() => ({
   mockHttpsGet: vi.fn(),
@@ -776,7 +776,14 @@ describe('Win32 updater relaunch & window visibility recovery', () => {
   });
 
   describe('downloadAndInstallUpdate dry-run & non-writable log resilience', () => {
+    const originalPlatform = process.platform;
+
+    beforeEach(() => {
+      Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+    });
+
     afterEach(() => {
+      Object.defineProperty(process, 'platform', { value: originalPlatform, configurable: true });
       mockElectronState.isPackaged = false;
       mockElectronState.quit.mockReset();
       mockHttpsGet.mockReset();

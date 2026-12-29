@@ -84,18 +84,8 @@ jobs:
         run: npm test
 
       - name: Verify Bundled Windows Engine (uciok + SHAMATA_JSON + bestmove)
-        shell: pwsh
         run: |
-          $exe = "resources\engines\shamata.exe"
-          if (-not (Test-Path $exe)) { throw "Missing $exe" }
-          $out = ("uci`nsetoption name BroadcastJson value true`nisready`nposition startpos`ngo depth 4`nquit`n" | & $exe) -join "`n"
-          if ($LASTEXITCODE -eq -1073741795 -or $LASTEXITCODE -eq 3221225501) {
-            throw "Bundled shamata.exe hit 0xC000001D on CI runner CPU. Rebuild with RUSTFLAGS='-C target-cpu=x86-64-v2'."
-          }
-          if ($out -notmatch '(?m)^uciok\b' -or $out -notmatch 'SHAMATA_JSON' -or $out -notmatch '(?m)^bestmove\s+[a-h][1-8][a-h][1-8]') {
-            throw "Windows engine smoke test failed"
-          }
-          Write-Output "OK: Windows shamata.exe verified."
+          node -e "const { spawn } = require('child_process'); const p = spawn('resources/engines/shamata.exe', [], { stdio: ['pipe','pipe','pipe'] }); let out = ''; const timer = setTimeout(() => { p.kill(); process.exit(1); }, 30000); p.stdout.on('data', (d) => { out += d.toString(); if (/^bestmove\s+[a-h][1-8][a-h][1-8]/m.test(out)) { p.stdin.write('quit\n'); } }); p.on('close', (code) => { clearTimeout(timer); if (code === 3221225501 || code === -1073741795) { console.error('0xC000001D illegal instruction'); process.exit(1); } if (!/^uciok\b/m.test(out) || !/SHAMATA_JSON/.test(out) || !/^bestmove\s+[a-h][1-8][a-h][1-8]/m.test(out)) { console.error('Smoke failed:\n' + out.slice(0, 1000)); process.exit(1); } console.log('OK: Windows shamata.exe verified.'); }); p.stdin.write('uci\nsetoption name HumanMode value true\nsetoption name BroadcastJson value true\nisready\nposition startpos\ngo depth 4\n');"
 
       - name: Package Standalone Windows Release (NSIS + Portable ZIP)
         env:
@@ -178,11 +168,7 @@ jobs:
             test -n "${BIN}"
             cp "${BIN}" resources/engines/shamata
             chmod +x resources/engines/shamata
-            SMOKE=$(printf "uci\nsetoption name BroadcastJson value true\nisready\nposition startpos\ngo depth 4\nquit\n" | ./resources/engines/shamata)
-            echo "${SMOKE}" | grep -q "^uciok"
-            echo "${SMOKE}" | grep -q "SHAMATA_JSON"
-            echo "${SMOKE}" | grep -q "^bestmove "
-            echo "OK: Linux shamata smoke test passed."
+            node -e "const { spawn } = require('child_process'); const p = spawn('./resources/engines/shamata', [], { stdio: ['pipe','pipe','pipe'] }); let out = ''; const timer = setTimeout(() => { p.kill(); process.exit(1); }, 30000); p.stdout.on('data', (d) => { out += d.toString(); if (/^bestmove\s+/m.test(out)) { p.stdin.write('quit\n'); } }); p.on('close', () => { clearTimeout(timer); if (!/^uciok\b/m.test(out) || !/SHAMATA_JSON/.test(out) || !/^bestmove\s+/m.test(out)) { console.error('Linux smoke failed:\n' + out.slice(0, 1000)); process.exit(1); } console.log('OK: Linux shamata smoke test passed.'); }); p.stdin.write('uci\nsetoption name HumanMode value true\nsetoption name BroadcastJson value true\nisready\nposition startpos\ngo depth 4\n');"
           else
             echo "::warning::${ARCHIVE} not yet published under Inectha/Shamata-NNUE ${ENGINE_TAG}; packaging GUI without bundled Linux binary."
           fi
@@ -252,11 +238,7 @@ jobs:
             test -n "${BIN}"
             cp "${BIN}" resources/engines/shamata
             chmod +x resources/engines/shamata
-            SMOKE=$(printf "uci\nsetoption name BroadcastJson value true\nisready\nposition startpos\ngo depth 4\nquit\n" | ./resources/engines/shamata)
-            echo "${SMOKE}" | grep -q "^uciok"
-            echo "${SMOKE}" | grep -q "SHAMATA_JSON"
-            echo "${SMOKE}" | grep -q "^bestmove "
-            echo "OK: macOS ARM64 shamata smoke test passed."
+            node -e "const { spawn } = require('child_process'); const p = spawn('./resources/engines/shamata', [], { stdio: ['pipe','pipe','pipe'] }); let out = ''; const timer = setTimeout(() => { p.kill(); process.exit(1); }, 30000); p.stdout.on('data', (d) => { out += d.toString(); if (/^bestmove\s+/m.test(out)) { p.stdin.write('quit\n'); } }); p.on('close', () => { clearTimeout(timer); if (!/^uciok\b/m.test(out) || !/SHAMATA_JSON/.test(out) || !/^bestmove\s+/m.test(out)) { console.error('macOS smoke failed:\n' + out.slice(0, 1000)); process.exit(1); } console.log('OK: macOS ARM64 shamata smoke test passed.'); }); p.stdin.write('uci\nsetoption name HumanMode value true\nsetoption name BroadcastJson value true\nisready\nposition startpos\ngo depth 4\n');"
           else
             echo "::warning::${ARCHIVE} not yet published under Inectha/Shamata-NNUE ${ENGINE_TAG}; packaging GUI without bundled macOS binary."
           fi

@@ -51,7 +51,7 @@ jobs:
           $hotlink = "images\.chesscomfiles\.com|@ultrachess/pieces"
           $srcFiles = @(Get-ChildItem -Path "src","electron" -Include *.ts,*.tsx,*.css,*.html -Recurse -File | ForEach-Object { $_.FullName }) + @("package.json")
           $hits = Select-String -Path $srcFiles -Pattern $hotlink -CaseSensitive:$false
-          $rendererRaw = @(Get-ChildItem -Path "src" -Include *.ts,*.tsx,*.css,*.html -Recurse -File | ForEach-Object { $_.FullName })
+          $rendererRaw = @(Get-ChildItem -Path "src" -Include *.ts,*.tsx,*.css,*.html -Recurse -File | Where-Object { $_.FullName -notmatch '__tests__' } | ForEach-Object { $_.FullName })
           $rawHits = Select-String -Path $rendererRaw -Pattern "raw\.githubusercontent\.com|lichess1\.org" -CaseSensitive:$false
           if ($hits -or $rawHits) {
             Write-Error "Forbidden external asset hotlink detected."

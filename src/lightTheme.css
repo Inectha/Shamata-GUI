@@ -343,7 +343,7 @@ html[data-theme="light"] .border-\[\#8C3F3A\] { border-color: #c26761 !important
 html[data-theme="light"] .border-\[\#8C6B34\] { border-color: #b8914d !important; }
 html[data-theme="light"] .hover\:border-\[\#423B34\]:hover { border-color: #d4cfc8 !important; }
 
-/* v1.2.0 Horizon, Shredder Elo/Match, MoveTree Fase A & Lichess Bot Light Studio Mappings */
+/* v1.2.0 Horizon, Adaptive Elo/Match, MoveTree Fase A & Lichess Bot Light Studio Mappings */
 html[data-theme="light"] .bg-\[\#171512\] { background-color: #efece8 !important; }
 html[data-theme="light"] .bg-\[\#182B1E\] { background-color: #dcf0e3 !important; }
 html[data-theme="light"] .bg-\[\#19291E\] { background-color: #dcf0e3 !important; }
