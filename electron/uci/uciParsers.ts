@@ -225,7 +225,7 @@ export function parseShamataStudioJson(line: string): ShamataStudioReport | null
       return null;
     }
     const validSharpTiers = new Set(['calm', 'balanced', 'sharp', 'critical']);
-    const validRiskTiers = new Set(['solid', 'moderate', 'risky', 'tightrope']);
+    const validRiskTiers = new Set(['solid', 'manageable', 'moderate', 'risky', 'tightrope']);
     const parsedSharpTier =
       typeof parsed.sharpness_tier === 'string' && validSharpTiers.has(parsed.sharpness_tier)
         ? (parsed.sharpness_tier as ShamataSharpnessTier)

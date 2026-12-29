@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { uciPvToSan } from '../core/chessRules';
+import { formatCanonicalNps } from '../core/evalFormat';
 import {
   computeEngineDisagreement,
   computePositionSharpness,
@@ -62,10 +63,7 @@ export interface MultiEnginePanelProps {
 }
 
 function formatNodesPerSec(nps: number): string {
-  if (!nps || nps <= 0) return '0 n/s';
-  if (nps >= 1_000_000) return `${(nps / 1_000_000).toFixed(2)}M n/s`;
-  if (nps >= 1_000) return `${Math.round(nps / 1_000)}k n/s`;
-  return `${nps} n/s`;
+  return formatCanonicalNps(nps);
 }
 
 export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
@@ -447,7 +445,7 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
                           ? 'Shamata'
                           : config.name}
                     </span>
-                    {config.enabled && state.status === 'analyzing' && (
+                    {config.enabled && !config.isCloud && state.status === 'analyzing' && (
                       <span
                         title={lang === 'nl' ? 'Live analyse' : 'Live analysis'}
                         className="inline-flex shrink-0 items-center gap-1 rounded bg-[#C99A5B]/15 px-1.5 py-0.5 font-sans text-[9px] font-bold tracking-wider text-[#EBC288] uppercase"
@@ -456,6 +454,39 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
                         LIVE
                       </span>
                     )}
+                    {config.enabled && config.isCloud && (() => {
+                      const cls = state.cloudLookupState;
+                      if (cls === 'loading' || state.status === 'analyzing') {
+                        return (
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-1.5 py-0.5 font-sans text-[9px] font-bold tracking-wider text-[var(--sh-text-secondary)] uppercase">
+                            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--sh-status-info)]" />
+                            {lang === 'nl' ? 'ZOEKEN' : 'LOOKUP'}
+                          </span>
+                        );
+                      }
+                      if (cls === 'cached') {
+                        return (
+                          <span className="inline-flex shrink-0 items-center rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 font-sans text-[9px] font-bold tracking-wider text-[var(--sh-accent-text)] uppercase">
+                            {lang === 'nl' ? 'CACHE' : 'CACHED'}
+                          </span>
+                        );
+                      }
+                      if (cls === 'not_found') {
+                        return (
+                          <span className="inline-flex shrink-0 items-center rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-1.5 py-0.5 font-sans text-[9px] font-bold tracking-wider text-[var(--sh-text-muted)] uppercase">
+                            {lang === 'nl' ? 'GEEN CACHE' : 'NO CACHE'}
+                          </span>
+                        );
+                      }
+                      if (cls === 'remote_live') {
+                        return (
+                          <span className="inline-flex shrink-0 items-center rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 font-sans text-[9px] font-bold tracking-wider text-[var(--sh-text-primary)] uppercase">
+                            {lang === 'nl' ? 'EXTERN' : 'REMOTE'}
+                          </span>
+                        );
+                      }
+                      return null;
+                    })()}
                   </div>
 
                   <div className="flex shrink-0 items-center gap-2.5 font-mono text-[11px] tabular-nums text-sh-muted">
@@ -466,7 +497,13 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
                           {config.isCloud
                             ? state.nodes > 0
                               ? `${Math.round(state.nodes / 1000)}k nodes`
-                              : 'Cloud'
+                              : state.cloudLookupState === 'cached'
+                                ? 'Cache'
+                                : state.cloudLookupState === 'remote_live'
+                                  ? lang === 'nl'
+                                    ? 'Extern'
+                                    : 'Remote'
+                                  : 'Cloud'
                             : formatNodesPerSec(state.nps)}
                         </span>
                       </>
@@ -507,8 +544,15 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
                 {!config.enabled ? null : (
                   <>
                 {state.status === 'error' && state.error && (
-                  <div className="bg-[#311B1A] px-3 py-1.5 text-[11px] text-[#F2A29D]">
-                    {state.error}
+                  <div
+                    data-testid={`engine-error-${config.id}`}
+                    className="bg-[#311B1A] px-3 py-1.5 text-[11px] text-[#F2A29D]"
+                  >
+                    {state.error === 'RATE_LIMIT_429'
+                      ? t(lang, 'cloudRateLimitHint')
+                      : state.error === 'Cloud timeout (8s)'
+                        ? t(lang, 'cloudTimeoutHint')
+                        : state.error}
                   </div>
                 )}
 
@@ -543,9 +587,19 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
                 )}
 
                 <div className="divide-y divide-[#23201D]">
-                  {state.lines.length === 0 ? (
-                    <div className="px-3 py-3 text-xs text-[#7E776E]">
-                      {isAnalyzing ? t(lang, 'computingPosition') : t(lang, 'analysisPausedHint')}
+                  {state.status === 'error' ? null : state.lines.length === 0 ? (
+                    <div className="px-3 py-3 text-xs text-[var(--sh-text-muted)]">
+                      {!isAnalyzing
+                        ? t(lang, 'analysisPausedHint')
+                        : config.isCloud && state.cloudLookupState === 'not_found'
+                          ? t(lang, 'cloudNotCachedHint')
+                          : config.isCloud &&
+                              (state.cloudLookupState === 'loading' ||
+                                state.status === 'analyzing')
+                            ? t(lang, 'cloudLookupLoading')
+                            : config.isCloud && state.cloudLookupState === 'remote_live'
+                              ? t(lang, 'cloudRemoteNoLines')
+                              : t(lang, 'computingPosition')}
                     </div>
                   ) : (
                     state.lines.map((line, lineIdx) => {

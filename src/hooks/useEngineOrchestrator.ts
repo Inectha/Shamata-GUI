@@ -367,6 +367,24 @@ export function useEngineOrchestrator(
     }
 
     const controller = new AbortController();
+    setCloudEngineStates((prev) =>
+      activeCloud.map((ce) => {
+        const existing = prev.find((p) => p.engineId === ce.id && p.fen === analysisFen);
+        if (existing) return existing;
+        return {
+          engineId: ce.id,
+          name: ce.name,
+          color: ce.color,
+          status: 'analyzing' as const,
+          fen: analysisFen,
+          depth: 0,
+          nodes: 0,
+          nps: 0,
+          lines: [],
+          cloudLookupState: 'loading' as const,
+        };
+      })
+    );
     const timer = setTimeout(() => {
       for (const ce of activeCloud) {
         void queryCloudEngine(ce, analysisFen, controller.signal).then((st) => {

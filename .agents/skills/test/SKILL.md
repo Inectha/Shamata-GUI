@@ -14,7 +14,7 @@ description: >-
 Activeer dit protocol zodra de gebruiker `/test`, `/full-test-suite` of een uitputtende elk-klikje / diepgaande app-audit vraagt.
 
 ## Modi
-- **`/test`** (standaard — ~2–3 min): Draait Fase 1 + Fase 2 + Fase 3 (volledige typechecks, build, alle 65+ Vitest suites, uitputtende elke-klik/menu/paneel/modal/flow Playwright Electron-audit `23-exhaustive-click-and-flow-audit.spec.ts` en `pm_status.ps1`).
+- **`/test`** (standaard — ~2–3 min): Draait Fase 1 + Fase 2 + Fase 3 (volledige typechecks, build, alle 65+ Vitest suites inclusief `shamataStoryCoherence.test.ts` en `cloudEngineUx.test.ts`, live 32-stellingen corpus-audit `node scripts/audit_studio_corpus.mjs`, uitputtende elke-klik/menu/paneel/modal/flow Playwright Electron-audit `23-exhaustive-click-and-flow-audit.spec.ts` en `pm_status.ps1`).
 - **`/test full`** of **`/full-test-suite`** (pre-release dieptetest): Draait **alles** inclusief alle 25+ Playwright E2E-specs (`-AllE2E`) + `node tests/e2e/generateReport.mjs`.
 - **`/test unpacked`** (release-kandidaat): Draait tegen `release/win-unpacked/Shamata.exe` (`-Unpacked`).
 

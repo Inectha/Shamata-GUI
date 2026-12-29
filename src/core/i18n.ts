@@ -72,7 +72,8 @@ export const TRANSLATIONS = {
     draw: 'Draw',
     studioAppearance: 'Studio Appearance',
     close: 'Close',
-    showArrowsOnBoard: 'Show engine arrows on board',
+    showArrowsOnBoard:
+      'Show engine arrows on board (1–3 = Objective, H = Practical human, 1·H = Both agree)',
     evalLabel: 'Evaluation',
 
     // Multi-Engine Panel
@@ -86,6 +87,15 @@ export const TRANSLATIONS = {
     noActiveEngineDesc:
       'Open Manage Engines to add Stockfish, Leela Chess Zero, or any local UCI executable.',
     computingPosition: 'Engine calculating position...',
+    cloudLookupLoading: 'Looking up position in cloud cache...',
+    cloudNotCachedHint:
+      'Not in cloud cache — pre-evaluated database only. Use a local engine for live calculation.',
+    cloudRemoteNoLines:
+      'Remote server returned no lines for this position — verify endpoint output format.',
+    cloudRateLimitHint:
+      'Cloud rate limit reached — lookups paused briefly; local engines keep analyzing.',
+    cloudTimeoutHint:
+      'Cloud server timed out (8s) — no cloud lines returned; check connection or rely on local engines.',
     analysisPausedHint: 'Analysis paused — press Space to start.',
     practicalAssessment: 'Practical verdict: ',
     blindCalcTitle: 'Calculation Mode Active (No Spoilers)',
@@ -784,7 +794,8 @@ export const TRANSLATIONS = {
     draw: 'Remise',
     studioAppearance: 'Studio Vormgeving',
     close: 'Sluiten',
-    showArrowsOnBoard: 'Toon engine-pijlen op bord',
+    showArrowsOnBoard:
+      'Toon engine-pijlen op bord (1–3 = Objectief, H = Praktisch menselijk, 1·H = Beide eens)',
     evalLabel: 'Evaluatie',
 
     // Multi-Engine Panel
@@ -792,12 +803,21 @@ export const TRANSLATIONS = {
     start: 'Start',
     threatBadge: 'Dreiging',
     enginesBtn: 'Engines',
-    manageBtn: 'Engine Beheer',
+    manageBtn: 'Enginebeheer',
     disagreementLabel: 'Meningsverschil:',
     noActiveEngineTitle: 'Geen actieve UCI-engine',
     noActiveEngineDesc:
-      'Open Engine Beheer om Stockfish, Leela Chess Zero of een andere lokale UCI-engine toe te voegen.',
+      'Open Enginebeheer om Stockfish, Leela Chess Zero of een andere lokale UCI-engine toe te voegen.',
     computingPosition: 'Engine berekent stelling...',
+    cloudLookupLoading: 'Stelling opzoeken in cloud-cache...',
+    cloudNotCachedHint:
+      'Niet in cloud-cache — alleen vooraf berekende stellingen. Gebruik een lokale engine voor live berekening.',
+    cloudRemoteNoLines:
+      'Externe server gaf geen lijnen terug — controleer het endpoint-formaat.',
+    cloudRateLimitHint:
+      'Cloud-limiet bereikt — opvragen tijdelijk gepauzeerd; lokale engines rekenen door.',
+    cloudTimeoutHint:
+      'Cloudserver reageerde niet binnen 8s — geen cloudlijnen ontvangen; controleer verbinding of gebruik lokale engines.',
     analysisPausedHint: 'Analyse gepauzeerd — druk op Spatie om te rekenen.',
     practicalAssessment: 'Praktisch oordeel: ',
     blindCalcTitle: 'Rekenmodus Actief (Geen Spoilers)',
@@ -913,7 +933,7 @@ export const TRANSLATIONS = {
     backToNewGameSetup: 'Terug naar nieuwe partij-instellingen',
     gameOverReviewTip: 'Tip: je kunt nu direct met ← → door je gespeelde partij bladeren.',
     uciOpponent: 'Tegenstander (Lokale UCI of Cloud)',
-    addEngineFirst: 'Voeg eerst een UCI-engine toe of activeer een Cloud Engine in Engine Beheer.',
+    addEngineFirst: 'Voeg eerst een UCI-engine toe of activeer een Cloud Engine in Enginebeheer.',
     yourColor: 'Jouw Kleur',
     randomColor: 'Willekeurig',
     timeControl: 'Tijdcontrole',
@@ -965,7 +985,7 @@ export const TRANSLATIONS = {
     toTopLabel: 'Naar begin',
 
     // Engine Manager Modal
-    engineMgrTitle: 'UCI Engine Beheer & Opties',
+    engineMgrTitle: 'UCI Enginebeheer & Opties',
     engineMgrSubtitle:
       'Voeg lokale UCI-engines toe of verwijder ze, lees alle echte UCI-opties uit en stel Threads, Hash, Syzygy en geavanceerde parameters in.',
     addEngineExe: 'Engine toevoegen',
@@ -1127,7 +1147,7 @@ export const TRANSLATIONS = {
     boardBarStackedTooltip: 'Plaats spelersbalken & knoppen altijd boven/onder bord',
     boardBarSideRailTooltip: 'Plaats spelersbalken & knoppen naast bord bij voldoende breedte',
     boardBarHiddenTooltip: 'Verberg spelersbalken & knoppen voor maximale bordhoogte',
-    boardShowPlayerStrips: 'Spelerlints',
+    boardShowPlayerStrips: 'Spelersbalken',
     boardShowTransportBar: 'Transportbalk',
 
     // Tab Freedom & Empty Workspace Watermark

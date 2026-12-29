@@ -3,7 +3,7 @@ import type { CloudEngineConfig, EngineLiveState, PvLine } from '../types/chess'
 export const DEFAULT_CLOUD_ENGINES: CloudEngineConfig[] = [
   {
     id: 'cloud_lichess',
-    name: 'Lichess Cloud (Stockfish 16+ Free)',
+    name: 'Lichess Cloud Cache (Stockfish · Free)',
     provider: 'lichess',
     enabled: false,
     color: '#93C5FD',
@@ -11,7 +11,7 @@ export const DEFAULT_CLOUD_ENGINES: CloudEngineConfig[] = [
   },
   {
     id: 'cloud_chessdb',
-    name: 'ChessDB Opening & Endgame Cloud (Free)',
+    name: 'ChessDB Cloud Cache (Free)',
     provider: 'chessdb',
     enabled: false,
     color: '#A7F3D0',
@@ -85,7 +85,8 @@ export function parseLichessCloudResponse(
     nodes,
     nps: 0,
     lines,
-    detectedName: 'Lichess Cloud Eval API',
+    detectedName: 'Lichess Cloud Cache',
+    cloudLookupState: lines.length > 0 ? 'cached' : 'not_found',
   };
 }
 
@@ -133,7 +134,8 @@ export function parseChessDbResponse(
     nodes: 0,
     nps: 0,
     lines,
-    detectedName: 'ChessDB Cloud Query',
+    detectedName: 'ChessDB Cloud Cache',
+    cloudLookupState: lines.length > 0 ? 'cached' : 'not_found',
   };
 }
 
@@ -176,10 +178,26 @@ export async function queryCloudEngine(
           nodes: 0,
           nps: 0,
           lines: [],
-          detectedName: 'Lichess Cloud (positie niet gecachet)',
+          detectedName: 'Lichess Cloud Cache',
+          cloudLookupState: 'not_found',
         };
         setCache(cacheKey, empty);
         return empty;
+      }
+      if (res.status === 429) {
+        return {
+          engineId: cfg.id,
+          name: cfg.name,
+          color: cfg.color,
+          status: 'error',
+          error: 'RATE_LIMIT_429',
+          fen,
+          depth: 0,
+          nodes: 0,
+          nps: 0,
+          lines: [],
+          cloudLookupState: 'error',
+        };
       }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = (await res.json()) as LichessCloudResponse;
@@ -191,6 +209,21 @@ export async function queryCloudEngine(
     if (cfg.provider === 'chessdb') {
       const url = `https://www.chessdb.cn/cdb.php?action=queryall&json=1&board=${encodeURIComponent(fen)}`;
       const res = await fetch(url, { signal: timeoutController.signal });
+      if (res.status === 429) {
+        return {
+          engineId: cfg.id,
+          name: cfg.name,
+          color: cfg.color,
+          status: 'error',
+          error: 'RATE_LIMIT_429',
+          fen,
+          depth: 0,
+          nodes: 0,
+          nps: 0,
+          lines: [],
+          cloudLookupState: 'error',
+        };
+      }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = (await res.json()) as ChessDbResponse;
       const state = parseChessDbResponse(cfg, fen, json);
@@ -219,6 +252,7 @@ export async function queryCloudEngine(
           nodes: 0,
           nps: 0,
           lines: [],
+          cloudLookupState: 'error',
         };
       }
       const lines: PvLine[] = res.lines.slice(0, cfg.multiPv).map((l, idx) => ({
@@ -242,6 +276,7 @@ export async function queryCloudEngine(
         nps: 0,
         lines,
         detectedName: cfg.endpointUrl,
+        cloudLookupState: 'remote_live',
       };
       setCache(cacheKey, state);
       return state;
@@ -258,6 +293,7 @@ export async function queryCloudEngine(
       nodes: 0,
       nps: 0,
       lines: [],
+      cloudLookupState: 'error',
     };
   } catch (err) {
     if ((err as Error).name === 'AbortError' && !timedOut) {
@@ -284,6 +320,7 @@ export async function queryCloudEngine(
       nodes: 0,
       nps: 0,
       lines: [],
+      cloudLookupState: 'error',
     };
   } finally {
     clearTimeout(timeout);

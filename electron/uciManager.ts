@@ -254,6 +254,15 @@ class SingleUciProcess {
 
   public requestSearch(fen: string, isThreatSearch = false, maxDepth = 40): void {
     if (!this.config.enabled) return;
+    if (
+      (this.isSearching || this.awaitingReadyForSearch) &&
+      !this.isStopping &&
+      !this.pendingSearch &&
+      this.activeFen === fen &&
+      this.activeIsThreat === isThreatSearch
+    ) {
+      return;
+    }
     this.pendingSearch = { fen, isThreatSearch, maxDepth };
 
     if (!this.proc) {
@@ -517,10 +526,12 @@ class SingleUciProcess {
     }
 
     if (line.startsWith('info ')) {
-      // Ignore stale info output if another search is stopping or queued
-      if (this.isStopping || this.awaitingReadyForSearch || this.pendingSearch) return;
-
+      // Accept final SHAMATA_JSON (e.g. live:false with piece_eval/threat_move) when stopping with no queued replacement search
       if (line.startsWith(SHAMATA_JSON_PREFIX)) {
+        const allowFinalWhileStopping = this.isStopping && !this.pendingSearch && !this.awaitingReadyForSearch;
+        if (!allowFinalWhileStopping && (this.isStopping || this.awaitingReadyForSearch || this.pendingSearch)) {
+          return;
+        }
         const report = parseShamataStudioJson(line);
         if (report) {
           this.state.studioReport = report;
@@ -528,6 +539,9 @@ class SingleUciProcess {
         }
         return;
       }
+
+      // Ignore stale info output if another search is stopping or queued
+      if (this.isStopping || this.awaitingReadyForSearch || this.pendingSearch) return;
 
       if (line.startsWith('info string ')) {
         const msg = line.slice('info string '.length).trim();

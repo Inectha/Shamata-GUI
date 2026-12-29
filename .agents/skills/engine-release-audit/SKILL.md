@@ -50,3 +50,7 @@ Compare all JSON keys and `reason` strings against:
   npm.cmd run build
   ```
 - Note: `npm.cmd test` runs `vitest`, where external local Stockfish/Lc0 tests outside the workspace require running `npm test` directly in the user's local PowerShell if full verification is needed.
+- Run the 32-position live `SHAMATA_JSON` + Shamata Studio semantic corpus audit to verify zero narrative, motif, blunder-praise, or recapture contradictions:
+  ```powershell
+  node scripts/audit_studio_corpus.mjs
+  ```

@@ -45,7 +45,7 @@ import {
   getCustomBoardImage,
   subscribeCustomBoardImage,
 } from './ChessPieces';
-import { BoardArrowsLayer, type RenderableBoardArrow } from './board/BoardArrowsLayer';
+import { BoardArrowsLayer } from './board/BoardArrowsLayer';
 import {
   BoardFooterStatus,
   BoardStudyTools,
@@ -72,6 +72,7 @@ import {
 import { X } from 'lucide-react';
 import {
   FILES,
+  buildRenderableBoardArrows,
   squareToVisualCoords,
   visualCoordsToSquare,
 } from './board/boardHelpers';
@@ -688,80 +689,35 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
     currentMoveClassification,
   ]);
 
-  const allArrowsToRender = useMemo(() => {
-    const list: RenderableBoardArrow[] = [];
-
-    if (effectiveShowEngineArrows) {
-      const pairCounts = new Map<string, number>();
-      for (const a of engineArrows) {
-        const key = `${a.from}-${a.to}`;
-        const seen = pairCounts.get(key) ?? 0;
-        pairCounts.set(key, seen + 1);
-        const baseOpacity = a.opacity ?? 0.78;
-        list.push({
-          ...a,
-          opacity: hasActiveRefutation ? Math.min(0.14, baseOpacity) : baseOpacity,
-          offsetPx: seen === 0 ? 0 : seen % 2 === 1 ? 7 : -7,
-          kind: 'engine',
-        });
-      }
-
-      // Iconic Best vs. Practical Human arrow (dashed shaft + ringed H) when human_move !== live MultiPV #1
-      const effectiveTopEngineMove = engineArrows[0]
-        ? `${engineArrows[0].from}${engineArrows[0].to}`
-        : shamataReport?.engine_move;
-      if (
-        !hasActiveRefutation &&
-        shamataReport?.human_move &&
-        shamataReport.human_move.length >= 4 &&
-        shamataReport.human_move !== effectiveTopEngineMove
-      ) {
-        list.push({
-          from: shamataReport.human_move.slice(0, 2),
-          to: shamataReport.human_move.slice(2, 4),
-          color: 'var(--sh-status-info)',
-          opacity: 0.88,
-          width: 12,
-          dashed: true,
-          label: 'H',
-          kind: 'human',
-        });
-      }
-    }
-
-    if (threatArrow && !spoilerLock.hideThreatArrow) {
-      list.push({ ...threatArrow, offsetPx: 0, kind: 'threat' });
-    }
-    if (hintArrow && !spoilerLock.hideHintArrow) {
-      list.push({ ...hintArrow, offsetPx: 0, kind: 'hint' });
-    }
-    for (const ua of userArrows) {
-      list.push({ ...ua, offsetPx: 0, kind: 'user' });
-    }
-    if (rightDragFrom && rightDragCurrent && rightDragFrom !== rightDragCurrent) {
-      list.push({
-        from: rightDragFrom,
-        to: rightDragCurrent,
-        color: '#D4A253',
-        opacity: 0.55,
-        width: 14,
-        kind: 'drag',
-      });
-    }
-    return list;
-  }, [
-    effectiveShowEngineArrows,
-    engineArrows,
-    hasActiveRefutation,
-    shamataReport,
-    threatArrow,
-    spoilerLock.hideThreatArrow,
-    spoilerLock.hideHintArrow,
-    hintArrow,
-    userArrows,
-    rightDragFrom,
-    rightDragCurrent,
-  ]);
+  const allArrowsToRender = useMemo(
+    () =>
+      buildRenderableBoardArrows({
+        effectiveShowEngineArrows,
+        engineArrows,
+        hasActiveRefutation,
+        shamataReport,
+        threatArrow,
+        hideThreatArrow: spoilerLock.hideThreatArrow,
+        hintArrow,
+        hideHintArrow: spoilerLock.hideHintArrow,
+        userArrows,
+        rightDragFrom,
+        rightDragCurrent,
+      }),
+    [
+      effectiveShowEngineArrows,
+      engineArrows,
+      hasActiveRefutation,
+      shamataReport,
+      threatArrow,
+      spoilerLock.hideThreatArrow,
+      spoilerLock.hideHintArrow,
+      hintArrow,
+      userArrows,
+      rightDragFrom,
+      rightDragCurrent,
+    ]
+  );
 
   const eboardDiffBySquare = useMemo(() => {
     const map = new Map<string, EBoardSquareDiff>();

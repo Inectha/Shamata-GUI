@@ -112,7 +112,10 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
     return engineStates.find((s) => s.engineId === shamataConfig.id) ?? null;
   }, [engineStates, shamataConfig]);
 
-  const report = shamataState?.studioReport ?? null;
+  const report =
+    shamataState && shamataState.fen === fen && !shamataState.isThreatSearch
+      ? shamataState.studioReport ?? null
+      : null;
   const shamataLinesForFen = useMemo(() => {
     if (!shamataState || shamataState.fen !== fen || shamataState.isThreatSearch) return undefined;
     return shamataState.lines;
@@ -453,7 +456,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                 <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
                   <span className="flex shrink-0 items-center gap-1 font-semibold text-sh-muted uppercase">
                     <Flame className="h-3.5 w-3.5 shrink-0 text-sh-accent-text" />
-                    <span>Sharpness</span>
+                    <span>{isNl ? 'Scherpte' : 'Sharpness'}</span>
                   </span>
                   <span
                     title={`${report.sharpness_label} (${report.sharpness}/100)`}
@@ -475,7 +478,8 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                 </div>
                 <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[10px] text-sh-muted">
                   <span>
-                    Style: <strong className="text-sh-secondary">{report.style ?? styleVal}</strong>
+                    {isNl ? 'Stijl:' : 'Style:'}{' '}
+                    <strong className="text-sh-secondary">{report.style ?? styleVal}</strong>
                   </span>
                   {report.eval_net && (
                     <span
@@ -486,7 +490,10 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                     </span>
                   )}
                   <span>
-                    Depth: <strong className="font-mono tabular-nums text-sh-secondary">{report.depth ?? shamataState?.depth ?? 0}</strong>
+                    {isNl ? 'Diepte:' : 'Depth:'}{' '}
+                    <strong className="font-mono tabular-nums text-sh-secondary">
+                      {report.depth ?? shamataState?.depth ?? 0}
+                    </strong>
                   </span>
                 </div>
               </div>
@@ -515,7 +522,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                           </span>
                           {engineCand?.computer_move && (
                             <span className="shrink-0 whitespace-nowrap rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-1 py-0.5 text-[9px] font-semibold text-[var(--sh-accent-text)]">
-                              Computer
+                              {isNl ? 'Computerzet' : 'Computer'}
                             </span>
                           )}
                         </div>
@@ -567,7 +574,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                           </span>
                           {engineCand?.computer_move && (
                             <span className="ml-auto rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-1.5 py-0.5 text-[9.5px] font-semibold text-[var(--sh-accent-text)]">
-                              Computer Move
+                              {isNl ? 'Computerzet' : 'Computer Move'}
                             </span>
                           )}
                         </div>
@@ -601,6 +608,10 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
             {/* ObjWDL vs HumanWDL */}
             <div className="space-y-1.5 rounded-[var(--sh-radius-card,4px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-2">
               {(() => {
+                const isBlackToMove = fen.trim().split(/\s+/)[1] === 'b';
+                const sideLabel = isNl
+                  ? isBlackToMove ? 'Zwart' : 'Wit'
+                  : isBlackToMove ? 'Black' : 'White';
                 const objPct = formatWdlPct(report.obj_wdl);
                 const humPct = formatWdlPct(report.human_wdl);
                 const deltaW = +(Number(humPct[0]) - Number(objPct[0])).toFixed(1);
@@ -611,21 +622,38 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                   <>
                     {(
                       [
-                        { label: isNl ? 'Objectief WDL' : 'Objective WDL', pct: objPct },
-                        { label: isNl ? 'Praktisch HumanWDL' : 'Human Practical WDL', pct: humPct },
+                        {
+                          label: isNl ? `Objectief WDL (${sideLabel})` : `Objective WDL (${sideLabel})`,
+                          pct: objPct,
+                        },
+                        {
+                          label: isNl ? `Praktisch WDL (${sideLabel})` : `Human Practical WDL (${sideLabel})`,
+                          pct: humPct,
+                        },
                       ] as const
                     ).map(({ label, pct: [wPct, dPct, lPct] }) => (
                       <div key={label} className="space-y-1">
                         <div className="flex items-center justify-between text-[10.5px]">
                           <span className="font-medium text-sh-secondary">{label}</span>
                           <span className="font-mono tabular-nums text-sh-muted">
-                            W {wPct}% · D {dPct}% · L {lPct}%
+                            {isNl ? `W ${wPct}% · R ${dPct}% · V ${lPct}%` : `W ${wPct}% · D ${dPct}% · L ${lPct}%`}
                           </span>
                         </div>
                         <div className="flex h-2 w-full overflow-hidden rounded-full border border-[var(--sh-wdl-border)] bg-sh-elevated">
-                          <div style={{ width: `${wPct}%`, backgroundColor: 'var(--sh-wdl-win)', borderRight: '1px solid var(--sh-wdl-border)' }} />
+                          <div
+                            style={{
+                              width: `${wPct}%`,
+                              backgroundColor: isBlackToMove ? 'var(--sh-wdl-loss)' : 'var(--sh-wdl-win)',
+                              borderRight: '1px solid var(--sh-wdl-border)',
+                            }}
+                          />
                           <div style={{ width: `${dPct}%`, backgroundColor: 'var(--sh-wdl-draw)' }} />
-                          <div style={{ width: `${lPct}%`, backgroundColor: 'var(--sh-wdl-loss)' }} />
+                          <div
+                            style={{
+                              width: `${lPct}%`,
+                              backgroundColor: isBlackToMove ? 'var(--sh-wdl-win)' : 'var(--sh-wdl-loss)',
+                            }}
+                          />
                         </div>
                       </div>
                     ))}
@@ -683,7 +711,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                             cand.risk
                           )}`}
                         >
-                          {isNl ? 'Risico' : 'Risk'} {cand.risk}
+                          {isNl ? 'Risico' : 'Risk'} {Math.round(cand.risk)}/100
                         </span>
                         {cand.computer_move && (
                           <span className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--sh-accent-text)]">

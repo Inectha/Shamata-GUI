@@ -699,6 +699,7 @@ export const ShamataArchetypeStrip: React.FC<ShamataArchetypeStripProps> = ({
     motif: TacticalMotifId | null;
     sharpness: number | null;
     risk: number | null;
+    riskMoveSan: string | null;
     oppGap: number | null;
   }>(() => {
     const isWhiteTurn = getTurnFromFen(fen) === 'w';
@@ -710,7 +711,7 @@ export const ShamataArchetypeStrip: React.FC<ShamataArchetypeStripProps> = ({
         report.candidates.find((c) => c.move === chosenUci) ?? report.candidates[0];
       const engineCand =
         report.candidates.find((c) => c.move === report.engine_move) ?? report.candidates[0];
-      const secondCand = report.candidates.length >= 2 ? report.candidates[1] : null;
+      const secondCand = report.candidates.find((c) => c.move !== engineCand.move) ?? null;
 
       const pvUci = chosenCand.pv ?? primaryLine?.uciMoves ?? [];
       const motifs = pvUci.length > 0 ? detectTacticalMotifs(fen, pvUci) : [];
@@ -751,11 +752,13 @@ export const ShamataArchetypeStrip: React.FC<ShamataArchetypeStripProps> = ({
         structuralDeltas: sd,
       });
 
+      const riskMoveSan = chosenUci ? playUciOnFen(fen, chosenUci)?.san ?? chosenUci : null;
       return {
         archetype,
         motif: motifs[0]?.id ?? null,
         sharpness: report.sharpness,
         risk: chosenCand.risk,
+        riskMoveSan,
         oppGap: chosenCand.opp_gap,
       };
     }
@@ -785,6 +788,7 @@ export const ShamataArchetypeStrip: React.FC<ShamataArchetypeStripProps> = ({
         motif: pvMotifs[0]?.id ?? bundle.primaryMotifs[0]?.id ?? null,
         sharpness: null,
         risk: null,
+        riskMoveSan: null,
         oppGap:
           secondLine && typeof secondLine.scoreCp === 'number'
             ? Math.abs(primaryLine.scoreCp - secondLine.scoreCp)
@@ -797,6 +801,7 @@ export const ShamataArchetypeStrip: React.FC<ShamataArchetypeStripProps> = ({
       motif: pvMotifs[0]?.id ?? null,
       sharpness: null,
       risk: null,
+      riskMoveSan: null,
       oppGap: null,
     };
   }, [fen, report, primaryLine, secondLine, previousFen, lastPlayedUci, prevEvalCpWhite]);
@@ -855,10 +860,18 @@ export const ShamataArchetypeStrip: React.FC<ShamataArchetypeStripProps> = ({
             meta || derived.motif ? 'border-t border-[var(--sh-border-subtle)] pt-1' : ''
           }`}
         >
-          <span>
-            {t(lang, 'archetypeTelemetrySharpness')} {Math.round(derived.sharpness)}
+          <span
+            title={
+              derived.risk !== null && derived.riskMoveSan
+                ? lang === 'nl'
+                  ? `Praktisch risico van ${derived.riskMoveSan} (0–100: <35 Laag, 35–64 Beheersbaar, ≥65 Hoog).`
+                  : `Practical risk of ${derived.riskMoveSan} (0–100: <35 Low, 35–64 Manageable, ≥65 High).`
+                : undefined
+            }
+          >
+            {t(lang, 'archetypeTelemetrySharpness')} {Math.round(derived.sharpness)}/100
             {derived.risk !== null
-              ? ` · ${t(lang, 'archetypeTelemetryRisk')} ${Math.round(derived.risk)}`
+              ? ` · ${derived.riskMoveSan ? `${derived.riskMoveSan} ` : ''}${t(lang, 'archetypeTelemetryRisk')} ${Math.round(derived.risk)}/100`
               : ''}
             {derived.oppGap !== null
               ? ` · ${t(lang, 'archetypeTelemetryPressure')} ${derived.oppGap >= 0 ? `+${Math.round(derived.oppGap)}` : Math.round(derived.oppGap)}cp`

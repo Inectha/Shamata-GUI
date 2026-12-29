@@ -17,8 +17,8 @@ import {
   computeTimeTroubleRiskBadge,
   type TimeTroubleRiskInput,
 } from '../core/broadcastAnalysis';
-import { playUciOnFen } from '../core/chessRules';
-import { formatCanonicalEval, formatCanonicalWdl } from '../core/evalFormat';
+import { formatCanonicalEval, formatCanonicalNps, formatCanonicalWdl } from '../core/evalFormat';
+import { getTurnFromFen, playUciOnFen } from '../core/chessRules';
 import { classifyPawnStructure } from '../core/pawnStructureCluster';
 import { computeEngineDisagreement } from '../core/gmMetrics';
 import type { HorizonBranchResult } from '../core/horizonExplorer';
@@ -200,6 +200,18 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
     resolveInitialUnifiedInsightView(initialRouteAlias, defaultView)
   );
   const [isRawTelemetryOpen, setIsRawTelemetryOpen] = useState(false);
+  const [canScrollDown, setCanScrollDown] = useState(false);
+  const scrollContainerRef = React.useRef<HTMLDivElement | null>(null);
+
+  const updateScrollCue = React.useCallback(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    setCanScrollDown(el.scrollHeight - el.scrollTop - el.clientHeight > 8);
+  }, []);
+
+  React.useEffect(() => {
+    updateScrollCue();
+  }, [fen, isRawTelemetryOpen, updateScrollCue]);
 
   const handleSelectView = (nextView: UnifiedInsightView) => {
     setActiveView(nextView);
@@ -217,11 +229,27 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
     return engineStates.find((s) => s.engineId === shamataConfig.id) ?? null;
   }, [engineStates, shamataConfig]);
 
-  const report = shamataState?.studioReport ?? null;
+  const report =
+    shamataState && shamataState.fen === fen && !shamataState.isThreatSearch
+      ? shamataState.studioReport ?? null
+      : null;
   const shamataLinesForFen = useMemo(() => {
     if (!shamataState || shamataState.fen !== fen || shamataState.isThreatSearch) return undefined;
     return shamataState.lines;
   }, [shamataState, fen]);
+  const sideToMoveLabel = useMemo(() => {
+    const turn = getTurnFromFen(fen);
+    if (isNl) return turn === 'w' ? 'Wit' : 'Zwart';
+    return turn === 'w' ? 'White' : 'Black';
+  }, [fen, isNl]);
+  const localizeSharpnessTier = (tier: string | undefined, fallbackLabel: string): string => {
+    const key = (tier ?? fallbackLabel).trim().toLowerCase();
+    if (key === 'calm' || key === 'quiet') return isNl ? 'Rustig' : 'Calm';
+    if (key === 'balanced' || key === 'dynamic') return isNl ? 'Gebalanceerd' : 'Balanced';
+    if (key === 'sharp') return isNl ? 'Scherp' : 'Sharp';
+    if (key === 'critical') return isNl ? 'Kritiek' : 'Critical';
+    return fallbackLabel;
+  };
   const effectiveEngineMove = useMemo(
     () => (report ? resolveEffectiveEngineMove(report, shamataLinesForFen) : ''),
     [report, shamataLinesForFen]
@@ -246,15 +274,27 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
 
   const primaryLine = useMemo(() => {
     const enabledIds = new Set(engineConfigs.filter((c) => c.enabled).map((c) => c.id));
-    const active = engineStates.find((s) => enabledIds.has(s.engineId) && s.lines.length > 0);
+    const active = engineStates.find(
+      (s) =>
+        enabledIds.has(s.engineId) &&
+        s.fen === fen &&
+        !s.isThreatSearch &&
+        s.lines.length > 0
+    );
     return active?.lines[0] ?? null;
-  }, [engineConfigs, engineStates]);
+  }, [engineConfigs, engineStates, fen]);
 
   const secondLine = useMemo(() => {
     const enabledIds = new Set(engineConfigs.filter((c) => c.enabled).map((c) => c.id));
-    const active = engineStates.find((s) => enabledIds.has(s.engineId) && s.lines.length > 1);
+    const active = engineStates.find(
+      (s) =>
+        enabledIds.has(s.engineId) &&
+        s.fen === fen &&
+        !s.isThreatSearch &&
+        s.lines.length > 1
+    );
     return active?.lines[1] ?? null;
-  }, [engineConfigs, engineStates]);
+  }, [engineConfigs, engineStates, fen]);
 
   const spoilerLock = useMemo(
     () =>
@@ -478,7 +518,11 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
           />
         </div>
       ) : (
-        <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-2.5">
+        <div
+          ref={scrollContainerRef}
+          onScroll={updateScrollCue}
+          className="relative min-h-0 flex-1 space-y-2.5 overflow-y-auto p-2.5"
+        >
           {/* Active 360 Decision Drill / Blunder Preventer Card */}
           {drill360Session && onSubmit360Choice && onNext360Card && onStop360Drill && (
             <Drill360Card
@@ -568,10 +612,19 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
                     </span>
                   )}
                   {report && (
-                    <span className="inline-flex items-center gap-1 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-2 py-0.5 font-mono text-[10.5px] tabular-nums text-[var(--sh-text-secondary)]">
+                    <span
+                      title={
+                        isNl
+                          ? 'Stellingsscherpte (0–100): meet tactische volatiliteit, los van wie beter staat.'
+                          : 'Position sharpness (0–100): measures tactical volatility, independent of who stands better.'
+                      }
+                      className="inline-flex items-center gap-1 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-2 py-0.5 font-mono text-[10.5px] tabular-nums text-[var(--sh-text-secondary)]"
+                    >
                       <Flame className="h-3 w-3 text-[var(--sh-accent-text)]" />
                       <span>
-                        {report.sharpness_tier ?? report.sharpness_label} ({report.sharpness}/100)
+                        {isNl ? 'Scherpte' : 'Sharpness'}:{' '}
+                        {localizeSharpnessTier(report.sharpness_tier, report.sharpness_label)} (
+                        {report.sharpness}/100)
                       </span>
                     </span>
                   )}
@@ -612,7 +665,7 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
                     d{report?.depth ?? shamataState?.depth ?? primaryLine?.depth ?? 0}
                   </span>
                   {shamataState?.nps ? (
-                    <span>{Math.round(shamataState.nps / 1000)} kN/s</span>
+                    <span>{formatCanonicalNps(shamataState.nps)}</span>
                   ) : null}
                 </div>
               </div>
@@ -656,13 +709,19 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
                     const [ow, od, ol] = formatWdlSummary(report.obj_wdl);
                     const [hw, hd, hl] = formatWdlSummary(report.human_wdl);
                     return (
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--sh-border-subtle)] pt-1.5 text-[10.5px] text-[var(--sh-text-muted)]">
-                        <span className="font-mono tabular-nums">
-                          Obj WDL {ow}% / {od}% / {ol}%
-                        </span>
-                        <span className="font-mono tabular-nums text-[var(--sh-text-secondary)]">
-                          Human WDL {hw}% / {hd}% / {hl}%
-                        </span>
+                      <div className="space-y-1 border-t border-[var(--sh-border-subtle)] pt-1.5 text-[10.5px] text-[var(--sh-text-muted)]">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-mono tabular-nums">
+                            {isNl
+                              ? `Obj. WDL (${sideToMoveLabel}): W ${ow}% · R ${od}% · V ${ol}%`
+                              : `Obj WDL (${sideToMoveLabel}): W ${ow}% · D ${od}% · L ${ol}%`}
+                          </span>
+                          <span className="font-mono tabular-nums text-[var(--sh-text-secondary)]">
+                            {isNl
+                              ? `Praktisch WDL (${sideToMoveLabel}): W ${hw}% · R ${hd}% · V ${hl}%`
+                              : `Human WDL (${sideToMoveLabel}): W ${hw}% · D ${hd}% · L ${hl}%`}
+                          </span>
+                        </div>
                       </div>
                     );
                   })()}
@@ -673,13 +732,14 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
 
           {/* Layer 1 Narrative (ShamataStoryPanel) */}
           {!isSpoilerLocked && (
-            <div className="overflow-hidden rounded-lg border border-[var(--sh-border-subtle)]">
+            <div className="rounded-lg border border-[var(--sh-border-subtle)]">
               <ShamataStoryPanel
                 lang={lang}
                 fen={fen}
                 engineConfigs={engineConfigs}
                 engineStates={engineStates}
                 onPlayUciMove={onPlayUciMove}
+                embedded
               />
             </div>
           )}
@@ -772,7 +832,9 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
                     </div>
                     <div>
                       <span className="text-[var(--sh-text-muted)]">nps: </span>
-                      <span>{typeof report.nps === 'number' ? `${Math.round(report.nps / 1000)}k` : '—'}</span>
+                      <span>
+                        {typeof report.nps === 'number' ? formatCanonicalNps(report.nps) : '—'}
+                      </span>
                     </div>
                     <div>
                       <span className="text-[var(--sh-text-muted)]">time: </span>
@@ -838,6 +900,12 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
               </div>
             )}
           </div>
+          )}
+          {canScrollDown && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none sticky -bottom-2.5 -mx-2.5 h-6 bg-gradient-to-t from-[var(--sh-bg-panel)] to-transparent"
+            />
           )}
         </div>
       )}

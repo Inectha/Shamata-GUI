@@ -70,3 +70,10 @@ export function formatCanonicalWdl(
     tenths: floors,
   };
 }
+
+export function formatCanonicalNps(nps: number): string {
+  if (!Number.isFinite(nps) || nps <= 0) return '0 N/s';
+  if (nps >= 1_000_000) return `${(nps / 1_000_000).toFixed(2)} MN/s`;
+  if (nps >= 1_000) return `${Math.round(nps / 1_000)} kN/s`;
+  return `${Math.round(nps)} N/s`;
+}

@@ -1,14 +1,14 @@
 import React, { useMemo } from 'react';
 import { formatRefutationPlyLabel } from '../../core/refutationArrows';
 import type { BoardArrow } from '../../types/chess';
-import { computeArrowGeometry, squareToVisualCoords } from './boardHelpers';
+import {
+  type BoardArrowKind,
+  type RenderableBoardArrow,
+  computeArrowGeometry,
+  squareToVisualCoords,
+} from './boardHelpers';
 
-export type BoardArrowKind = 'engine' | 'human' | 'threat' | 'hint' | 'user' | 'drag';
-
-export interface RenderableBoardArrow extends BoardArrow {
-  offsetPx?: number;
-  kind?: BoardArrowKind;
-}
+export type { BoardArrowKind, RenderableBoardArrow };
 
 interface BoardArrowsLayerProps {
   flipped: boolean;
@@ -54,7 +54,7 @@ export const BoardArrowsLayer: React.FC<BoardArrowsLayerProps> = ({
 
     const isHumanChoice = arrow.kind === 'human';
     const isThreat = arrow.kind === 'threat';
-    const badgeText = isHumanChoice ? 'H' : (arrow.displayLabel ?? arrow.label);
+    const badgeText = arrow.displayLabel ?? (isHumanChoice ? 'H' : arrow.label);
     const badgeH = isShortMove ? 18 : 22;
     const badgeW = Math.max(badgeH, (badgeText?.length ?? 1) * (isShortMove ? 7.2 : 8.4) + 10);
     const bx = sx + ux * (isShortMove ? 14 : 18);
@@ -194,6 +194,87 @@ export const BoardArrowsLayer: React.FC<BoardArrowsLayerProps> = ({
     return items;
   }, [hasActiveRefutation, refutationArrows, flipped]);
 
+  const arrowBadgesToRender = useMemo(() => {
+    const placed: Array<{ x: number; y: number }> = [];
+    const items: Array<{
+      key: string;
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+      text: string;
+      color: string;
+      isHumanChoice: boolean;
+      isOpponentReply: boolean;
+      isShortMove: boolean;
+      opacity: number;
+    }> = [];
+
+    for (let idx = 0; idx < allArrows.length; idx++) {
+      const arrow = allArrows[idx];
+      const isHumanChoice = arrow.kind === 'human';
+      const badgeText = arrow.displayLabel ?? (isHumanChoice ? 'H' : arrow.label);
+      if (!badgeText) continue;
+      const geom = computeArrowGeometry(arrow, flipped);
+      if (!geom) continue;
+      const isShortBoardMove = geom.len <= 145;
+      const h = isShortBoardMove ? 18 : 22;
+      const w = Math.max(h, badgeText.length * (isShortBoardMove ? 7.2 : 8.4) + 10);
+
+      // For 1-square moves (orthogonal 100 or diagonal 141), place badge at the square border midpoint
+      // so it sits cleanly between the piece and the arrowhead without obscuring pawns (e.g. d3 -> d4).
+      const fromCoord = squareToVisualCoords(arrow.from, flipped);
+      let x: number;
+      let y: number;
+      if (isShortBoardMove && fromCoord) {
+        const originX = fromCoord.col * 100 + 50 - geom.uy * (arrow.offsetPx ?? 0);
+        const originY = fromCoord.row * 100 + 50 + geom.ux * (arrow.offsetPx ?? 0);
+        const dist = Math.min(50, Math.max(30, geom.len * 0.5));
+        x = originX + geom.ux * dist;
+        y = originY + geom.uy * dist;
+      } else {
+        x = geom.sx + geom.ux * 18;
+        y = geom.sy + geom.uy * 18;
+      }
+
+      const maxDist = Math.max(
+        24,
+        Math.hypot(geom.shaftEndX - geom.sx, geom.shaftEndY - geom.sy) - h / 2 - 4
+      );
+      let curDist = Math.hypot(x - geom.sx, y - geom.sy);
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const collides = placed.some((p) => Math.hypot(p.x - x, p.y - y) < 24);
+        if (!collides || curDist >= maxDist) break;
+        curDist = Math.min(maxDist, curDist + 24);
+        x = geom.sx + geom.ux * curDist;
+        y = geom.sy + geom.uy * curDist;
+      }
+      placed.push({ x, y });
+
+      const rawOpacity = arrow.opacity ?? 0.85;
+      // Never dim numeric/H badges down to 30% on PV #3; keep crisp legibility while preserving faint shaft hierarchy
+      const badgeOpacity = hasActiveRefutation
+        ? Math.max(0.28, rawOpacity)
+        : Math.max(arrow.kind === 'engine' && badgeText === '3' ? 0.8 : 0.9, rawOpacity);
+
+      items.push({
+        key: `arrow-badge-${arrow.from}-${arrow.to}-${arrow.kind ?? 'a'}-${idx}`,
+        x,
+        y,
+        w,
+        h,
+        text: badgeText,
+        color: arrow.color,
+        isHumanChoice,
+        isOpponentReply: Boolean(arrow.isOpponentReply),
+        isShortMove: isShortBoardMove,
+        opacity: badgeOpacity,
+      });
+    }
+
+    return items;
+  }, [allArrows, flipped, hasActiveRefutation]);
+
   return (
     <>
       <svg
@@ -201,9 +282,44 @@ export const BoardArrowsLayer: React.FC<BoardArrowsLayerProps> = ({
         viewBox="0 0 800 800"
         className="pointer-events-none absolute inset-0 h-full w-full"
       >
-        {allArrows.map((arrow, idx) =>
-          renderSvgArrow(arrow, `${arrow.from}-${arrow.to}-${arrow.kind ?? 'a'}-${idx}`)
-        )}
+        <g data-layer="shafts">
+          {allArrows.map((arrow, idx) =>
+            renderSvgArrow(arrow, `${arrow.from}-${arrow.to}-${arrow.kind ?? 'a'}-${idx}`, false, true)
+          )}
+        </g>
+        <g data-layer="badges">
+          {arrowBadgesToRender.map((badge) => (
+            <g
+              key={badge.key}
+              opacity={badge.opacity}
+              data-testid={badge.isHumanChoice ? 'board-human-choice-badge' : undefined}
+              data-badge-text={badge.text}
+            >
+              <rect
+                x={badge.x - badge.w / 2}
+                y={badge.y - badge.h / 2}
+                width={badge.w}
+                height={badge.h}
+                rx={badge.h / 2}
+                fill="var(--sh-bg-panel)"
+                stroke={badge.color}
+                strokeWidth={badge.isOpponentReply ? 1.5 : 2}
+                strokeDasharray={badge.isOpponentReply || badge.isHumanChoice ? '3 2' : undefined}
+              />
+              <text
+                x={badge.x}
+                y={badge.y + (badge.isShortMove ? 3.8 : 4.5)}
+                textAnchor="middle"
+                fill="var(--sh-text-primary)"
+                fontSize={badge.isShortMove ? 11 : 12.5}
+                fontWeight={700}
+                fontFamily="JetBrains Mono, Consolas, monospace"
+              >
+                {badge.text}
+              </text>
+            </g>
+          ))}
+        </g>
       </svg>
 
       {hasActiveRefutation && (

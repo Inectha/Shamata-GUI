@@ -23,6 +23,7 @@ import {
   type Role,
   type Square,
 } from 'chessops';
+import { makeFen } from 'chessops/fen';
 import type { LanguageId, ShamataStudioCandidate, ShamataStudioReport } from '../types/chess';
 import { createNullMoveFen, getPositionFromFen, normalizeEpd, resolveUciMove } from './chessRules';
 import { analyzePositionTelemetry } from './positionTelemetry';
@@ -455,24 +456,47 @@ function detectInterference(pov: Color, frames: PvFrame[]): RawCandidateMotif | 
     // Case A: Novotny/Grimshaw double-slider intersection (2 distinct enemy sliders severed at `interSq`)
     const distinctSliders = new Set(severedTargets.map((x) => x.sliderSq));
     const nextPov = frames[i + 2];
+    const matBefore = boardMaterialDiff(f.posBefore.board, pov);
+    const matAfterSettled = (upToIdx: number): number => {
+      const targetFrame = frames[upToIdx];
+      if (!targetFrame) return matBefore;
+      if (targetFrame.isCapture && upToIdx + 1 < frames.length && frames[upToIdx + 1].isCapture && frames[upToIdx + 1].toSq === targetFrame.toSq) {
+        return boardMaterialDiff(frames[upToIdx + 1].posAfter.board, pov);
+      }
+      return boardMaterialDiff(targetFrame.posAfter.board, pov);
+    };
+    const followUpWins = Boolean(
+      nextPov &&
+        nextPov.mover === pov &&
+        (nextPov.isCheckmate ||
+          (nextPov.isCapture && matAfterSettled(i + 2) - matBefore >= 100))
+    );
     const exploitedTarget = severedTargets.find((st) => {
       const targetPiece = f.posAfter.board.get(st.defendedSq);
       if (nextPov && nextPov.mover === pov) {
-        if (nextPov.toSq === st.defendedSq && (nextPov.isCapture || nextPov.isCheckmate)) {
+        if (nextPov.isCheckmate) return true;
+        if (
+          nextPov.toSq === st.defendedSq &&
+          nextPov.isCapture &&
+          matAfterSettled(i + 2) - matBefore >= 100
+        ) {
           return true;
         }
-        if (nextPov.isCheckmate) return true;
       }
-      return Boolean(targetPiece && targetPiece.color === opp && distinctSliders.size >= 2);
+      return Boolean(
+        targetPiece &&
+          targetPiece.color === opp &&
+          distinctSliders.size >= 2 &&
+          followUpWins
+      );
     });
 
-    if (exploitedTarget || (distinctSliders.size >= 2 && nextPov?.mover === pov)) {
-      const chosen = exploitedTarget ?? severedTargets[0];
+    if (exploitedTarget) {
       return {
         id: 'interference',
         plyIndex: f.plyIndex,
         actorSquare: makeSquare(interSq),
-        targetSquares: [makeSquare(chosen.sliderSq), makeSquare(chosen.defendedSq)],
+        targetSquares: [makeSquare(exploitedTarget.sliderSq), makeSquare(exploitedTarget.defendedSq)],
       };
     }
   }
@@ -506,19 +530,43 @@ function detectAttraction(pov: Color, frames: PvFrame[]): RawCandidateMotif | nu
     const followAtt = attacks(followPiece, followUp.toSq, followUp.posAfter.board.occupied);
     const hitsLuredPiece = followAtt.has(attrSq);
 
-    // Check discovered slider attack on `attrSq` as well
+    // Check NEW discovered slider attack on `attrSq` (must not have already attacked `attrSq` before followUp)
     let discoveredHitsLured = false;
     for (const sq of followUp.posAfter.board.occupied) {
+      if (sq === followUp.toSq) continue;
       const sp = followUp.posAfter.board.get(sq);
       if (sp && sp.color === pov && SLIDER_ROLES.has(sp.role)) {
-        if (attacks(sp, sq, followUp.posAfter.board.occupied).has(attrSq)) {
+        const attacksAfter = attacks(sp, sq, followUp.posAfter.board.occupied).has(attrSq);
+        const attackedBefore = attacks(sp, sq, followUp.posBefore.board.occupied).has(attrSq);
+        if (attacksAfter && !attackedBefore) {
           discoveredHitsLured = true;
           break;
         }
       }
     }
 
-    if (followUp.isCheckmate || hitsLuredPiece || discoveredHitsLured) {
+    // Reject equal/routine trades (e.g. Qxd5 Qxd5 Nc3) — require mate, net material win by ply+4, or check-fork
+    const matStart = boardMaterialDiff(f.posBefore.board, pov);
+    const settledIdx =
+      i + 4 < frames.length ? i + 4 : i + 2;
+    const matEnd = boardMaterialDiff(frames[settledIdx].posAfter.board, pov);
+    const isEqualQueenTrade =
+      f.capturedPiece?.role === 'queen' && oppReply.capturedPiece?.role === 'queen';
+    const followUpIsForkOrCheck =
+      followUp.isCheck && (hitsLuredPiece || discoveredHitsLured);
+    const winsMaterialInPv =
+      matEnd - matStart >= 100 ||
+      (followUpIsForkOrCheck &&
+        i + 4 < frames.length &&
+        frames[i + 4].isCapture &&
+        boardMaterialDiff(frames[i + 4].posAfter.board, pov) - matStart >= 0);
+
+    if (
+      !isEqualQueenTrade &&
+      (followUp.isCheckmate ||
+        ((hitsLuredPiece || discoveredHitsLured) &&
+          (winsMaterialInPv || (followUpIsForkOrCheck && f.isCheck))))
+    ) {
       return {
         id: 'attraction',
         plyIndex: f.plyIndex,
@@ -544,7 +592,8 @@ function detectDeflection(pov: Color, frames: PvFrame[]): RawCandidateMotif | nu
     const defFromSq = oppReply.fromSq;
     const defenderPiece = oppReply.movedPiece;
     const dutySq = followUp.toSq;
-    if (dutySq === f.toSq || dutySq === defFromSq) continue;
+    // Capturing the piece that just moved onto `dutySq` is a recapture, not deflection
+    if (dutySq === f.toSq || dutySq === defFromSq || dutySq === oppReply.toSq) continue;
 
     // Did `defenderPiece` on `defFromSq` defend `dutySq` before being forced/lured away?
     const defendedBefore = attacks(
@@ -567,7 +616,12 @@ function detectDeflection(pov: Color, frames: PvFrame[]): RawCandidateMotif | nu
       attacks(f.movedPiece, f.toSq, f.posAfter.board.occupied).has(defFromSq);
     if (!provoked) continue;
 
-    if (followUp.isCapture || followUp.isCheckmate) {
+    // Follow-up must mate or actually win an underdefended target on `dutySq` (SEE >= 100 cp), never an equal/losing trade
+    const followUpSee =
+      followUp.isCapture
+        ? staticExchangeEval(followUp.posBefore.board, followUp.fromSq, followUp.toSq)
+        : 0;
+    if (followUp.isCheckmate || (followUp.isCapture && followUpSee >= 100)) {
       return {
         id: 'deflection',
         plyIndex: f.plyIndex,
@@ -620,13 +674,29 @@ function detectCapturingDefender(pov: Color, frames: PvFrame[]): RawCandidateMot
 }
 
 function hasAnySafeSquare(pos: Chess, sq: Square, piece: Piece): boolean {
-  const dests = pos.dests(sq);
+  let evalPos = pos;
+  if (pos.turn !== piece.color) {
+    const setup = pos.toSetup();
+    setup.turn = piece.color;
+    setup.epSquare = undefined;
+    const flipped = Chess.fromSetup(setup);
+    if (!flipped.isOk) {
+      // Fallback: check pseudo-legal attacks minus occupied friendly squares
+      const raw = attacks(piece, sq, pos.board.occupied);
+      for (const d of raw) {
+        const occ = pos.board.get(d);
+        if (occ && occ.color === piece.color) continue;
+        if (staticExchangeEval(pos.board, sq, d, false) >= -50) return true;
+      }
+      return false;
+    }
+    evalPos = flipped.unwrap();
+  }
+  const dests = evalPos.dests(sq);
   if (dests.isEmpty()) return false;
   for (const d of dests) {
-    // If moving `piece` from `sq` to `d` does not lose material (`SEE >= -50`), it has a safe escape!
-    const see = staticExchangeEval(pos.board, sq, d, false);
+    const see = staticExchangeEval(evalPos.board, sq, d, false);
     if (see >= -50) {
-      // Also check that `d` is valid and doesn't leave `piece` attacked by a strictly lower-valued enemy pawn/minor
       return true;
     }
   }
@@ -666,7 +736,7 @@ function detectTrappedPiece(pov: Color, frames: PvFrame[]): RawCandidateMotif | 
       // Crucial trapped condition: 0 safe escape squares in `f.posAfter`!
       if (hasAnySafeSquare(f.posAfter, sq, ep)) continue;
 
-      // Confirm captured within next 3 plies (never claim trapped on an unproven 1-ply PV)
+      // Confirm the trapped piece `ep` itself is captured within next 3 plies (never trigger on unrelated material gain)
       let capturedInPv = false;
       const matStart = boardMaterialDiff(f.posBefore.board, pov);
       for (let j = i + 1; j < Math.min(frames.length, i + 4); j++) {
@@ -675,12 +745,9 @@ function detectTrappedPiece(pov: Color, frames: PvFrame[]): RawCandidateMotif | 
           jf.mover === pov &&
           jf.isCapture &&
           jf.capturedPiece?.role === ep.role &&
+          (jf.capturedSq === sq || jf.toSq === sq || jf.capturedPiece.color === opp) &&
           boardMaterialDiff(jf.posAfter.board, pov) - matStart >= 150
         ) {
-          capturedInPv = true;
-          break;
-        }
-        if (boardMaterialDiff(jf.posAfter.board, pov) - matStart >= 150) {
           capturedInPv = true;
           break;
         }
@@ -730,7 +797,8 @@ function detectFork(pov: Color, frames: PvFrame[]): RawCandidateMotif | null {
 
     const att = attacks(forker, f.toSq, f.posAfter.board.occupied);
     const forkTargets: Square[] = [];
-    const forkerVal = ROLE_VALUE_CP[forker.role];
+    const forkerVal =
+      forker.role === 'knight' || forker.role === 'bishop' ? 300 : ROLE_VALUE_CP[forker.role];
 
     for (const tSq of att) {
       const tp = f.posAfter.board.get(tSq);
@@ -739,8 +807,10 @@ function detectFork(pov: Color, frames: PvFrame[]): RawCandidateMotif | null {
         forkTargets.push(tSq);
         continue;
       }
-      const tpVal = ROLE_VALUE_CP[tp.role];
+      const tpVal =
+        tp.role === 'knight' || tp.role === 'bishop' ? 300 : ROLE_VALUE_CP[tp.role];
       const seeOnTarget = staticExchangeEval(f.posAfter.board, f.toSq, tSq);
+      // Require strictly higher piece value OR winning exchange (never knight vs defended bishop equal trade)
       if (tpVal > forkerVal || (tpVal >= 300 && seeOnTarget >= 150)) {
         forkTargets.push(tSq);
       }
@@ -748,14 +818,26 @@ function detectFork(pov: Color, frames: PvFrame[]): RawCandidateMotif | null {
 
     if (forkTargets.length < 2) continue;
 
-    // Confirm one of the targets falls on `ply + 2` (or PV ends / wins >= 150cp material)
+    // Verify forker is not pinned away from capturing targets (when it can move legally next turn)
     const followUp = frames[i + 2];
-    const winsInPv =
-      !followUp ||
-      followUp.isCheckmate ||
-      forkTargets.includes(followUp.toSq) ||
-      boardMaterialDiff(followUp.posAfter.board, pov) - boardMaterialDiff(f.posBefore.board, pov) >=
-        150;
+    const replyAfterFollow = frames[i + 3];
+    const matStart = boardMaterialDiff(f.posBefore.board, pov);
+    const winsInPv = followUp
+      ? followUp.isCheckmate ||
+        (forkTargets.includes(followUp.toSq) &&
+          (replyAfterFollow
+            ? boardMaterialDiff(replyAfterFollow.posAfter.board, pov) - matStart >= 100
+            : boardMaterialDiff(followUp.posAfter.board, pov) - matStart >= 100)) ||
+        boardMaterialDiff(
+          (replyAfterFollow ?? followUp).posAfter.board,
+          pov
+        ) -
+          matStart >=
+          150
+      : forkTargets.some((tSq) => {
+          const tp = f.posAfter.board.get(tSq);
+          return tp?.role === 'king' || staticExchangeEval(f.posAfter.board, f.toSq, tSq) >= 150;
+        });
 
     if (winsInPv) {
       return {
@@ -809,12 +891,17 @@ function detectSkewer(pov: Color, frames: PvFrame[]): RawCandidateMotif | null {
             (frontVal >= 500 && frontVal === backVal && frontVal > ROLE_VALUE_CP[slider.role]);
           if (!isValidSkewerHierarchy) continue;
 
-          // At `ply + 1` frontPiece moves away, and at `ply + 2` slider captures `backSq`!
+          // At `ply + 1` frontPiece moves away, and at `ply + 2` slider captures `backSq` with net gain or mate!
+          const matStart = boardMaterialDiff(f.posBefore.board, pov);
+          const replyAfter = frames[i + 3];
+          const settledMat = boardMaterialDiff((replyAfter ?? followUp).posAfter.board, pov);
+          const followSee = staticExchangeEval(followUp.posBefore.board, sliderSq, backSq);
           if (
             oppReply.fromSq === frontSq &&
             followUp.fromSq === sliderSq &&
             followUp.toSq === backSq &&
-            followUp.isCapture
+            followUp.isCapture &&
+            (followUp.isCheckmate || followSee >= 100 || settledMat - matStart >= 100)
           ) {
             return {
               id: 'skewer',
@@ -873,26 +960,38 @@ function detectPin(pov: Color, frames: PvFrame[]): RawCandidateMotif | null {
             ROLE_VALUE_CP[behindPiece.role] >= 500;
           if (!isAbsolutePin && !isRelativePin) continue;
 
-          // Check that the PV exploits this pin!
+          // Check that the PV exploits this pin while the pin ray is STILL intact!
+          const pinRay = ray(sliderSq, behindSq);
+          const isRayIntactAt = (posCheck: Chess): boolean => {
+            const sP = posCheck.board.get(sliderSq);
+            const pP = posCheck.board.get(pinnedSq);
+            const bP = posCheck.board.get(behindSq);
+            if (!sP || sP.color !== pov || !SLIDER_ROLES.has(sP.role)) return false;
+            if (!pP || pP.color !== opp || pP.role !== pinnedPiece.role) return false;
+            if (!bP || bP.color !== opp) return false;
+            const betweenSet = between(sliderSq, behindSq);
+            for (const sqOnRay of betweenSet) {
+              if (sqOnRay === pinnedSq) continue;
+              if (posCheck.board.occupied.has(sqOnRay)) return false;
+            }
+            return true;
+          };
           for (const f of frames) {
             if (f.mover !== pov || f.plyIndex < state.plyIndex) continue;
+            const intactBefore = isRayIntactAt(f.posBefore);
+            const intactAfter = isRayIntactAt(f.posAfter);
 
-            // Exploitation A: `pov` attacks or captures `pinnedSq` with another piece/pawn (or wins `pinnedSq`)
+            // Exploitation A: `pov` attacks or captures `pinnedSq` while the pin holds
             const newPieceAttacksPinned =
               f.fromSq !== sliderSq &&
-              (f.toSq === pinnedSq ||
-                attacks(f.movedPiece, f.toSq, f.posAfter.board.occupied).has(pinnedSq));
+              ((intactBefore && f.toSq === pinnedSq) ||
+                (intactAfter && attacks(f.movedPiece, f.toSq, f.posAfter.board.occupied).has(pinnedSq)));
 
-            // Exploitation B: `pov` captures/mates on a square `f.toSq` that `pinnedPiece` pseudo-defended,
-            // because `pinnedPiece` is paralyzed by the pin!
-            const pinnedStillOnSq =
-              f.posBefore.board.get(pinnedSq)?.color === opp &&
-              f.posBefore.board.get(pinnedSq)?.role === pinnedPiece.role &&
-              f.posBefore.board.get(sliderSq)?.color === pov &&
-              f.posBefore.board.get(behindSq)?.color === opp;
+            // Exploitation B: `pov` captures/mates on a square `f.toSq` off the pin ray that `pinnedPiece` pseudo-defended
             const paralyzedDefenderExploit =
-              pinnedStillOnSq &&
+              intactBefore &&
               f.toSq !== pinnedSq &&
+              !pinRay.has(f.toSq) &&
               (f.isCapture || f.isCheckmate) &&
               attacks(pinnedPiece, pinnedSq, f.posBefore.board.occupied).has(f.toSq);
 
@@ -931,13 +1030,18 @@ function detectQuietMove(pov: Color, frames: PvFrame[]): RawCandidateMotif | nul
       directHangingThreat += 1;
     }
   }
-  // Note: attacking TWO pieces at once is a fork (handled & excluded above); attacking ONE undefended piece is a simple threat, not a quiet move
-  if (directHangingThreat === 1) return null;
+  // Note: attacking undefended piece(s) is a direct threat or fork, not a quiet move
+  if (directHangingThreat >= 1) return null;
 
   const matStart = boardMaterialDiff(f1.posBefore.board, pov);
-  for (const f of frames) {
+  for (let idx = 0; idx < frames.length; idx++) {
+    const f = frames[idx];
     if (f.mover !== pov || f.plyIndex < 3) continue;
-    const netGain = boardMaterialDiff(f.posAfter.board, pov) - matStart;
+    const settledFrame =
+      f.isCapture && idx + 1 < frames.length && frames[idx + 1].isCapture && frames[idx + 1].toSq === f.toSq
+        ? frames[idx + 1]
+        : f;
+    const netGain = boardMaterialDiff(settledFrame.posAfter.board, pov) - matStart;
     if (f.isCheckmate || netGain >= 200) {
       return {
         id: 'quietMove',
@@ -1137,7 +1241,7 @@ export function clearProphylaxisCache(): void {
  * Evaluates false-positive-resistant Null-Move Threat & Prophylaxis rules (Spec §2.1.B).
  */
 export function evaluateProphylaxis(input: ProphylaxisEvalInput): ProphylaxisReport {
-  const cacheKey = `${normalizeEpd(input.fen)}|${input.candidateMoveUci ?? ''}|${input.sideWinPctBefore.toFixed(1)}|${input.sideWinPctAfterNullMove.toFixed(1)}|${input.threatMoveUci ?? ''}|${input.sideWinPctAfterThreatOnCandidate ?? 'na'}`;
+  const cacheKey = `${normalizeEpd(input.fen)}|${input.candidateMoveUci ?? ''}|${input.sideWinPctBefore.toFixed(1)}|${input.sideWinPctAfterNullMove.toFixed(1)}|${input.threatMoveUci ?? ''}|${input.sideWinPctAfterThreatOnCandidate ?? 'na'}|${input.bestMoveWinPct ?? 'na'}|${input.candidateMoveWinPct ?? 'na'}|${input.evalCpBefore ?? 'na'}`;
   const cached = prophylaxisCache.get(cacheKey);
   if (cached) return cached;
 
@@ -1328,10 +1432,10 @@ export function computeStructuralDeltas(beforeFen: string, moveUci: string): Str
       weakDiagonalCreated = 'e1-h4';
     } else if (!isWhite && kingSq === 60 && fromStr === 'f7') {
       weakDiagonalCreated = 'e8-h5';
-    } else if (isWhite && (kingSq === 6 || kingSq === 4) && (fromStr === 'g2' || fromStr === 'f2')) {
-      weakDiagonalCreated = kingSq === 6 ? 'g1-a7' : 'e1-h4';
-    } else if (!isWhite && (kingSq === 62 || kingSq === 60) && (fromStr === 'g7' || fromStr === 'f7')) {
-      weakDiagonalCreated = kingSq === 62 ? 'g8-a2' : 'e8-h5';
+    } else if (isWhite && kingSq === 6 && fromStr === 'f2') {
+      weakDiagonalCreated = 'g1-a7';
+    } else if (!isWhite && kingSq === 62 && fromStr === 'f7') {
+      weakDiagonalCreated = 'g8-a2';
     }
   }
 
@@ -1349,8 +1453,7 @@ export function computeStructuralDeltas(beforeFen: string, moveUci: string): Str
     } else if (
       isWhite &&
       toStr === 'd3' &&
-      posBefore.board.get(12)?.role === 'pawn' &&
-      posBefore.board.get(12)?.color === 'white' &&
+      posBefore.board.get(12)?.role !== 'pawn' &&
       posAfter.board.get(5)?.role === 'bishop' &&
       posAfter.board.get(5)?.color === 'white'
     ) {
@@ -1358,8 +1461,7 @@ export function computeStructuralDeltas(beforeFen: string, moveUci: string): Str
     } else if (
       !isWhite &&
       toStr === 'd6' &&
-      posBefore.board.get(52)?.role === 'pawn' &&
-      posBefore.board.get(52)?.color === 'black' &&
+      posBefore.board.get(52)?.role !== 'pawn' &&
       posAfter.board.get(61)?.role === 'bishop' &&
       posAfter.board.get(61)?.color === 'black'
     ) {
@@ -1368,30 +1470,23 @@ export function computeStructuralDeltas(beforeFen: string, moveUci: string): Str
   }
 
   // 4. Pawn weakness delta (isolated + doubled files)
-  const beforeTel = analyzePositionTelemetry(beforeFen, 'en');
-  const afterFen = `${beforeFen}`;
-  let pawnWeaknessDelta = 0;
-  if (beforeTel) {
-    // Count isolated + doubled directly on posAfter vs posBefore
-    const countPawnWeaknesses = (pos: Chess): number => {
-      const filesCount = [0, 0, 0, 0, 0, 0, 0, 0];
-      for (const sq of pos.board.pawn) {
-        const p = pos.board.get(sq);
-        if (p?.color === mover) filesCount[squareFile(sq)] += 1;
-      }
-      let weaknesses = 0;
-      for (let f = 0; f < 8; f++) {
-        if (filesCount[f] === 0) continue;
-        if (filesCount[f] > 1) weaknesses += filesCount[f] - 1; // doubled
-        const left = f > 0 ? filesCount[f - 1] : 0;
-        const right = f < 7 ? filesCount[f + 1] : 0;
-        if (left === 0 && right === 0) weaknesses += 1; // isolated
-      }
-      return weaknesses;
-    };
-    void afterFen;
-    pawnWeaknessDelta = countPawnWeaknesses(posAfter) - countPawnWeaknesses(posBefore);
-  }
+  const countPawnWeaknesses = (pos: Chess): number => {
+    const filesCount = [0, 0, 0, 0, 0, 0, 0, 0];
+    for (const sq of pos.board.pawn) {
+      const p = pos.board.get(sq);
+      if (p?.color === mover) filesCount[squareFile(sq)] += 1;
+    }
+    let weaknesses = 0;
+    for (let f = 0; f < 8; f++) {
+      if (filesCount[f] === 0) continue;
+      if (filesCount[f] > 1) weaknesses += filesCount[f] - 1; // doubled
+      const left = f > 0 ? filesCount[f - 1] : 0;
+      const right = f < 7 ? filesCount[f + 1] : 0;
+      if (left === 0 && right === 0) weaknesses += 1; // isolated
+    }
+    return weaknesses;
+  };
+  const pawnWeaknessDelta = countPawnWeaknesses(posAfter) - countPawnWeaknesses(posBefore);
 
   return {
     kingShieldDelta,
@@ -1448,8 +1543,12 @@ export function classifyShamataArchetype(
     typeof input.pv2WinPct === 'number' ? input.pv1WinPct - input.pv2WinPct : 0;
   const deltaWinVsPv1 = Math.max(0, input.pv1WinPct - input.moveWinPct);
 
-  // 1. only_lifeline
-  if ((ownGap >= 150 || pv1MinusPv2WinPct >= 15) && input.pv1WinPct >= 35) {
+  // 1. only_lifeline (never fire on a blunder far behind PV1!)
+  if (
+    (ownGap >= 150 || pv1MinusPv2WinPct >= 15) &&
+    input.pv1WinPct >= 35 &&
+    deltaWinVsPv1 <= 3.5
+  ) {
     return 'only_lifeline';
   }
 
@@ -1663,9 +1762,7 @@ export function buildPositionFactBundle(params: {
   const report = params.studioReport ?? null;
   const moveNorm = params.moveUci.trim().toLowerCase();
   const matchedCand =
-    report?.candidates.find((c) => c.move.trim().toLowerCase() === moveNorm) ??
-    report?.candidates[0] ??
-    null;
+    report?.candidates.find((c) => c.move.trim().toLowerCase() === moveNorm) ?? null;
   const engineCand = report
     ? report.candidates.find(
         (c) => c.move.trim().toLowerCase() === report.engine_move.trim().toLowerCase()
@@ -1710,6 +1807,15 @@ export function buildPositionFactBundle(params: {
     0,
     (isWhiteMove ? 1 : -1) * (params.beforeCpWhite - params.afterCpWhite)
   );
+  let afterFen = params.beforeFen;
+  if (posBefore) {
+    const playedMove = resolveUciMove(posBefore, params.moveUci);
+    if (playedMove) {
+      const next = posBefore.clone();
+      next.play(playedMove);
+      afterFen = makeFen(next.toSetup());
+    }
+  }
   const transitionBucket = classifyEvalTransition({
     ply: 1,
     moveNumber: 1,
@@ -1718,7 +1824,7 @@ export function buildPositionFactBundle(params: {
     uci: params.moveUci,
     classification: lossCp >= 200 ? 'blunder' : lossCp >= 100 ? 'mistake' : 'inaccuracy',
     beforeFen: params.beforeFen,
-    afterFen: params.beforeFen,
+    afterFen,
     beforeCpWhite: params.beforeCpWhite,
     afterCpWhite: params.afterCpWhite,
     beforeMateWhite: params.beforeMateWhite ?? null,
@@ -1747,48 +1853,6 @@ function detectTacticalMotifsFromPosition(
   pvUci: string[],
   options?: DetectMotifsOptions
 ): MotifEvidence[] {
-  // Fast inline FEN reconstruction via chessops makeFen
-  const setup = pos.toSetup();
-  const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
-  const rows: string[] = [];
-  for (let r = 7; r >= 0; r--) {
-    let empty = 0;
-    let row = '';
-    for (let f = 0; f < 8; f++) {
-      const p = setup.board.get(r * 8 + f);
-      if (!p) {
-        empty += 1;
-      } else {
-        if (empty > 0) {
-          row += String(empty);
-          empty = 0;
-        }
-        const ch =
-          p.role === 'knight'
-            ? 'n'
-            : p.role === 'king'
-              ? 'k'
-              : p.role === 'queen'
-                ? 'q'
-                : p.role === 'rook'
-                  ? 'r'
-                  : p.role === 'bishop'
-                    ? 'b'
-                    : 'p';
-        row += p.color === 'white' ? ch.toUpperCase() : ch;
-      }
-    }
-    if (empty > 0) row += String(empty);
-    rows.push(row);
-  }
-  const turn = setup.turn === 'white' ? 'w' : 'b';
-  let castling = '';
-  if (setup.castlingRights.has(7)) castling += 'K';
-  if (setup.castlingRights.has(0)) castling += 'Q';
-  if (setup.castlingRights.has(63)) castling += 'k';
-  if (setup.castlingRights.has(56)) castling += 'q';
-  if (!castling) castling = '-';
-  const ep = setup.epSquare !== undefined ? `${files[squareFile(setup.epSquare)]}${squareRank(setup.epSquare) + 1}` : '-';
-  const fen = `${rows.join('/')} ${turn} ${castling} ${ep} ${setup.halfmoves} ${setup.fullmoves}`;
+  const fen = makeFen(pos.toSetup());
   return detectTacticalMotifs(fen, pvUci, options);
 }

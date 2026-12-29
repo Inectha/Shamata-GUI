@@ -4,16 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self';" />
-  <title>Shamata v3.1.1 — See the Best Move and the Human Move</title>
+  <title>Shamata v3.1.2 — See the Best Move and the Human Move</title>
   <meta name="description" content="Free, offline-first open-source chess studio bundled with Shamata NNUE 1.0.0 (58.3M pure-RL self-play positions), clear explanations for both sides, 40+ piece sets, physical E-Boards, and pure paper-white PDF dossiers." />
   <link rel="icon" type="image/png" href="./assets/icon.png" />
-  <meta property="og:title" content="Shamata v3.1.1 — See the Best Move and the Human Move" />
+  <meta property="og:title" content="Shamata v3.1.2 — See the Best Move and the Human Move" />
   <meta property="og:description" content="Free, offline-first chess studio for analysis, preparation, realistic sparring, physical E-Boards, and pure-white printable study dossiers." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://inectha.github.io/Shamata-GUI/" />
   <meta property="og:image" content="https://inectha.github.io/Shamata-GUI/assets/dark-studio-analysis.png" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Shamata v3.1.1 — See the Best Move and the Human Move" />
+  <meta name="twitter:title" content="Shamata v3.1.2 — See the Best Move and the Human Move" />
   <meta name="twitter:description" content="Free, offline-first chess studio bundled with Shamata NNUE 1.0.0 (58.3M pure-RL self-play positions)." />
   <meta name="twitter:image" content="https://inectha.github.io/Shamata-GUI/assets/dark-studio-analysis.png" />
   <link rel="stylesheet" href="./styles.css" />
@@ -24,7 +24,7 @@
       <div class="hero-copy">
         <div class="brand-row">
           <img src="./assets/icon.png" alt="Shamata crown seal" class="brand-seal" width="44" height="44" />
-          <span class="eyebrow">v3.1.1 · MIT GUI · GPLv3 Engine · Offline-First</span>
+          <span class="eyebrow">v3.1.2 · MIT GUI · GPLv3 Engine · Offline-First</span>
         </div>
         <h1>Shamata</h1>
         <p class="subtitle">See the best move <em>and</em> the human move.</p>
@@ -35,7 +35,7 @@
           with zero subscriptions and zero telemetry.
         </p>
         <div class="cta-row">
-          <a class="btn btn-primary" href="#install">Download v3.1.1</a>
+          <a class="btn btn-primary" href="#install">Download v3.1.2</a>
           <a class="btn btn-secondary" href="#tour">Interactive Tour</a>
           <a class="btn btn-secondary" href="#exports">Sample Exports</a>
           <a class="btn btn-ghost" href="https://github.com/Inectha/Shamata-GUI">GitHub →</a>
@@ -52,7 +52,7 @@
       </div>
 
       <figure class="hero-media">
-        <img src="./assets/shamata-demo-v310.gif" alt="15-second animated tour of Shamata Chess Studio v3.1.1" width="980" height="668" />
+        <img src="./assets/shamata-demo-v310.gif" alt="15-second animated tour of Shamata Chess Studio v3.1.2" width="980" height="668" />
         <figcaption>15-second tour · Bundled <strong>Shamata NNUE 1.0.0</strong>, 100% offline.</figcaption>
       </figure>
     </div>
@@ -110,25 +110,25 @@
 
     <section id="features" class="card">
       <div class="section-head">
-        <h2>What's New in v3.1.1</h2>
-        <p class="muted">Polished from real tournament broadcasts, live analysis sessions, and print testing.</p>
+        <h2>What's New in v3.1.2</h2>
+        <p class="muted">Transparent hotfix verified by a 14-invariant, 32-position live engine corpus audit.</p>
       </div>
       <div class="grid-3">
         <article class="feature-box">
-          <h3>Reliable Live Broadcasts</h3>
-          <p class="muted">A resizable sidebar with compact icons keeps player names readable. Bogus <code>0:00:00</code> clocks are ignored, finished rounds stop ticking, missing clocks show a clear <code>--:--</code> tooltip, and duplicate alerts are eliminated.</p>
+          <h3>Verified Studio Commentary</h3>
+          <p class="muted">Hard blunder guards stop losing candidate lines from being praised, recaptures are reported accurately, tactical motifs are strictly verified, WDL bars sum to 100%, and risk scores render as crisp <code>Risk X/100</code> card badges.</p>
         </article>
         <article class="feature-box">
-          <h3>Pure Paper-White PDFs</h3>
-          <p class="muted">All 7 PDF, worksheet, scouting, and match exports now print on pure <code>#FFFFFF</code> paper with crisp vector pieces, unboxed chess annotations (<code>?!</code>, <code>??</code>, <code>!</code>), transparent evals, and a crown seal on Museum Cards.</p>
+          <h3>Stabilized 1·H / 2·H / 3·H Arrows</h3>
+          <p class="muted">Odd-depth <code>SHAMATA_JSON</code> lag no longer causes flickering phantom blue <code>H</code> arrows. Badges live on a dedicated high-contrast SVG layer and center cleanly on short 1-square moves.</p>
         </article>
         <article class="feature-box">
-          <h3>Accurate "Why Not?" Refutations</h3>
-          <p class="muted">Click any played mistake and press <em>Why Not?</em> to see the exact played move followed by the direct refutation sequence on the board — without shifting your cursor in the move list.</p>
+          <h3>Honest Cloud Cache Status</h3>
+          <p class="muted">Lichess Cloud and ChessDB cache misses (<code>404</code>) now show explicit <code>NO CACHE</code> badges instead of hanging on <em>"Engine calculating position..."</em>, paired with clearer Engine Manager test feedback.</p>
         </article>
         <article class="feature-box">
-          <h3>Keyboard SAN &amp; 1-Click Sparring</h3>
-          <p class="muted">Type moves directly from the keyboard (including castling and Chess960), or click <em>Spar this position</em> to jump straight from analysis into unrated practice against your chosen Elo level.</p>
+          <h3>Pure Paper-White PDFs &amp; Broadcasts</h3>
+          <p class="muted">All 7 PDF, worksheet, scouting, and match exports print on pure <code>#FFFFFF</code> paper with unboxed annotations and crown seals — plus resizable live tournament sidebars with bogus <code>0:00:00</code> clock suppression.</p>
         </article>
         <article class="feature-box">
           <h3>Classical Pieces &amp; 40+ Set Browser</h3>
@@ -226,7 +226,7 @@
 
     <section id="install" class="card">
       <div class="section-head">
-        <h2>60-Second Install (v3.1.1)</h2>
+        <h2>60-Second Install (v3.1.2)</h2>
         <p class="muted">Verified SHA-256 / SHA-512 checksums and GitHub build provenance are published with every release.</p>
       </div>
       <div class="grid-3">
@@ -261,7 +261,7 @@
 
   <footer class="footer">
     <div class="container footer-inner">
-      <span>Shamata v3.1.1 · Free &amp; Open Source · MIT GUI + GPLv3 Shamata-NNUE 1.0.0</span>
+      <span>Shamata v3.1.2 · Free &amp; Open Source · MIT GUI + GPLv3 Shamata-NNUE 1.0.0</span>
       <nav class="footer-links" aria-label="Project links">
         <a href="https://github.com/Inectha/Shamata-GUI">GitHub</a>
         <a href="https://github.com/Inectha/Shamata-GUI/releases/latest">Releases</a>

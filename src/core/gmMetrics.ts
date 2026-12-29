@@ -7,7 +7,7 @@ export function formatEval(
   scoreCp: number | null | undefined,
   scoreMate: number | null | undefined
 ): string {
-  if (scoreMate !== null && scoreMate !== undefined) {
+  if (scoreMate !== null && scoreMate !== undefined && scoreMate !== 0) {
     return scoreMate > 0 ? `+M${scoreMate}` : `-M${Math.abs(scoreMate)}`;
   }
   if (scoreCp === null || scoreCp === undefined) {
@@ -22,7 +22,7 @@ export function evalToWhiteBarPercent(
   scoreCp: number | null | undefined,
   scoreMate: number | null | undefined
 ): number {
-  if (scoreMate !== null && scoreMate !== undefined) {
+  if (scoreMate !== null && scoreMate !== undefined && scoreMate !== 0) {
     return scoreMate > 0 ? 98 : 2;
   }
   if (scoreCp === null || scoreCp === undefined) return 50;
@@ -72,12 +72,25 @@ export function computePositionSharpness(
   let isOnlyMove = false;
 
   if (best && second) {
-    const cp1 =
-      best.scoreMate !== null ? (best.scoreMate > 0 ? 1500 : -1500) : (best.scoreCp ?? 0);
-    const cp2 =
-      second.scoreMate !== null ? (second.scoreMate > 0 ? 1500 : -1500) : (second.scoreCp ?? 0);
+    const isMate1 = best.scoreMate !== null && best.scoreMate !== 0;
+    const isMate2 = second.scoreMate !== null && second.scoreMate !== 0;
+    const cp1 = isMate1
+      ? best.scoreMate! > 0
+        ? 15000 - Math.min(99, best.scoreMate!) * 100
+        : -15000 + Math.min(99, Math.abs(best.scoreMate!)) * 100
+      : (best.scoreCp ?? 0);
+    const cp2 = isMate2
+      ? second.scoreMate! > 0
+        ? 15000 - Math.min(99, second.scoreMate!) * 100
+        : -15000 + Math.min(99, Math.abs(second.scoreMate!)) * 100
+      : (second.scoreCp ?? 0);
     secondBestGapCp = Math.abs(cp1 - cp2);
-    if (secondBestGapCp >= 115 && Math.abs(cp1) < 900) {
+    const bestIsWinningMate = isMate1 && best.scoreMate! > 0;
+    const secondIsWinningMate = isMate2 && second.scoreMate! > 0;
+    if (
+      (bestIsWinningMate && !secondIsWinningMate) ||
+      (secondBestGapCp >= 115 && (Math.abs(cp1) < 900 || isMate1 !== isMate2))
+    ) {
       isOnlyMove = true;
     }
   }
@@ -134,6 +147,7 @@ export interface EngineDisagreement {
 
 interface PvSimProfile {
   sanMoves: string[];
+  fenByPly: string[];
   finalFen: string;
   hadCheck: boolean;
   tradedQueens: boolean;
@@ -191,6 +205,7 @@ function simulatePvProfile(fen: string, uciMoves: string[], lang: LanguageId, ma
 
   let curFen = fen;
   const sanMoves: string[] = [];
+  const fenByPly: string[] = [fen];
   let hadCheck = false;
   for (const uci of uciMoves.slice(0, maxPlies)) {
     const res = playUciOnFen(curFen, uci);
@@ -198,12 +213,14 @@ function simulatePvProfile(fen: string, uciMoves: string[], lang: LanguageId, ma
     sanMoves.push(res.san);
     if (res.san.includes('+') || res.san.includes('#')) hadCheck = true;
     curFen = res.fen;
+    fenByPly.push(curFen);
   }
   if (sanMoves.length === 0) return null;
 
   const endMat = boardMaterialForColor(curFen, moverColor);
   const endQueens = hasQueenOnBoard(curFen);
-  const tradedQueens = (startQueens.white || startQueens.black) && !endQueens.white && !endQueens.black;
+  const tradedQueens =
+    startQueens.white && startQueens.black && !endQueens.white && !endQueens.black;
   const endTel = analyzePositionTelemetry(curFen, lang);
 
   const prevPassed = new Set(
@@ -220,10 +237,20 @@ function simulatePvProfile(fen: string, uciMoves: string[], lang: LanguageId, ma
       ? startTel.bishopPair.white
       : startTel.bishopPair.black
     : false;
+  const startOppBp = startTel
+    ? moverColor === 'white'
+      ? startTel.bishopPair.black
+      : startTel.bishopPair.white
+    : false;
   const endBp = endTel
     ? moverColor === 'white'
       ? endTel.bishopPair.white
       : endTel.bishopPair.black
+    : false;
+  const endOppBp = endTel
+    ? moverColor === 'white'
+      ? endTel.bishopPair.black
+      : endTel.bishopPair.white
     : false;
   const startCenter = startTel
     ? moverColor === 'white'
@@ -239,13 +266,14 @@ function simulatePvProfile(fen: string, uciMoves: string[], lang: LanguageId, ma
   const motifs = detectTacticalMotifs(fen, uciMoves.slice(0, 6));
   return {
     sanMoves,
+    fenByPly,
     finalFen: curFen,
     hadCheck,
     tradedQueens,
     materialDelta: endMat - startMat,
     motifs,
     newPassedPawns,
-    keptBishopPair: !startBp && endBp,
+    keptBishopPair: startBp && startOppBp && endBp && !endOppBp,
     lostBishopPair: startBp && !endBp,
     centerDelta: endCenter - startCenter,
   };
@@ -253,11 +281,19 @@ function simulatePvProfile(fen: string, uciMoves: string[], lang: LanguageId, ma
 
 function describeMaterialShift(delta: number, isNl: boolean): string {
   const abs = Math.abs(delta);
-  if (abs >= 8) return isNl ? 'een dame' : 'a queen';
-  if (abs >= 4) return isNl ? 'een toren' : 'a rook';
-  if (abs >= 3) return isNl ? 'een licht stuk' : 'a minor piece';
-  if (abs === 2) return isNl ? 'de kwaliteit / twee pionnen' : 'the exchange / two pawns';
-  return isNl ? 'een pion' : 'a pawn';
+  if (abs >= 8) return isNl ? 'een dame' : 'queen';
+  if (abs >= 5) return isNl ? 'een toren' : 'rook';
+  if (abs === 4) return isNl ? 'licht stuk + pion' : 'minor piece + pawn';
+  if (abs === 3) return isNl ? 'een licht stuk' : 'minor piece';
+  if (abs === 2) return isNl ? 'de kwaliteit / twee pionnen' : 'exchange / two pawns';
+  return isNl ? 'een pion' : 'pawn';
+}
+
+function formatDutchMotifNoun(id: string, lang: LanguageId): string {
+  if (lang !== 'nl') return getMotifBadgeLabel(id as Parameters<typeof getMotifBadgeLabel>[0], lang);
+  if (id === 'capturingDefender') return 'het uitschakelen van een verdediger';
+  if (id === 'trappedPiece') return 'een ingesloten stuk';
+  return `een ${getMotifBadgeLabel(id as Parameters<typeof getMotifBadgeLabel>[0], lang).toLowerCase()}`;
 }
 
 function lineScoreCp(l: PvLine): number {
@@ -410,33 +446,47 @@ export function computeEngineDisagreement(
       const m1 = p1.motifs.find((m) => m.id !== 'quietMove');
       const m2 = p2.motifs.find((m) => m.id !== 'quietMove');
       if (m1 && m1.id !== m2?.id) {
-        const lbl = getMotifBadgeLabel(m1.id, lang);
+        const lbl = formatDutchMotifNoun(m1.id, lang);
         const sqText = m1.targetSquares.slice(0, 2).join('/');
         const linePrev = p1.sanMoves.slice(0, 3).join(' ');
         bullets.push(
           isNl
-            ? `${e1.name} rekent een ${lbl}${sqText ? ` (${sqText})` : ''} uit via ${linePrev}.`
+            ? `${e1.name} rekent ${lbl}${sqText ? ` (${sqText})` : ''} uit via ${linePrev}.`
             : `${e1.name} spots a ${lbl}${sqText ? ` (${sqText})` : ''} via ${linePrev}.`
         );
       } else if (m2 && m2.id !== m1?.id) {
-        const lbl = getMotifBadgeLabel(m2.id, lang);
+        const lbl = formatDutchMotifNoun(m2.id, lang);
         const sqText = m2.targetSquares.slice(0, 2).join('/');
         const linePrev = p2.sanMoves.slice(0, 3).join(' ');
         bullets.push(
           isNl
-            ? `${e2.name} rekent een ${lbl}${sqText ? ` (${sqText})` : ''} uit via ${linePrev}.`
+            ? `${e2.name} rekent ${lbl}${sqText ? ` (${sqText})` : ''} uit via ${linePrev}.`
             : `${e2.name} spots a ${lbl}${sqText ? ` (${sqText})` : ''} via ${linePrev}.`
         );
       }
 
-      if (Math.abs(p1.materialDelta - p2.materialDelta) >= 1) {
-        const sacrificeSide = p1.materialDelta < p2.materialDelta ? e1 : e2;
-        const solidSide = p1.materialDelta < p2.materialDelta ? e2 : e1;
-        const matWord = describeMaterialShift(p1.materialDelta - p2.materialDelta, isNl);
+      // Compare material at a matched even ply so a 5-ply PV isn't contrasted with a 6-ply recapture
+      const sharedMaxPly = Math.min(p1.fenByPly.length - 1, p2.fenByPly.length - 1);
+      const matchedPly = sharedMaxPly >= 2 ? sharedMaxPly - (sharedMaxPly % 2) : sharedMaxPly;
+      const mc: 'white' | 'black' = getPositionFromFen(fen)?.turn === 'black' ? 'black' : 'white';
+      const matStart = boardMaterialForColor(fen, mc);
+      const p1MatDelta =
+        matchedPly >= 2
+          ? boardMaterialForColor(p1.fenByPly[matchedPly], mc) - matStart
+          : p1.materialDelta;
+      const p2MatDelta =
+        matchedPly >= 2
+          ? boardMaterialForColor(p2.fenByPly[matchedPly], mc) - matStart
+          : p2.materialDelta;
+
+      if (Math.abs(p1MatDelta - p2MatDelta) >= 1) {
+        const sacrificeSide = p1MatDelta < p2MatDelta ? e1 : e2;
+        const solidSide = p1MatDelta < p2MatDelta ? e2 : e1;
+        const matWord = describeMaterialShift(p1MatDelta - p2MatDelta, isNl);
         bullets.push(
           isNl
             ? `Materiaalbalans: ${sacrificeSide.name} gaat scherper (verschil ${matWord}) terwijl ${solidSide.name} materiaal vasthoudt.`
-            : `Material contrast: ${sacrificeSide.name} accepts a sharper ${matWord} shift while ${solidSide.name} keeps it concrete.`
+            : `Material contrast: ${sacrificeSide.name} accepts a sharper ${matWord} imbalance while ${solidSide.name} keeps it concrete.`
         );
       } else if (p1.tradedQueens !== p2.tradedQueens) {
         const tradeEng = p1.tradedQueens ? e1 : e2;
@@ -485,11 +535,14 @@ export function computeEngineDisagreement(
 
   if (studioReport && bullets.length < 3) {
     const winGap = Math.round(Math.abs(studioReport.human_wdl[0] - studioReport.obj_wdl[0]) / 10);
-    if (winGap >= 8) {
+    const drawGap = Math.round(Math.abs(studioReport.human_wdl[1] - studioReport.obj_wdl[1]) / 10);
+    const lossGap = Math.round(Math.abs(studioReport.human_wdl[2] - studioReport.obj_wdl[2]) / 10);
+    const maxGap = Math.max(winGap, drawGap, lossGap);
+    if (maxGap >= 8) {
       bullets.push(
         isNl
-          ? `Praktische kloof: ${winGap}% verschil tussen objectieve en menselijke winkans.`
-          : `Practical gap: ${winGap}% divergence between objective and human win chances.`
+          ? `Praktische kloof: ${maxGap}% verschil tussen objectieve en menselijke WDL-kansen.`
+          : `Practical gap: ${maxGap}% divergence between objective and human WDL chances.`
       );
     }
   }

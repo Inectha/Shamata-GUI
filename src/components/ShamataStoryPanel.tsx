@@ -21,6 +21,7 @@ export interface ShamataStoryPanelProps {
   engineConfigs: EngineConfig[];
   engineStates: EngineLiveState[];
   onPlayUciMove?: (uci: string) => void;
+  embedded?: boolean;
 }
 
 export const ShamataStoryPanel: React.FC<ShamataStoryPanelProps> = ({
@@ -29,6 +30,7 @@ export const ShamataStoryPanel: React.FC<ShamataStoryPanelProps> = ({
   engineConfigs,
   engineStates,
   onPlayUciMove,
+  embedded = false,
 }) => {
   const isNl = lang === 'nl';
 
@@ -63,7 +65,10 @@ export const ShamataStoryPanel: React.FC<ShamataStoryPanelProps> = ({
     return shamataLinesForFen;
   }, [engineConfigs, engineStates, fen, shamataLinesForFen]);
 
-  const report = shamataState?.studioReport ?? null;
+  const report =
+    shamataState && shamataState.fen === fen && !shamataState.isThreatSearch
+      ? shamataState.studioReport ?? null
+      : null;
   const story = useMemo(
     () =>
       report
@@ -89,7 +94,13 @@ export const ShamataStoryPanel: React.FC<ShamataStoryPanelProps> = ({
   }
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto bg-[var(--sh-bg-panel)] p-3 text-[var(--sh-text-primary)]">
+    <div
+      className={
+        embedded
+          ? 'flex flex-col rounded-lg bg-[var(--sh-bg-panel)] p-3 text-[var(--sh-text-primary)]'
+          : 'flex h-full flex-col overflow-y-auto bg-[var(--sh-bg-panel)] p-3 text-[var(--sh-text-primary)]'
+      }
+    >
       <div className="space-y-2.5">
         {/* Multi-Engine Disagreement Insight (when 2+ engines disagree) */}
         {disagreement.hasDisagreement && (
@@ -192,7 +203,9 @@ export const ShamataStoryPanel: React.FC<ShamataStoryPanelProps> = ({
         {story.candidateStories.length > 0 && (
           <div className="space-y-1.5">
             <div className="text-[10.5px] font-semibold tracking-wider text-[var(--sh-text-muted)] uppercase">
-              {isNl ? 'Waarom deze zetten werken' : 'Why These Moves Matter'}
+              {isNl
+                ? `Waarom deze zetten werken (${story.candidateStories.length})`
+                : `Why These Moves Matter (${story.candidateStories.length})`}
             </div>
             {story.candidateStories.map((cs, idx) => (
               <button
@@ -211,8 +224,8 @@ export const ShamataStoryPanel: React.FC<ShamataStoryPanelProps> = ({
                         : 'Practical human choice (H arrow on board)'
                       : cs.badgeKind === 'both'
                         ? isNl
-                          ? 'Objectieve & praktische voorkeur'
-                          : 'Objective & practical choice'
+                          ? `Objectieve #${cs.multiPvRank ?? 1} & praktische voorkeur (${cs.boardBadge} op het bord)`
+                          : `Objective #${cs.multiPvRank ?? 1} & practical choice (${cs.boardBadge} on board)`
                         : cs.badgeKind === 'engine'
                           ? isNl
                             ? `Objectieve MultiPV #${cs.multiPvRank} pijl op het bord`
@@ -226,9 +239,9 @@ export const ShamataStoryPanel: React.FC<ShamataStoryPanelProps> = ({
                   {cs.boardBadge}
                 </span>
                 <div className="min-w-0 flex-1 space-y-1">
-                  {cs.motifTags && cs.motifTags.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1">
-                      {cs.motifTags.slice(0, 3).map((tag) => (
+                  <div className="flex flex-wrap items-center gap-1">
+                    {cs.motifTags &&
+                      cs.motifTags.slice(0, 3).map((tag) => (
                         <span
                           key={tag}
                           className="rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 text-[9.5px] font-semibold tracking-wide text-[var(--sh-accent-text)] uppercase"
@@ -236,8 +249,17 @@ export const ShamataStoryPanel: React.FC<ShamataStoryPanelProps> = ({
                           {tag}
                         </span>
                       ))}
-                    </div>
-                  )}
+                    <span
+                      className="ml-auto rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-1.5 py-0.5 font-mono text-[9.5px] font-medium tabular-nums text-[var(--sh-text-muted)]"
+                      title={
+                        isNl
+                          ? 'Praktische risicoscore (0–100: <35 Laag, 35–64 Beheersbaar, ≥65 Hoog)'
+                          : 'Practical risk score (0–100: <35 Low, 35–64 Manageable, ≥65 High)'
+                      }
+                    >
+                      {isNl ? 'Risico' : 'Risk'} {Math.round(cs.riskScore)}/100
+                    </span>
+                  </div>
                   <div className="text-[11.5px] leading-relaxed text-[var(--sh-text-secondary)]">
                     {cs.summary}
                   </div>

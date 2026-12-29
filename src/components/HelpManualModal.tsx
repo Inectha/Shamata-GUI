@@ -321,7 +321,7 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
                   (typeof window !== 'undefined' && window.shamata?.platform) ||
                   (typeof navigator !== 'undefined' ? navigator.platform : 'unknown');
                 const body = encodeURIComponent(
-                  `Shamata Version: v3.1.1\nOS: ${osName}\n\nWhat happened or what would you like to improve?\n`
+                  `Shamata Version: v3.1.2\nOS: ${osName}\n\nWhat happened or what would you like to improve?\n`
                 );
                 const title = encodeURIComponent('[Feedback] ');
                 const url = `https://github.com/Inectha/Shamata-GUI/issues/new?title=${title}&body=${body}`;

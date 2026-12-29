@@ -34,6 +34,14 @@ export interface StrategicTelemetry {
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 const CENTER_SQUARES = new Set(['d4', 'e4', 'd5', 'e5']);
+const TELEMETRY_PIECE_VALUES: Record<string, number> = {
+  pawn: 1,
+  knight: 3,
+  bishop: 3,
+  rook: 5,
+  queen: 9,
+  king: 100,
+};
 
 export function analyzePositionTelemetry(
   fen: string,
@@ -54,8 +62,10 @@ export function analyzePositionTelemetry(
 
   const whitePawnsByFile: number[][] = Array.from({ length: 8 }, () => []);
   const blackPawnsByFile: number[][] = Array.from({ length: 8 }, () => []);
-  let whiteBishops = 0;
-  let blackBishops = 0;
+  let whiteLightBishop = false;
+  let whiteDarkBishop = false;
+  let blackLightBishop = false;
+  let blackDarkBishop = false;
 
   for (let sq = 0; sq < 64; sq++) {
     const sqName = makeSquare(sq);
@@ -75,16 +85,36 @@ export function analyzePositionTelemetry(
         if (piece.color === 'white') whitePawnsByFile[file].push(rank);
         else blackPawnsByFile[file].push(rank);
       } else if (piece.role === 'bishop') {
-        if (piece.color === 'white') whiteBishops += 1;
-        else blackBishops += 1;
+        const isLight = (file + rank) % 2 === 1;
+        if (piece.color === 'white') {
+          if (isLight) whiteLightBishop = true;
+          else whiteDarkBishop = true;
+        } else {
+          if (isLight) blackLightBishop = true;
+          else blackDarkBishop = true;
+        }
       }
 
       if (piece.role !== 'king') {
+        const enemyColor = piece.color === 'white' ? 'black' : 'white';
         const enemyAtt = piece.color === 'white' ? bAtt : wAtt;
         const friendlyDef = piece.color === 'white' ? wAtt : bAtt;
         if (enemyAtt > 0) {
           isUnderAttack = true;
-          if (friendlyDef === 0 || enemyAtt > friendlyDef) {
+          const targetVal = TELEMETRY_PIECE_VALUES[piece.role] ?? 1;
+          let minEnemyAttackerVal = 100;
+          const enemyAttSet = pos.kingAttackers(sq, enemyColor, occupied);
+          for (const aSq of enemyAttSet) {
+            const ap = pos.board.get(aSq);
+            if (!ap) continue;
+            const av = TELEMETRY_PIECE_VALUES[ap.role] ?? 100;
+            if (av < minEnemyAttackerVal) minEnemyAttackerVal = av;
+          }
+          if (
+            friendlyDef === 0 ||
+            minEnemyAttackerVal < targetVal ||
+            (enemyAtt > friendlyDef && minEnemyAttackerVal <= targetVal)
+          ) {
             isHanging = true;
             hangingSquares.push(sqName);
           }
@@ -130,36 +160,42 @@ export function analyzePositionTelemetry(
     if (wp.length >= 2) whiteDoubledFiles.push(FILES[f]);
     if (bp.length >= 2) blackDoubledFiles.push(FILES[f]);
 
-    // Isolated & Passed white pawns
+    // Isolated & Passed white pawns (only the front-most pawn on a file can be passed)
+    const frontWhiteRank = wp.length > 0 ? Math.max(...wp) : -1;
     for (const r of wp) {
       const hasLeft = f > 0 && whitePawnsByFile[f - 1].length > 0;
       const hasRight = f < 7 && whitePawnsByFile[f + 1].length > 0;
       if (!hasLeft && !hasRight) whiteIsolated.push(`${FILES[f]}${r + 1}`);
 
-      let blockedByBlack = false;
-      for (let df = Math.max(0, f - 1); df <= Math.min(7, f + 1); df++) {
-        if (blackPawnsByFile[df].some((br) => br > r)) {
-          blockedByBlack = true;
-          break;
+      if (r === frontWhiteRank) {
+        let blockedByBlack = false;
+        for (let df = Math.max(0, f - 1); df <= Math.min(7, f + 1); df++) {
+          if (blackPawnsByFile[df].some((br) => br > r)) {
+            blockedByBlack = true;
+            break;
+          }
         }
+        if (!blockedByBlack) whitePassed.push(`${FILES[f]}${r + 1}`);
       }
-      if (!blockedByBlack) whitePassed.push(`${FILES[f]}${r + 1}`);
     }
 
-    // Isolated & Passed black pawns
+    // Isolated & Passed black pawns (only the front-most pawn on a file can be passed)
+    const frontBlackRank = bp.length > 0 ? Math.min(...bp) : 8;
     for (const r of bp) {
       const hasLeft = f > 0 && blackPawnsByFile[f - 1].length > 0;
       const hasRight = f < 7 && blackPawnsByFile[f + 1].length > 0;
       if (!hasLeft && !hasRight) blackIsolated.push(`${FILES[f]}${r + 1}`);
 
-      let blockedByWhite = false;
-      for (let df = Math.max(0, f - 1); df <= Math.min(7, f + 1); df++) {
-        if (whitePawnsByFile[df].some((wr) => wr < r)) {
-          blockedByWhite = true;
-          break;
+      if (r === frontBlackRank) {
+        let blockedByWhite = false;
+        for (let df = Math.max(0, f - 1); df <= Math.min(7, f + 1); df++) {
+          if (whitePawnsByFile[df].some((wr) => wr < r)) {
+            blockedByWhite = true;
+            break;
+          }
         }
+        if (!blockedByWhite) blackPassed.push(`${FILES[f]}${r + 1}`);
       }
-      if (!blockedByWhite) blackPassed.push(`${FILES[f]}${r + 1}`);
     }
   }
 
@@ -168,8 +204,8 @@ export function analyzePositionTelemetry(
   if (hangingSquares.length > 0) {
     insights.push(
       isNl
-        ? `Tactisch aandachtspunt: ongedekte/overbelaste stukken op ${hangingSquares.join(', ')}.`
-        : `Tactical alert: undefended/overloaded pieces on ${hangingSquares.join(', ')}.`
+        ? `Tactisch aandachtspunt: ongedekte of kwetsbare stukken/pionnen op ${hangingSquares.join(', ')}.`
+        : `Tactical alert: undefended or vulnerable pieces/pawns on ${hangingSquares.join(', ')}.`
     );
   }
   if (whitePassed.length > 0) {
@@ -186,9 +222,11 @@ export function analyzePositionTelemetry(
         : `Black passed pawn(s): ${blackPassed.join(', ')}.`
     );
   }
-  if (whiteBishops >= 2 && blackBishops < 2) {
+  const whiteBishopPair = whiteLightBishop && whiteDarkBishop;
+  const blackBishopPair = blackLightBishop && blackDarkBishop;
+  if (whiteBishopPair && !blackBishopPair) {
     insights.push(isNl ? 'Wit bezit het loperpaar.' : 'White holds the bishop pair.');
-  } else if (blackBishops >= 2 && whiteBishops < 2) {
+  } else if (blackBishopPair && !whiteBishopPair) {
     insights.push(isNl ? 'Zwart bezit het loperpaar.' : 'Black holds the bishop pair.');
   }
   if (whiteIsolated.length > 0) {
@@ -226,7 +264,7 @@ export function analyzePositionTelemetry(
     hangingSquares,
     centerControl: { white: centerWhite, black: centerBlack },
     spaceAdvantage: { white: spaceWhite, black: spaceBlack },
-    bishopPair: { white: whiteBishops >= 2, black: blackBishops >= 2 },
+    bishopPair: { white: whiteBishopPair, black: blackBishopPair },
     openFiles,
     halfOpenWhiteFiles,
     halfOpenBlackFiles,

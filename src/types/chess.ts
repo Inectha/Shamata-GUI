@@ -174,7 +174,7 @@ export interface ShamataCapabilities {
 }
 
 export type ShamataSharpnessTier = 'calm' | 'balanced' | 'sharp' | 'critical';
-export type ShamataRiskTier = 'solid' | 'moderate' | 'risky' | 'tightrope';
+export type ShamataRiskTier = 'solid' | 'manageable' | 'moderate' | 'risky' | 'tightrope';
 
 export interface ShamataPieceEval {
   sq: string;
@@ -316,6 +316,7 @@ export interface EngineLiveState {
   capabilities?: ShamataCapabilities;
   studioReport?: ShamataStudioReport | null;
   infoStrings?: string[];
+  cloudLookupState?: 'loading' | 'cached' | 'not_found' | 'remote_live' | 'error';
 }
 
 export type MoveClassification =

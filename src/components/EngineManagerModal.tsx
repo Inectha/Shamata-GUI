@@ -115,7 +115,9 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
   const [optionQuery, setOptionQuery] = useState('');
   const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [testingCloudId, setTestingCloudId] = useState<string | null>(null);
-  const [cloudTestResult, setCloudTestResult] = useState<Record<string, string>>({});
+  const [cloudTestResult, setCloudTestResult] = useState<
+    Record<string, { text: string; tone: 'ok' | 'warn' | 'error' }>
+  >({});
   const [newCloudName, setNewCloudName] = useState('');
   const [newCloudUrl, setNewCloudUrl] = useState('');
   const [newCloudKey, setNewCloudKey] = useState('');
@@ -354,8 +356,8 @@ return () => {
           <div className="flex-1 space-y-4 overflow-y-auto p-5 text-xs">
             <div className="rounded-lg border border-sh-border-strong bg-sh-surface p-3.5 text-[11.5px] text-sh-secondary">
               {lang === 'nl'
-                ? 'Combineer lokale Stockfish/Lc0 met gratis Cloud Engines (Lichess Cloud & ChessDB) of koppel je eigen Secondant Cloud-server via HTTP/HTTPS.'
-                : 'Combine local Stockfish/Lc0 with free Cloud Engines (Lichess Cloud & ChessDB) or connect your private Secondant Cloud Engine server over HTTP/HTTPS.'}
+                ? 'Combineer lokale engines met gratis vooraf berekende cloud-caches (Lichess Cloud & ChessDB — direct resultaat bij bekende stellingen, leeg bij nieuwe stellingen) of koppel een eigen externe rekenserver via HTTP/HTTPS.'
+                : 'Combine local engines with free pre-evaluated cloud caches (Lichess Cloud & ChessDB — instant on known openings/positions, empty on novel positions) or connect a private remote compute server over HTTP/HTTPS.'}
             </div>
 
             <div className="space-y-2.5">
@@ -383,7 +385,13 @@ return () => {
                       />
                       <span className="font-semibold text-sh-primary">{ce.name}</span>
                       <span className="rounded bg-sh-elevated px-1.5 py-0.5 font-mono text-[10px] text-sh-muted uppercase">
-                        {ce.provider}
+                        {ce.provider === 'custom'
+                          ? lang === 'nl'
+                            ? 'Externe server'
+                            : 'Remote Compute'
+                          : lang === 'nl'
+                            ? 'Cloud-cache'
+                            : 'Cloud Cache'}
                       </span>
                     </label>
 
@@ -409,17 +417,54 @@ return () => {
                       </select>
 
                       <button
+                        title={
+                          lang === 'nl'
+                            ? 'Test verbinding met de beginstelling (altijd gecachet in cloud-databases).'
+                            : 'Tests connection using the starting position (always cached in cloud databases).'
+                        }
                         onClick={async () => {
                           setTestingCloudId(ce.id);
                           const st = await queryCloudEngine(ce, INITIAL_FEN);
                           setTestingCloudId(null);
-                          setCloudTestResult((prev) => ({
-                            ...prev,
-                            [ce.id]:
-                              st.status === 'error'
-                                ? `Fout: ${st.error}`
-                                : `OK · d${st.depth} · ${st.lines.length} PV`,
-                          }));
+                          setCloudTestResult((prev) => {
+                            if (st.status === 'error') {
+                              const errMsg =
+                                st.error === 'RATE_LIMIT_429'
+                                  ? t(lang, 'cloudRateLimitHint')
+                                  : st.error === 'Cloud timeout (8s)'
+                                    ? t(lang, 'cloudTimeoutHint')
+                                    : st.error;
+                              return {
+                                ...prev,
+                                [ce.id]: {
+                                  text: `${lang === 'nl' ? 'Fout' : 'Error'}: ${errMsg}`,
+                                  tone: 'error',
+                                },
+                              };
+                            }
+                            if (st.lines.length === 0) {
+                              return {
+                                ...prev,
+                                [ce.id]: {
+                                  text:
+                                    lang === 'nl'
+                                      ? `Bereikbaar, geen PV (d${st.depth} · 0 PV)`
+                                      : `Reachable, no PV (d${st.depth} · 0 PV)`,
+                                  tone: 'warn',
+                                },
+                              };
+                            }
+                            return {
+                              ...prev,
+                              [ce.id]: {
+                                text:
+                                  lang === 'nl'
+                                    ? `Bereikbaar (beginstand) · d${st.depth} · ${st.lines.length} PV`
+                                    : `Reachable (start pos) · d${st.depth} · ${st.lines.length} PV`,
+                                tone: 'ok',
+                              },
+                            };
+                          });
                         }}
                         disabled={testingCloudId === ce.id}
                         className="flex items-center gap-1 rounded border border-sh-border-strong bg-sh-elevated px-2.5 py-1 text-[11px] text-sh-accent-text hover:border-sh-accent"
@@ -450,8 +495,16 @@ return () => {
                     </div>
                   )}
                   {cloudTestResult[ce.id] && (
-                    <div className="mt-1.5 font-mono text-[10.5px] text-sh-success">
-                      {cloudTestResult[ce.id]}
+                    <div
+                      className={`mt-1.5 font-mono text-[10.5px] ${
+                        cloudTestResult[ce.id].tone === 'error'
+                          ? 'text-[var(--sh-status-danger)]'
+                          : cloudTestResult[ce.id].tone === 'warn'
+                            ? 'text-[var(--sh-status-warning)]'
+                            : 'text-sh-success'
+                      }`}
+                    >
+                      {cloudTestResult[ce.id].text}
                     </div>
                   )}
                 </div>
@@ -499,7 +552,7 @@ return () => {
                   type="text"
                   value={newCloudUrl}
                   onChange={(e) => setNewCloudUrl(e.target.value)}
-                  placeholder="wss://host/uci or https://host/uci-eval"
+                  placeholder="https://host/uci-eval"
                   className="rounded border border-sh-border-strong bg-sh-panel px-2.5 py-1.5 font-mono text-xs text-sh-primary focus:border-sh-accent focus:outline-none"
                 />
                 <input
@@ -540,7 +593,7 @@ return () => {
                   }}
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  <span>{lang === 'nl' ? 'Toevoegen' : 'Add Cloud Engine'}</span>
+                  <span>{lang === 'nl' ? 'Toevoegen' : 'Add Server'}</span>
                 </Button>
               </div>
             </div>
@@ -943,7 +996,9 @@ return (
 
                   <div className="grid grid-cols-3 gap-3">
                     <div>
-                      <label className="block text-[11px] text-sh-muted">CPU Threads</label>
+                      <label className="block text-[11px] text-sh-muted">
+                        {lang === 'nl' ? 'CPU-threads' : 'CPU Threads'}
+                      </label>
                       <input
                         type="number"
                         min={1}
@@ -958,7 +1013,9 @@ return (
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-sh-muted">Hash Table (MB)</label>
+                      <label className="block text-[11px] text-sh-muted">
+                        {lang === 'nl' ? 'Hash-geheugen (MB)' : 'Hash Table (MB)'}
+                      </label>
                       <input
                         type="number"
                         min={16}
@@ -974,7 +1031,9 @@ return (
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-sh-muted">MultiPV Lines</label>
+                      <label className="block text-[11px] text-sh-muted">
+                        {lang === 'nl' ? 'MultiPV-lijnen' : 'MultiPV Lines'}
+                      </label>
                       <select
                         value={selected.multiPv}
                         onChange={(e) => updateSelected({ multiPv: Number(e.target.value) })}
