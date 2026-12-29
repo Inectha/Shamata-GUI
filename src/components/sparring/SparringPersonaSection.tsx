@@ -26,7 +26,7 @@ export const SparringPersonaSection: React.FC<SparringPersonaSectionProps> = ({
     <div className="text-[11px] font-semibold text-[var(--sh-text-secondary)]">
       {isNl ? 'Tegenstander Stijl' : 'Opponent Persona'}
     </div>
-    <div className="grid grid-cols-4 gap-1">
+    <div className="grid grid-cols-2 gap-1">
       {(
         [
           { id: 'balanced', label: isNl ? 'Balans' : 'Balanced', style: 'Normal', focus: 'Normal', contempt: 0 },

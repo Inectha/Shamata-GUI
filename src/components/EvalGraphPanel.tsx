@@ -36,6 +36,20 @@ export function findLastBookMoveIndex(
   let lastBookNodeIndex: number | null = null;
   for (let i = startIndex; i < mainlineNodes.length; i++) {
     const node = mainlineNodes[i];
+    // Blunder / mistake override: stop the opening-book run immediately even if FEN is in book
+    if (node.classification === 'blunder' || node.classification === 'mistake') break;
+    const prevNode = i > 0 ? mainlineNodes[i - 1] : null;
+    if (
+      prevNode &&
+      typeof prevNode.evalCp === 'number' &&
+      typeof node.evalCp === 'number'
+    ) {
+      const moverIsWhite = (node.turnBefore ?? (node.ply % 2 === 1 ? 'w' : 'b')) === 'w';
+      const lossCp = moverIsWhite
+        ? prevNode.evalCp - node.evalCp
+        : node.evalCp - prevNode.evalCp;
+      if (lossCp >= 250) break;
+    }
     const normFen = normalizeEpd(node.fen);
     const inBook =
       node.classification === 'book' ||
@@ -521,7 +535,13 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
             <div className="pointer-events-none absolute inset-0">
               {points.map((pt) => {
                 const cls = pt.node.classification;
-                if (cls !== 'blunder' && cls !== 'mistake' && cls !== 'inaccuracy') {
+                if (
+                  cls !== 'blunder' &&
+                  cls !== 'mistake' &&
+                  cls !== 'inaccuracy' &&
+                  cls !== 'great' &&
+                  cls !== 'brilliant'
+                ) {
                   return null;
                 }
                 const label = `${pt.moveLabel} (${pt.evalLabel}) — ${formatEvalGraphClassLabel(cls, lang)}`;
@@ -530,7 +550,11 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
                     ? 'h-2.5 w-2.5 rounded-full ring-1 ring-[var(--dv-group-view-background-color,#161514)]'
                     : cls === 'mistake'
                       ? 'h-2 w-2 rotate-45 rounded-[1px] ring-1 ring-[var(--dv-group-view-background-color,#161514)]'
-                      : 'h-1.5 w-1.5 rounded-[1px] ring-1 ring-[var(--dv-group-view-background-color,#161514)]';
+                      : cls === 'brilliant'
+                        ? 'h-2.5 w-2.5 rotate-45 rounded-[1px] ring-1 ring-[var(--sh-bg-panel)]'
+                        : cls === 'great'
+                          ? 'h-2.5 w-2.5 rounded-full border border-[var(--sh-bg-panel)]'
+                          : 'h-1.5 w-1.5 rounded-[1px] ring-1 ring-[var(--dv-group-view-background-color,#161514)]';
                 return (
                   <button
                     key={pt.node.id}
@@ -586,6 +610,12 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
                       {formatEvalGraphClassLabel(hoveredPoint.node.classification, lang)}
                     </span>
                   )}
+                  {typeof hoveredPoint.node.secondBestGapCp === 'number' &&
+                    hoveredPoint.node.secondBestGapCp >= 100 && (
+                      <span className="ml-2 font-mono text-[10px] tabular-nums text-[var(--sh-text-muted)]">
+                        Δ +{(hoveredPoint.node.secondBestGapCp / 100).toFixed(2)}
+                      </span>
+                    )}
                 </div>
               );
             })()}

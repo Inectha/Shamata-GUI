@@ -8,6 +8,7 @@ import type {
 import { createNullMoveFen, getPositionFromFen, playUciOnFen, uciPvToSan } from './chessRules';
 import { formatCanonicalWdl } from './evalFormat';
 import { detectTacticalMotifs, getMotifBadgeLabel } from './motifTagger';
+import { detectPositionalMotifs, formatPositionalSignal } from './positionalMotifs';
 import { analyzePositionTelemetry } from './positionTelemetry';
 import { normalizePieceEvalSurplus, type PieceImpactBadge } from './pieceImpact';
 
@@ -1301,6 +1302,10 @@ export function buildShamataMoveStory(
         ? `Tijdnood-model actief (${Math.round(report.time_pressure)}%) — praktische zetkeuze weegt eenvoud zwaarder`
         : `Time-pressure model active (${Math.round(report.time_pressure)}%) — practical selection favors clarity`
     );
+  }
+  const positionalSignals = detectPositionalMotifs(fen, sideToMove).slice(0, 2);
+  for (const pm of positionalSignals) {
+    positionSignals.push(formatPositionalSignal(pm, lang));
   }
   const focusLabel = mapSparringFocusLabel(report.sparring_focus, isNl);
   if (report.limit_strength === true) {

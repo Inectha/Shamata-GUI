@@ -237,47 +237,55 @@ export const BroadcastAnalysisModal: React.FC<BroadcastAnalysisModalProps> = ({
               </div>
 
               {/* Classification Counts (Calm Typographic Hierarchy) */}
-              <div className="grid grid-cols-5 gap-1.5 text-center">
-                {[
-                  {
-                    label: isNl ? 'Beste' : 'Best',
-                    val: report.counts.best,
-                    cls: 'text-[var(--sh-text-primary)]',
-                  },
-                  {
-                    label: isNl ? 'Goed' : 'Good',
-                    val: report.counts.good,
-                    cls: 'text-[var(--sh-text-secondary)]',
-                  },
-                  {
-                    label: isNl ? 'Onnauw.' : 'Inacc.',
-                    val: report.counts.inaccuracy,
-                    cls: 'text-[var(--sh-text-secondary)]',
-                  },
-                  {
-                    label: isNl ? 'Fout' : 'Mistake',
-                    val: report.counts.mistake,
-                    cls: 'text-[var(--sh-accent-text)]',
-                  },
-                  {
-                    label: isNl ? 'Blunder' : 'Blunder',
-                    val: report.counts.blunder,
-                    cls:
-                      report.counts.blunder > 0
-                        ? 'text-[var(--sh-status-danger)]'
-                        : 'text-[var(--sh-text-muted)]',
-                  },
-                ].map((c) => (
-                  <div
-                    key={c.label}
-                    className="rounded-[4px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] py-2"
-                  >
-                    <div className={`font-mono text-sm font-bold tabular-nums ${c.cls}`}>
-                      {c.val}
+              <div className="space-y-1">
+                <div className="grid grid-cols-5 gap-1.5 text-center">
+                  {[
+                    {
+                      label: isNl ? 'Beste' : 'Best',
+                      val: report.counts.best + (report.counts.great ?? 0) + report.counts.brilliant,
+                      cls: 'text-[var(--sh-text-primary)]',
+                    },
+                    {
+                      label: isNl ? 'Goed' : 'Good',
+                      val: report.counts.good,
+                      cls: 'text-[var(--sh-text-secondary)]',
+                    },
+                    {
+                      label: isNl ? 'Onnauw.' : 'Inacc.',
+                      val: report.counts.inaccuracy,
+                      cls: 'text-[var(--sh-text-secondary)]',
+                    },
+                    {
+                      label: isNl ? 'Fout' : 'Mistake',
+                      val: report.counts.mistake,
+                      cls: 'text-[var(--sh-accent-text)]',
+                    },
+                    {
+                      label: isNl ? 'Blunder' : 'Blunder',
+                      val: report.counts.blunder,
+                      cls:
+                        report.counts.blunder > 0
+                          ? 'text-[var(--sh-status-danger)]'
+                          : 'text-[var(--sh-text-muted)]',
+                    },
+                  ].map((c) => (
+                    <div
+                      key={c.label}
+                      className="rounded-[4px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] py-2"
+                    >
+                      <div className={`font-mono text-sm font-bold tabular-nums ${c.cls}`}>
+                        {c.val}
+                      </div>
+                      <div className="text-[9.5px] text-[var(--sh-text-muted)]">{c.label}</div>
                     </div>
-                    <div className="text-[9.5px] text-[var(--sh-text-muted)]">{c.label}</div>
+                  ))}
+                </div>
+                {(report.counts.brilliant > 0 || (report.counts.great ?? 0) > 0) && (
+                  <div className="flex justify-end gap-2 px-0.5 font-mono text-[10px] tabular-nums text-[var(--sh-text-muted)]">
+                    {report.counts.brilliant > 0 && <span>{report.counts.brilliant} !!</span>}
+                    {(report.counts.great ?? 0) > 0 && <span>{report.counts.great} !</span>}
                   </div>
-                ))}
+                )}
               </div>
 
               {/* Narrative Summary */}

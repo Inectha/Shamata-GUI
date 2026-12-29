@@ -7,6 +7,7 @@ export type MoveClassificationId =
   | 'inaccuracy'
   | 'mistake'
   | 'blunder'
+  | 'great'
   | 'brilliant';
 
 export type ClassificationShape =
@@ -14,6 +15,7 @@ export type ClassificationShape =
   | 'rounded-square'
   | 'triangle'
   | 'octagon'
+  | 'shield'
   | 'diamond';
 
 export interface MoveClassificationMeta {
@@ -88,6 +90,16 @@ export const CLASSIFICATION_META: Record<MoveClassificationId, MoveClassificatio
     labelEn: 'Good',
     labelNl: 'Goed',
   },
+  great: {
+    id: 'great',
+    glyph: '!',
+    shape: 'shield',
+    darkColor: '#6EA8D6',
+    lightColor: '#1E5485',
+    darkGlyphOnLight: false,
+    labelEn: 'Great',
+    labelNl: 'Sterk',
+  },
   brilliant: {
     id: 'brilliant',
     glyph: '!!',
@@ -128,6 +140,6 @@ export function resolveMoveClassificationFromNode(
   if (nags.includes(2)) return 'mistake';
   if (nags.includes(6)) return 'inaccuracy';
   if (nags.includes(3)) return 'brilliant';
-  if (nags.includes(1)) return 'best';
+  if (nags.includes(1)) return 'great';
   return undefined;
 }

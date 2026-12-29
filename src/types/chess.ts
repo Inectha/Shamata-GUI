@@ -348,6 +348,7 @@ export interface MoveNode {
   evalCp?: number | null;
   evalMate?: number | null;
   wdl?: [number, number, number];
+  secondBestGapCp?: number | null;
   classification?: MoveClassification;
   userArrows?: BoardArrow[];
   userHighlights?: string[];

@@ -31,9 +31,9 @@ test.describe('22 — v3.0.0 Pro-Workflows, Minimal Set, BLE Adapters & Chess960
       await page.getByRole('button', { name: /Open in Analysis|Open in Analyse/i }).click();
       await page.waitForTimeout(200);
 
-      // 3. Switch piece set to Atelier Minimal via Board menu
+      // 3. Switch piece set to Chessnut (replaced Atelier Minimal in v3.1.0) via Board menu
       await boardMenu.click();
-      await page.getByRole('button', { name: /Atelier Minimal|Atelier Minimaal/i }).click();
+      await page.getByRole('button', { name: /Chessnut/i }).click();
       await page.waitForTimeout(200);
       expect(await session.auditLayoutOverflow()).toEqual([]);
       await page.screenshot({ path: path.join(outDir, 'minimal-pieces-960-1280x720.png') });

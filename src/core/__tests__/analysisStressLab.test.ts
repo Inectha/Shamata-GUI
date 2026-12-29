@@ -12,7 +12,13 @@ import type { BatchEvalResultItem, LanguageId, PvLine, ShamataStudioReport } fro
 import { lintAnalysisProse, lintGameCommentSequence } from '../analysisProseLinter';
 import { buildBroadcastAnalysisReport, buildRefutationBoardArrows, DEFAULT_BROADCAST_ANALYSIS_CONFIG } from '../broadcastAnalysis';
 import { playUciOnFen } from '../chessRules';
-import { importPgnToTree } from '../gameTree';
+import { classifyGameEvaluations, getMainlineNodes, importPgnToTree, isTrivialRecapture } from '../gameTree';
+import { findLastBookMoveIndex } from '../../components/EvalGraphPanel';
+import {
+  detectPositionalMotifs,
+  formatPositionalSignal,
+  hasDrawishOppositeColoredBishops,
+} from '../positionalMotifs';
 import type { MotifEvidence, TacticalMotifId } from '../motifTagger';
 import {
   SecondantCommentaryTracker,
@@ -349,7 +355,7 @@ describe('Analysis Stress-Lab — Tier 1 (Metamorphic, Fuzz, Prose-Linter & 2-Pa
     );
     const spawnedProcs: ReturnType<typeof nodeSpawn>[] = [];
     const fakeSpawn = ((_cmd: string, _args: readonly string[], opts: Parameters<typeof nodeSpawn>[2]) => {
-      const p = nodeSpawn(process.execPath, [fakeScript], opts);
+      const p = nodeSpawn(process.execPath, [fakeScript], { ...opts, cwd: os.tmpdir() });
       spawnedProcs.push(p);
       return p;
     }) as unknown as typeof nodeSpawn;
@@ -387,6 +393,15 @@ describe('Analysis Stress-Lab — Tier 1 (Metamorphic, Fuzz, Prose-Linter & 2-Pa
       const cancelledOut = await pending;
       expect(cancelledOut).toEqual([]);
     } finally {
+      for (const p of spawnedProcs) {
+        if (p.exitCode === null) {
+          try {
+            p.kill();
+          } catch {
+            // ignore
+          }
+        }
+      }
       await Promise.all(
         spawnedProcs.map(
           (p) =>
@@ -394,12 +409,113 @@ describe('Analysis Stress-Lab — Tier 1 (Metamorphic, Fuzz, Prose-Linter & 2-Pa
               if (p.exitCode !== null || p.killed) res();
               else {
                 p.once('exit', () => res());
-                setTimeout(() => res(), 300);
+                setTimeout(() => res(), 500);
               }
             })
         )
       );
-      fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+      try {
+        fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+      } catch {
+        // Best-effort temp cleanup on Windows CI runners
+      }
     }
+  });
+
+  it('detects all positional motifs with pure EN/NL prose (zero Dunglish) and opposite-colored bishop fortress guard', () => {
+    // Outpost knight on d5 (supported by pawn e4 or c4, no enemy c/e pawns to chase)
+    const outpostFen = 'r2q1rk1/pp2bppp/5n2/3N4/4P3/8/PP3PPP/R2Q1RK1 b - - 0 15';
+    expect(detectPositionalMotifs(outpostFen, 'w').some((m) => m.id === 'outpost' && m.squares[0] === 'd5')).toBe(true);
+
+    // Opposite-colored bishops endgame (fortressDrawish)
+    const ocbFen = '8/5pk1/6p1/8/3b4/6P1/5P1P/3B2K1 w - - 0 45';
+    expect(hasDrawishOppositeColoredBishops(ocbFen)).toBe(true);
+
+    // Rook on 7th rank attacking f7/g7
+    const r7Fen = '6k1/3R1ppp/8/8/8/8/5PPP/6K1 w - - 0 30';
+    expect(detectPositionalMotifs(r7Fen, 'w').some((m) => m.id === 'rookSeventhRank')).toBe(true);
+
+    // Exposed uncastled king on open e-file in middlegame
+    const expKingFen = 'r1bqk2r/ppp2ppp/2n5/8/8/2N2N2/PPPP1PPP/R1BQ1RK1 b kq - 0 8';
+    expect(detectPositionalMotifs(expKingFen, 'b').some((m) => m.id === 'exposedKing')).toBe(true);
+
+    // Active centralized endgame king (kings legally separated: e5 and c4)
+    const actKingFen = '8/8/5p2/4K3/2k5/8/4P3/8 w - - 0 45';
+    expect(detectPositionalMotifs(actKingFen, 'w').some((m) => m.id === 'activeEndgameKing')).toBe(true);
+
+    // Bad bishop vs good knight (textbook French light-squared pawns + light bishop d7 vs dark-square knight e3)
+    const bbgkFen = '6k1/1p1b1pp1/p1p1p2p/P2pP3/3P1P2/4N3/6PP/6K1 w - - 0 35';
+    expect(detectPositionalMotifs(bbgkFen, 'b').some((m) => m.id === 'badBishopVsGoodKnight')).toBe(true);
+
+    for (const fen of [outpostFen, ocbFen, r7Fen, expKingFen, actKingFen, bbgkFen]) {
+      for (const m of detectPositionalMotifs(fen)) {
+        for (const lang of ['en', 'nl'] as LanguageId[]) {
+          const line = formatPositionalSignal(m, lang);
+          expect(lintAnalysisProse({ text: line, lang }), `${lang}/${m.id}: ${line}`).toEqual([]);
+        }
+      }
+    }
+  });
+
+  it('filters trivial recaptures from !/!!, caps highlights at 3, and enforces Last Book Move blunder override', () => {
+    // 1. Trivial recapture filter: queen recaptures on c6 after bxc6? No, bishop takes bishop on d5 then queen recaptures on d5.
+    const recapFen = 'r1bqk2r/ppp2ppp/2n2n2/3B4/8/5N2/PPPP1PPP/RNBQ1RK1 b kq - 0 6';
+    expect(isTrivialRecapture(recapFen, 'c4d5', 'd8d5')).toBe(false); // queen taking bishop is higher value
+    expect(isTrivialRecapture(recapFen, 'c4d5', 'f6d5')).toBe(true);  // knight taking bishop on same square
+
+    // 2. Blunder inside ply <= 6 must NOT be labeled 'book' and must break Last Book Move run
+    const foolTree = importPgnToTree('1. f3 e5 2. g4 Qh4# 0-1')!;
+    const foolMain = getMainlineNodes(foolTree);
+    const evals: BatchEvalResultItem[] = [
+      { nodeId: foolMain[0].id, fen: foolMain[0].fen, scoreCp: 20, scoreMate: null, bestMoveUci: 'e2e4' },
+      { nodeId: foolMain[1].id, fen: foolMain[1].fen, scoreCp: -55, scoreMate: null, bestMoveUci: 'e7e5' },
+      { nodeId: foolMain[2].id, fen: foolMain[2].fen, scoreCp: -60, scoreMate: null, bestMoveUci: 'd2d4' },
+      { nodeId: foolMain[3].id, fen: foolMain[3].fen, scoreCp: null, scoreMate: -1, bestMoveUci: 'd8h4' },
+      { nodeId: foolMain[4].id, fen: foolMain[4].fen, scoreCp: null, scoreMate: -1, bestMoveUci: null },
+    ];
+    const reviewed = classifyGameEvaluations(foolTree, evals);
+    const reviewedMain = getMainlineNodes(reviewed.tree);
+    expect(reviewedMain[3].classification).toBe('blunder');
+    const pts = reviewedMain.map((node, idx) => ({
+      node,
+      idx,
+      x: idx * 250,
+      y: 50,
+      hasEval: true,
+      moveLabel: node.san || 'Start',
+      evalLabel: '0.00',
+    }));
+    const lastBook = findLastBookMoveIndex(pts, reviewedMain);
+    expect(lastBook === null || lastBook < 3).toBe(true);
+
+    // 3. Unique great (!) with MultiPV=2 gap >= 150cp and <= 3 cap across game
+    const qGame = importPgnToTree('1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d3 d6 6. O-O a6 7. a4 Ba7 8. Re1 O-O')!;
+    const qMain = getMainlineNodes(qGame);
+    const qEvals: BatchEvalResultItem[] = qMain.map((n, idx) => {
+      const next = qMain[idx + 1];
+      return {
+        nodeId: n.id,
+        fen: n.fen,
+        scoreCp: 35,
+        scoreMate: null,
+        bestMoveUci: next ? next.uci : null,
+        ...(idx >= 7 && idx <= 13
+          ? {
+              // White-POV second-best must be worse for the side to move (idx even=White, odd=Black)
+              secondBestCp: idx % 2 === 0 ? -170 : 240,
+              secondBestMate: null,
+              secondBestMoveUci: 'a2a3',
+            }
+          : {}),
+      };
+    });
+    const qReviewed = classifyGameEvaluations(qGame, qEvals);
+    const totalHighlights =
+      qReviewed.counts.w.great +
+      qReviewed.counts.b.great +
+      qReviewed.counts.w.brilliant +
+      qReviewed.counts.b.brilliant;
+    expect(totalHighlights).toBeLessThanOrEqual(3);
+    expect(totalHighlights).toBeGreaterThanOrEqual(1);
   });
 });

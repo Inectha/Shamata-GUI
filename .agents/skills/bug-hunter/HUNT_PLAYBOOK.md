@@ -122,3 +122,7 @@ Dit playbook vertaalt concrete bugs uit eerdere sessies naar **herbruikbare jach
   1. **Tier-1 (`<5s` Vitest):** Altijd metamorfische `w↔b` kleurflip, corrupte `SHAMATA_JSON`/Cloud-fuzzing, arrow-legaliteit, EN/NL Proza-Linter (`|cp|>=250` ≠ `evenwicht/balance/sound`, `a [aeiou]`, `een uitschakelen/zetdwang`, `<= 26` woorden/zin in PDF, `0` dubbele openers) en een 2-Pass Cancel/Leak Harness (`MultiPV=1` herstel + `0` spook-overlays/audio).
   2. **Tier-2 (`Threads 1` + vaste `go nodes`):** Draai de 25-PGN *Golden GM-Regression Corpus* deterministisch zonder `movetime`-flakiness of broze raw-proza snapshots (`stress-lab.yml`), plus SHA-256 sync-check op `docs/samples/` ↔ `docs/site/assets/`.
 
+## 20. Async `stdin` `EPIPE` & Windows CI Temp-Dir `EBUSY` (`2026-12-29` `v3.1.4` → `v3.2.0`)
+- **Bronbugs:** (1) `try { proc.stdin.write('quit\n'); } catch {}` vangt geen asynchrone Node `'error'` (`EPIPE`) events af wanneer een UCI-proces tijdens cancel/exit stopt; (2) unit-tests die een nep-engine met `cwd: tmpDir` spawnen faalden op `windows-latest` (`EBUSY` op `fs.rmSync(tmpDir)`).
+- **Jachtregel:** Koppel bij elk gespawned UCI-proces `proc.stdin.on('error', () => {})` direct na `spawn()`, en spawn test-scripts altijd met `cwd: os.tmpdir()` + force-kill + `try { fs.rmSync(..., { maxRetries: 10, retryDelay: 50 }); } catch {}`.
+

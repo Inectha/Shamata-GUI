@@ -28,6 +28,11 @@ import { getPositionFromFen } from './src/core/chessRules';
 import { getMainlineNodes, importPgnToTree } from './src/core/gameTree';
 import { buildBroadcastAnalysisReport, DEFAULT_BROADCAST_ANALYSIS_CONFIG } from './src/core/broadcastAnalysis';
 import { detectTacticalMotifs } from './src/core/motifTagger';
+import {
+  detectPositionalMotifs,
+  formatPositionalSignal,
+  hasDrawishOppositeColoredBishops,
+} from './src/core/positionalMotifs';
 import { parseShamataStudioJson, parseUciInfoLine } from './electron/uci/uciParsers';
 import { GOLDEN_GM_CORPUS } from './scripts/fixtures/golden_gm_corpus.mjs';
 import type { BatchEvalResultItem, PvLine, ShamataStudioReport } from './src/types/chess';
@@ -138,6 +143,10 @@ async function run(engineExe: string) {
     const pvLines = Array.from(pvMap.values()).sort((a, b) => a.multipv - b.multipv);
     const sEn = buildShamataMoveStory(rep, item.fen, 'en', pvLines, pvLines);
     const sNl = buildShamataMoveStory(rep, item.fen, 'nl', pvLines, pvLines);
+    for (const pm of detectPositionalMotifs(item.fen)) {
+      for (const v of lintAnalysisProse({ text: formatPositionalSignal(pm, 'en'), lang: 'en' })) add('POS_PROSE_' + v.rule, item.id + ' EN ' + pm.id + ': ' + v.excerpt);
+      for (const v of lintAnalysisProse({ text: formatPositionalSignal(pm, 'nl'), lang: 'nl' })) add('POS_PROSE_' + v.rule, item.id + ' NL ' + pm.id + ': ' + v.excerpt);
+    }
     const topCpW = pvLines[0]?.scoreCp ?? null;
     const topMateW = pvLines[0]?.scoreMate ?? null;
     for (const v of lintAnalysisProse({ text: sEn.headline, lang: 'en', evalCp: topCpW, evalMate: topMateW })) add('PROSE_' + v.rule, item.id + ' EN headline: ' + v.excerpt);
@@ -288,6 +297,23 @@ async function run(engineExe: string) {
       if (game.id === '03_opening_book_quiet') {
         const earlyErrors = getMainlineNodes(rep.tree).filter((n) => n.ply >= 1 && n.ply <= 6 && (n.classification === 'inaccuracy' || n.classification === 'mistake' || n.classification === 'blunder'));
         if (earlyErrors.length > 0) add('GM_BOOK_FALSE_ERROR', game.id + ' ply=' + earlyErrors.map((x) => x.ply).join(','));
+      }
+      if (langTag === 'en') {
+        const hlCount = rep.counts.brilliant + (rep.counts.great ?? 0);
+        if (hlCount > 3) add('GM_HIGHLIGHT_CAP_BREACH', game.id + ' highlights=' + hlCount);
+        if (game.id === '14_opposite_colored_bishops' && game.fen && !hasDrawishOppositeColoredBishops(game.fen)) {
+          add('GM_OCB_GUARD_MISS', game.id);
+        }
+        if (game.id === '04_opening_blunder_fools_mate') {
+          const g4Node = getMainlineNodes(rep.tree).find((n) => n.san === 'g4');
+          if (g4Node && g4Node.classification === 'book') add('GM_OPENING_BLUNDER_AS_BOOK', game.id + ' g4');
+        }
+        if (game.id === '15_trivial_recapture_sequence') {
+          const recapNode = getMainlineNodes(rep.tree).find((n) => n.san === 'Qxf3' || n.san === 'dxc6');
+          if (recapNode && (recapNode.classification === 'great' || recapNode.classification === 'brilliant')) {
+            add('GM_TRIVIAL_RECAP_PRAISED', game.id + ' ' + recapNode.san);
+          }
+        }
       }
     }
     gmChecked += 1;

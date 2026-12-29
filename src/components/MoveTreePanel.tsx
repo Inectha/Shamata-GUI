@@ -87,7 +87,7 @@ interface MoveTreePanelProps {
   onJumpToLiveTip?: () => void;
 }
 
-const BADGE_VISIBLE_CLASSES = new Set(['blunder', 'mistake', 'inaccuracy', 'brilliant']);
+const BADGE_VISIBLE_CLASSES = new Set(['blunder', 'mistake', 'inaccuracy', 'great', 'brilliant']);
 
 const DEPTH_BORDER_COLORS = ['#C99A5B', '#6CA6D9', '#78A989', '#B98AD9'];
 

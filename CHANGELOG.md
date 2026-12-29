@@ -2,6 +2,25 @@
 
 All notable changes to **Shamata** are documented in this file.
 
+## [3.2.0] — 2026-12-29
+
+### What's new
+- **Board-Verified Positional Motifs (`src/core/positionalMotifs.ts`, `shamataStory.ts`, `secondantCommentary.ts`):** Added deterministic, 100% offline positional analysis covering protected outposts (*steunpunt*), rooks on the 7th/2nd rank, open files, bad bishop vs. good knight, exposed king, active centralized endgame king, and drawish opposite-colored bishop endgames (with fortress damping so winning claims are never overstated). Up to 2 concise signals appear in Studio (`1280×720` calm density).
+- **Honest `!` (`great`) & `!!` (`brilliant`) Classification (`moveClassification.ts`, `gameTree.ts`, `broadcastAnalysis.ts`, `EvalGraphPanel.tsx`, `MoveTreePanel.tsx`, `BroadcastAnalysisModal.tsx`):**
+  - Added `'great'` (`!`, distinct `shield` shape, `#1E5485` Light / `#6EA8D6` Dark, `>= 4.5:1` WCAG AA) to `CLASSIFICATION_META` and wired NAG `$1` → `'great'`.
+  - Selective `MultiPV=2` on Pass 2 (`Standard`/`Deep`, always restoring `MultiPV=1` on completion/cancel) computes `secondBestGapCp` so only unique non-book resources (`>= 150 cp` gap) or genuine sacrifices earn `!` / `!!`.
+  - Added `isTrivialRecapture()` so routine recaptures never receive `!` or `!!`, and capped total `!`+`!!` highlights at **3 per game**.
+  - `EvalGraphPanel` now renders theme-safe `!` and `!!` markers alongside progressive `Δ vs #2` tooltips (`tabular-nums`); `BroadcastAnalysisModal` displays a calm `X !! · Y !` sub-note under `Best`.
+- **Hybrid `Last Book Move` Blunder Override & Syzygy 50-Move Clarity (`gameTree.ts`, `EvalGraphPanel.tsx`, `tablebase.ts`, `i18n.ts`):**
+  - Opening book runs break immediately on blunders/mistakes (`lossCp >= 250`, `winLoss >= 20`, or forced mate), and `lastBookMoveTooltip` clearly explains that the marker denotes the opening theory boundary rather than a move quality rating.
+  - Hardened `tablebase.ts` at the exact `halfmoveClock >= 100` 50-move draw boundary (with negative DTZ normalization and zeroing move clock reset), added `formatTablebaseVerdict(result, lang)` explaining *cursed wins*, *blessed losses*, and *DTZ vs. mate-in-N*, and added offline CI fixture tests (`tablebaseFiftyMove.test.ts`).
+
+### Try this first
+- Run **Analysis → Shamata Broadcast Analysis** (`Standard` or `Deep`) on a sharp tactical game and inspect the updated **Eval Graph** (`!`, `!!`, `Δ +X.XX` tooltips, blunder-aware `Book` boundary) and **Shamata Studio** positional signals.
+
+### Fixed
+- **Windows CI Temp Cleanup (`analysisStressLab.test.ts`):** Fixed the `EBUSY` temp-folder race hit by the `v3.1.4` Windows runner (`52630461074`) by spawning fake UCI scripts with `cwd: os.tmpdir()`, terminating surviving handles before exit-wait, and wrapping `rmSync` cleanup. *(Note: `v3.1.4` tag remains untouched for release-history integrity.)*
+
 ## [3.1.4] — 2026-12-29
 
 ### What's new

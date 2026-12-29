@@ -119,6 +119,7 @@ export interface BroadcastAnalysisReport {
   rawCounts: ReturnType<typeof classifyGameEvaluations>['counts'];
   counts: {
     brilliant: number;
+    great?: number;
     best: number;
     good: number;
     inaccuracy: number;
@@ -521,6 +522,7 @@ export function buildBroadcastAnalysisReport(
 
   const counts = {
     brilliant: 0,
+    great: 0,
     best: 0,
     good: 0,
     inaccuracy: 0,
@@ -572,7 +574,13 @@ export function buildBroadcastAnalysisReport(
     } else if (treeClass === 'inaccuracy') {
       classification = 'inaccuracy';
       counts.inaccuracy += 1;
-    } else if (treeClass === 'best' || treeClass === 'great' || treeClass === 'brilliant') {
+    } else if (treeClass === 'brilliant') {
+      classification = 'best';
+      counts.brilliant += 1;
+    } else if (treeClass === 'great') {
+      classification = 'best';
+      counts.great += 1;
+    } else if (treeClass === 'best') {
       classification = 'best';
       counts.best += 1;
     } else if (treeClass === 'book' || treeClass === 'good') {

@@ -256,7 +256,7 @@ test.describe('07 — Download Hub Contract, Lock & UX Audit', () => {
       });
 
       // Switch to Opening Books tab
-      await dialog.getByRole('tab', { name: /Boeken \(\.bin\)|Books \(\.bin\)|Openingsboeken|Opening Books/i }).click();
+      await dialog.getByTestId('hub-tab-books').click();
 
       // Verify Book category dropdown
       const bookCatSelect = dialog.getByTestId('hub-book-category-select');

@@ -48,11 +48,17 @@ export function extractCoachWorksheetPuzzles(tree: GameTree, maxPuzzles = 6): Co
         ? 'mistake'
         : nags.includes(6)
           ? 'inaccuracy'
-          : undefined;
+          : nags.includes(3)
+            ? 'brilliant'
+            : nags.includes(1)
+              ? 'great'
+              : undefined;
     const effectiveCls =
       node.classification === 'blunder' ||
       node.classification === 'mistake' ||
-      node.classification === 'inaccuracy'
+      node.classification === 'inaccuracy' ||
+      node.classification === 'brilliant' ||
+      node.classification === 'great'
         ? node.classification
         : nagCls;
     if (effectiveCls) {
@@ -76,7 +82,10 @@ export function extractCoachWorksheetPuzzles(tree: GameTree, maxPuzzles = 6): Co
     moveNumber: node.moveNumber ?? Math.ceil(ply / 2),
     turn: getTurnFromFen(prev.fen),
     playedSan: node.san,
-    bestSan: extractBestMoveHint(tree, prev, node),
+    bestSan:
+      node.classification === 'brilliant' || node.classification === 'great'
+        ? node.san
+        : extractBestMoveHint(tree, prev, node),
     evalLabel: formatCanonicalEval(node.evalCp ?? null, node.evalMate ?? null),
     classification: node.classification ?? 'turning point',
   }));
@@ -90,6 +99,10 @@ function localizeClassification(cls: string, isNl: boolean): string {
       return isNl ? 'Fout (?)' : 'Mistake (?)';
     case 'inaccuracy':
       return isNl ? 'Onnauwkeurigheid (?!)' : 'Inaccuracy (?!)';
+    case 'brilliant':
+      return isNl ? 'Briljant (!!)' : 'Brilliant (!!)';
+    case 'great':
+      return isNl ? 'Sterke zet (!)' : 'Great Move (!)';
     default:
       return isNl ? 'Keerpunt' : 'Turning Point';
   }
@@ -107,7 +120,10 @@ export function buildCoachWorksheetHtml(tree: GameTree, lang: LanguageId): strin
   const white = escHtml(tree.headers.White || (isNl ? 'Wit' : 'White'));
   const black = escHtml(tree.headers.Black || (isNl ? 'Zwart' : 'Black'));
   const title = isNl ? 'Spoilervrij Werkblad' : 'Spoiler-Free Coach Worksheet';
-  const subtitle = `${white} — ${black} · ${puzzles.length} ${isNl ? 'opgaven' : 'exercises'}`;
+  const exWord = isNl
+    ? puzzles.length === 1 ? 'opgave' : 'opgaven'
+    : puzzles.length === 1 ? 'exercise' : 'exercises';
+  const subtitle = `${white} — ${black} · ${puzzles.length} ${exWord}`;
 
   const cardsHtml =
     puzzles.length === 0

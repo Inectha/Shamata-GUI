@@ -126,12 +126,98 @@ function applyFiftyMoveRuleCategory(
   halfmoveClock = 0,
   isZeroingMove = false
 ): TablebaseCategory {
-  const effectivePlies = dtz === null ? 0 : isZeroingMove ? Math.abs(dtz) : halfmoveClock + Math.abs(dtz);
+  if (isZeroingMove) {
+    // Pawn move or capture resets halfmove clock to 0
+    if (dtz !== null && Math.abs(dtz) > 100) {
+      if (category === 'win' || category === 'maybe-win') return 'cursed-win';
+      if (category === 'loss' || category === 'maybe-loss') return 'blessed-loss';
+    }
+    return category;
+  }
+  if (halfmoveClock >= 100 && (category === 'win' || category === 'maybe-win' || category === 'loss' || category === 'maybe-loss')) {
+    return 'draw';
+  }
+  const effectivePlies = dtz === null ? 0 : halfmoveClock + Math.abs(dtz);
   if (dtz !== null && effectivePlies > 100) {
     if (category === 'win' || category === 'maybe-win') return 'cursed-win';
     if (category === 'loss' || category === 'maybe-loss') return 'blessed-loss';
   }
   return category;
+}
+
+/**
+ * Formats a Syzygy tablebase verdict for club-level readability (EN/NL),
+ * clearly separating DTZ (Distance to Zeroing) from forced Mate-in-N and
+ * explaining cursed-win / blessed-loss 50-move draws.
+ */
+export function formatTablebaseVerdict(
+  result: TablebaseQueryResult,
+  lang: 'en' | 'nl'
+): { badge: string; detail: string } {
+  const isNl = lang === 'nl';
+  const dtz = result.dtz !== null ? Math.abs(result.dtz) : null;
+  const dtm = result.dtm !== null ? Math.abs(result.dtm) : null;
+  const dtzSuffix =
+    dtz !== null
+      ? ` · DTZ ${dtz}`
+      : dtm !== null
+        ? isNl ? ` · Mat in ${Math.ceil(dtm / 2)}` : ` · Mate in ${Math.ceil(dtm / 2)}`
+        : '';
+
+  switch (result.category) {
+    case 'win':
+    case 'maybe-win':
+      return {
+        badge: `${isNl ? 'Winst' : 'Win'}${dtzSuffix}`,
+        detail: isNl
+          ? dtz !== null
+            ? `Gewonnen stelling. DTZ ${dtz} geeft het aantal halve zetten tot de volgende pionzet of slagzet (geen mat-in-N).`
+            : 'Theoretisch gewonnen eindspel.'
+          : dtz !== null
+            ? `Winning endgame. DTZ ${dtz} counts half-moves until the next pawn push or capture (not mate-in-N).`
+            : 'Theoretically winning endgame.',
+      };
+    case 'cursed-win':
+      return {
+        badge: `${isNl ? 'Remise (50z)' : 'Draw (50m)'}${dtzSuffix}`,
+        detail: isNl
+          ? 'Theoretisch gewonnen, maar door de 50-zettenregel remise bij nauwkeurige verdediging (cursed win).'
+          : 'Theoretically winning, yet a draw under the 50-move rule with accurate defense (cursed win).',
+      };
+    case 'blessed-loss':
+      return {
+        badge: `${isNl ? 'Remise (50z)' : 'Draw (50m)'}${dtzSuffix}`,
+        detail: isNl
+          ? 'Theoretisch verloren, maar door de 50-zettenregel houdbaar als remise (blessed loss).'
+          : 'Theoretically losing, yet holdable as a draw under the 50-move rule (blessed loss).',
+      };
+    case 'loss':
+    case 'maybe-loss':
+      return {
+        badge: `${isNl ? 'Verlies' : 'Loss'}${dtzSuffix}`,
+        detail: isNl
+          ? dtz !== null
+            ? `Verloren stelling. DTZ ${dtz} telt halve zetten tot de volgende pionzet of slagzet.`
+            : 'Theoretisch verloren eindspel.'
+          : dtz !== null
+            ? `Losing endgame. DTZ ${dtz} counts half-moves until the next pawn push or capture.`
+            : 'Theoretically losing endgame.',
+      };
+    case 'draw':
+      return {
+        badge: isNl ? 'Remise' : 'Draw',
+        detail: isNl
+          ? 'Tablebase-remise bij correct spel.'
+          : 'Tablebase draw with best play.',
+      };
+    default:
+      return {
+        badge: isNl ? 'Onbekend' : 'Unknown',
+        detail: isNl
+          ? 'Geen exacte tablebase-waardering beschikbaar.'
+          : 'No exact tablebase verdict available.',
+      };
+  }
 }
 
 export function parseLichessTablebaseResponse(

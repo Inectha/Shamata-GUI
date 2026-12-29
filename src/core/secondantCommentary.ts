@@ -2,6 +2,11 @@ import { parseSquare } from 'chessops';
 import type { LanguageId } from '../types/chess';
 import { getPositionFromFen, playUciOnFen, uciPvToSan } from './chessRules';
 import type { MotifEvidence, ShamataArchetypeId, TacticalMotifId } from './motifTagger';
+import {
+  detectPositionalMotifs,
+  formatPositionalMotifPhrase,
+  hasDrawishOppositeColoredBishops,
+} from './positionalMotifs';
 import { analyzePositionTelemetry } from './positionTelemetry';
 
 export type EvalTransitionBucket =
@@ -420,6 +425,23 @@ function diagnoseConcreteMotif(ctx: SecondantMoveContext, isNl: boolean): string
         ? 'geeft belangrijke greep op de centrale velden prijs'
         : 'surrenders valuable grip over the central squares';
     }
+    const moverSide = ctx.isWhiteMove ? 'w' : 'b';
+    const oppSide = ctx.isWhiteMove ? 'b' : 'w';
+    const posAfterOpp = detectPositionalMotifs(ctx.afterFen, oppSide).find(
+      (m) => m.id === 'outpost' || m.id === 'rookSeventhRank' || m.id === 'rookOpenFile'
+    );
+    const posBeforeOpp = detectPositionalMotifs(ctx.beforeFen, oppSide);
+    if (posAfterOpp && !posBeforeOpp.some((m) => m.id === posAfterOpp.id)) {
+      return isNl
+        ? `staat de tegenstander ${formatPositionalMotifPhrase(posAfterOpp, 'nl', 'indefinite')} toe`
+        : `allows the opponent ${formatPositionalMotifPhrase(posAfterOpp, 'en', 'indefinite')}`;
+    }
+    const posAfterOwnWeak = detectPositionalMotifs(ctx.afterFen, moverSide).find(
+      (m) => m.id === 'badBishopVsGoodKnight' || m.id === 'exposedKing'
+    );
+    if (posAfterOwnWeak && !detectPositionalMotifs(ctx.beforeFen, moverSide).some((m) => m.id === posAfterOwnWeak.id)) {
+      return formatPositionalMotifPhrase(posAfterOwnWeak, isNl ? 'nl' : 'en', 'clause');
+    }
   }
 
   // 5. Opponent concrete reply line fallback
@@ -635,6 +657,12 @@ export class SecondantCommentaryTracker {
     }
 
     if (bucket === 'winning_stays_winning') {
+      const ocbDrawish = hasDrawishOppositeColoredBishops(ctx.afterFen);
+      if (ocbDrawish) {
+        return isNl
+          ? `Ongelijke lopers: ${ctx.san} verzwakt de winstkansen tegen een mogelijke vestingstelling ${evalShift}.`
+          : `Opposite-colored bishops: ${ctx.san} lowers winning chances against potential fortress resources ${evalShift}.`;
+      }
       const pool = isNl
         ? [
             `Onnauwkeurige afwikkeling: ${ctx.san} behoudt een winnende stelling maar maakt de techniek omslachtiger${motifSuffix} ${evalShift}.`,

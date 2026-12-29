@@ -128,15 +128,7 @@ test.describe('06 — Structural Workspace, Menus, MoveTree & Viewport Audit', (
               await page.waitForTimeout(100);
               await page.getByTestId('topbar-focus-btn').click();
             } else {
-              const wsMenuBtn = page.locator('header nav > div').nth(3).locator('button').first();
-              await wsMenuBtn.click();
-              await page.waitForTimeout(100);
-
-              const dropdownItems = page
-                .locator('header nav > div')
-                .nth(3)
-                .locator('div.absolute button');
-              await dropdownItems.nth(preset.index).click();
+              await page.getByTestId(`pillar-btn-${preset.id}`).click();
             }
             await page.waitForTimeout(300);
 

@@ -27,7 +27,54 @@ import {
   playUciOnFen,
 } from './chessRules';
 import { isChess960Game } from './chess960';
+import { getPositionFromFen } from './chessRules';
 import { isOpeningBookFen } from './openings';
+
+const PIECE_VALUE_SIMPLE: Record<string, number> = {
+  pawn: 1,
+  knight: 3,
+  bishop: 3,
+  rook: 5,
+  queen: 9,
+  king: 0,
+};
+
+/**
+ * Returns true when `playedUci` is a trivial recapture on the exact square the opponent
+ * just captured on (or an equal-value piece recapture), so routine recaptures never get `!` or `!!`.
+ */
+export function isTrivialRecapture(
+  prevFen: string,
+  prevMoveUci: string | undefined,
+  playedUci: string
+): boolean {
+  if (!prevMoveUci || prevMoveUci.length < 4 || playedUci.length < 4) return false;
+  const prevTargetSq = prevMoveUci.slice(2, 4);
+  const playedTargetSq = playedUci.slice(2, 4);
+  if (prevTargetSq !== playedTargetSq) return false;
+  const before = getPositionFromFen(prevFen);
+  if (!before) return false;
+  const fromIdx = (playedUci.charCodeAt(0) - 97) + (Number(playedUci[1]) - 1) * 8;
+  const toIdx = (playedUci.charCodeAt(2) - 97) + (Number(playedUci[3]) - 1) * 8;
+  const moverPiece = before.board.get(fromIdx);
+  const targetPiece = before.board.get(toIdx);
+  if (!moverPiece || !targetPiece) return false;
+  return PIECE_VALUE_SIMPLE[moverPiece.role] <= PIECE_VALUE_SIMPLE[targetPiece.role];
+}
+
+function netMaterialForColor(fen: string, color: PieceColor): number {
+  const pos = getPositionFromFen(fen);
+  if (!pos) return 0;
+  const side = color === 'w' ? 'white' : 'black';
+  let total = 0;
+  for (const sq of pos.board.occupied) {
+    const p = pos.board.get(sq);
+    if (!p || p.role === 'king') continue;
+    const val = PIECE_VALUE_SIMPLE[p.role] ?? 0;
+    total += p.color === side ? val : -val;
+  }
+  return total;
+}
 
 export interface NagDefinition {
   code: number;
@@ -1023,6 +1070,8 @@ export function classifyGameEvaluations(
 
   const whiteAccSamples: number[] = [];
   const blackAccSamples: number[] = [];
+  let highlightCount = 0;
+  const MAX_HIGHLIGHTS_PER_GAME = 3;
 
   for (let i = 0; i < mainline.length; i++) {
     const node = mainline[i];
@@ -1031,6 +1080,7 @@ export function classifyGameEvaluations(
 
     let classification = node.classification;
     let updatedNags = [...node.nags];
+    let secondBestGapCp: number | null | undefined = node.secondBestGapCp;
 
     if (i > 0) {
       const prevNode = mainline[i - 1];
@@ -1044,6 +1094,29 @@ export function classifyGameEvaluations(
         const moverWinBefore = mover === 'w' ? winBeforeWhite : 100 - winBeforeWhite;
         const moverWinAfter = mover === 'w' ? winAfterWhite : 100 - winAfterWhite;
         const winLoss = Math.max(0, moverWinBefore - moverWinAfter);
+        const sign = mover === 'w' ? 1 : -1;
+        const prevMoverCp =
+          typeof prevEv.scoreMate === 'number' && prevEv.scoreMate !== 0
+            ? (prevEv.scoreMate > 0 ? 1200 : -1200) * sign
+            : (prevEv.scoreCp ?? 0) * sign;
+        const afterMoverCp =
+          typeof ev.scoreMate === 'number' && ev.scoreMate !== 0
+            ? (ev.scoreMate > 0 ? 1200 : -1200) * sign
+            : (ev.scoreCp ?? 0) * sign;
+        const lossCp = Math.max(0, prevMoverCp - afterMoverCp);
+        const allowsMate =
+          typeof ev.scoreMate === 'number' && ev.scoreMate !== 0 && ev.scoreMate * sign < 0;
+
+        if (
+          prevEv.secondBestMoveUci &&
+          (typeof prevEv.secondBestCp === 'number' || typeof prevEv.secondBestMate === 'number')
+        ) {
+          const secondMoverCp =
+            typeof prevEv.secondBestMate === 'number' && prevEv.secondBestMate !== 0
+              ? (prevEv.secondBestMate > 0 ? 1200 : -1200) * sign
+              : (prevEv.secondBestCp ?? 0) * sign;
+          secondBestGapCp = Math.max(0, Math.round(prevMoverCp - secondMoverCp));
+        }
 
         // Move accuracy formula (103.1668 * exp(-0.04354 * winLoss) - 3.1669)
         const moveAcc = Math.max(
@@ -1053,7 +1126,7 @@ export function classifyGameEvaluations(
         if (mover === 'w') whiteAccSamples.push(moveAcc);
         else blackAccSamples.push(moveAcc);
 
-        const playedBest = prevEv.bestMoveUci && prevEv.bestMoveUci === node.uci;
+        const playedBest = Boolean(prevEv.bestMoveUci && prevEv.bestMoveUci === node.uci);
         const nonMoveQualityNags = node.nags.filter((c) => c < 1 || c > 6);
         const withoutErrorNags = () => node.nags.filter((c) => c !== 2 && c !== 4 && c !== 6);
 
@@ -1063,13 +1136,49 @@ export function classifyGameEvaluations(
           (isOpeningBookFen(node.fen) ||
             Boolean(options?.bookFens?.has(normalizeEpd(node.fen))));
 
+        // Hybrid Last Book Move with hard blunder override (>= 250 cp / winLoss >= 20 / forced mate)
         const isBookMove =
           !is960Review &&
+          lossCp < 250 &&
+          !allowsMate &&
           (node.ply <= 6 || (isKnownBook && moverWinBefore <= 68)) &&
           moverWinAfter >= 42 &&
           winLoss < 14;
 
-        if (winLoss >= 20) {
+        const trivialRecap = isTrivialRecapture(prevNode.fen, prevNode.uci, node.uci);
+        const hasGap = typeof secondBestGapCp === 'number' && secondBestGapCp >= 150;
+        const matBefore = netMaterialForColor(prevNode.fen, mover);
+        const matAfterMove = netMaterialForColor(node.fen, mover);
+        const offeredMaterialOnPv =
+          ev.pvUci && ev.pvUci.length >= 1
+            ? (() => {
+                const afterReply = playUciOnFen(node.fen, ev.pvUci[0]);
+                return afterReply ? netMaterialForColor(afterReply.fen, mover) <= matBefore - 2 : false;
+              })()
+            : false;
+        const isGenuineSac =
+          node.ply > 6 &&
+          !isBookMove &&
+          !trivialRecap &&
+          playedBest &&
+          winLoss <= 1.5 &&
+          prevMoverCp >= -150 &&
+          prevMoverCp <= 450 &&
+          afterMoverCp >= -50 &&
+          (matAfterMove < matBefore || offeredMaterialOnPv) &&
+          (typeof secondBestGapCp !== 'number' || secondBestGapCp >= 120);
+        const isUniqueGreat =
+          node.ply > 6 &&
+          !isBookMove &&
+          !trivialRecap &&
+          playedBest &&
+          winLoss <= 1.2 &&
+          prevMoverCp >= -250 &&
+          prevMoverCp <= 350 &&
+          afterMoverCp >= -80 &&
+          hasGap;
+
+        if (winLoss >= 20 || allowsMate) {
           classification = 'blunder';
           updatedNags = [...nonMoveQualityNags, 4];
         } else if (winLoss >= 10 && (node.ply > 6 || moverWinAfter < 42 || winLoss >= 14)) {
@@ -1078,6 +1187,14 @@ export function classifyGameEvaluations(
         } else if (isBookMove) {
           classification = 'book';
           updatedNags = withoutErrorNags();
+        } else if (isGenuineSac && highlightCount < MAX_HIGHLIGHTS_PER_GAME) {
+          classification = 'brilliant';
+          updatedNags = [...nonMoveQualityNags, 3];
+          highlightCount += 1;
+        } else if (isUniqueGreat && highlightCount < MAX_HIGHLIGHTS_PER_GAME) {
+          classification = 'great';
+          updatedNags = [...nonMoveQualityNags, 1];
+          highlightCount += 1;
         } else if (playedBest && moverWinBefore >= 25 && moverWinBefore <= 75 && winLoss < 1) {
           classification = 'best';
           updatedNags = withoutErrorNags();
@@ -1101,6 +1218,7 @@ export function classifyGameEvaluations(
       evalCp: ev.scoreCp,
       evalMate: ev.scoreMate,
       wdl: ev.wdl ?? node.wdl,
+      ...(typeof secondBestGapCp === 'number' ? { secondBestGapCp } : {}),
       classification,
       nags: updatedNags,
     };

@@ -16,6 +16,7 @@ describe('CLASSIFICATION_META shared tokens & Light-theme WCAG contrast', () => 
     'inaccuracy',
     'mistake',
     'blunder',
+    'great',
     'brilliant',
   ];
 
@@ -41,8 +42,8 @@ describe('CLASSIFICATION_META shared tokens & Light-theme WCAG contrast', () => 
     }
   });
 
-  it('uses distinct colorblind-safe shapes for mistake/inaccuracy/blunder/brilliant', () => {
-    const coreIds: MoveClassificationId[] = ['inaccuracy', 'mistake', 'blunder', 'brilliant'];
+  it('uses distinct colorblind-safe shapes for mistake/inaccuracy/blunder/great/brilliant', () => {
+    const coreIds: MoveClassificationId[] = ['inaccuracy', 'mistake', 'blunder', 'great', 'brilliant'];
     const shapes = coreIds.map((id) => CLASSIFICATION_META[id].shape);
     expect(new Set(shapes).size).toBe(coreIds.length);
   });
@@ -62,7 +63,7 @@ describe('CLASSIFICATION_META shared tokens & Light-theme WCAG contrast', () => 
     expect(resolveMoveClassificationFromNode(undefined, [2])).toBe('mistake');
     expect(resolveMoveClassificationFromNode(undefined, [6])).toBe('inaccuracy');
     expect(resolveMoveClassificationFromNode(undefined, [3])).toBe('brilliant');
-    expect(resolveMoveClassificationFromNode(undefined, [1])).toBe('best');
+    expect(resolveMoveClassificationFromNode(undefined, [1])).toBe('great');
     expect(resolveMoveClassificationFromNode(undefined, [1, 4])).toBe('blunder');
     expect(resolveMoveClassificationFromNode(undefined, [])).toBeUndefined();
     expect(resolveMoveClassificationFromNode(undefined, [14])).toBeUndefined();
