@@ -1,0 +1,76 @@
+name: 'Build macOS ARM64 Community Build'
+description: 'Installs deps, fetches & verifies the Shamata-NNUE ARM64 binary, typechecks, builds, packages (unsigned), and uploads macOS artifacts.'
+
+inputs:
+  engine_tag:
+    description: 'Inectha/Shamata-NNUE release tag for ARM64 engine binary'
+    required: true
+    default: 'v1.0.0'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v7
+      with:
+        node-version: '22'
+        cache: 'npm'
+
+    - name: Install dependencies
+      shell: bash
+      run: npm ci
+
+    - name: Fetch & Verify macOS ARM64 Engine Binary (Exclude Windows .exe)
+      shell: bash
+      env:
+        ENGINE_TAG: ${{ inputs.engine_tag }}
+      run: |
+        set -euo pipefail
+        rm -f resources/engines/shamata.exe
+        VER="${ENGINE_TAG#v}"
+        ARCHIVE="Shamata-NNUE-${VER}-macOS-arm64-neon.tar.gz"
+        BASE_URL="https://github.com/Inectha/Shamata-NNUE/releases/download/${ENGINE_TAG}"
+        if curl -fsSL "${BASE_URL}/${ARCHIVE}" -o "/tmp/${ARCHIVE}"; then
+          if curl -fsSL "${BASE_URL}/SHA256SUMS.txt" -o /tmp/nnue-sums.txt; then
+            EXPECTED=$(grep -E "[[:space:]]${ARCHIVE}\$" /tmp/nnue-sums.txt | awk '{print $1}' | head -n1 || true)
+            if [ -n "${EXPECTED}" ]; then
+              ACTUAL=$(shasum -a 256 "/tmp/${ARCHIVE}" | awk '{print $1}')
+              if [ "${ACTUAL}" != "${EXPECTED}" ]; then
+                echo "::error::SHA-256 mismatch for ${ARCHIVE} (expected ${EXPECTED}, got ${ACTUAL})"
+                exit 1
+              fi
+              echo "OK: SHA-256 verified (${ACTUAL})"
+            fi
+          fi
+          rm -rf /tmp/shamata-mac-extract && mkdir -p /tmp/shamata-mac-extract
+          tar -xzf "/tmp/${ARCHIVE}" -C /tmp/shamata-mac-extract
+          BIN=$(find /tmp/shamata-mac-extract -type f -name "shamata*" | head -n1)
+          test -n "${BIN}"
+          cp "${BIN}" resources/engines/shamata
+          chmod +x resources/engines/shamata
+          node -e "const { spawn } = require('child_process'); const p = spawn('./resources/engines/shamata', [], { stdio: ['pipe','pipe','pipe'] }); let out = ''; const timer = setTimeout(() => { p.kill(); process.exit(1); }, 30000); p.stdout.on('data', (d) => { out += d.toString(); if (/^bestmove\s+/m.test(out)) { p.stdin.write('quit\n'); } }); p.on('close', () => { clearTimeout(timer); if (!/^uciok\b/m.test(out) || !/SHAMATA_JSON/.test(out) || !/^bestmove\s+/m.test(out)) { console.error('macOS smoke failed:\n' + out.slice(0, 1000)); process.exit(1); } console.log('OK: macOS ARM64 shamata smoke test passed.'); }); p.stdin.write('uci\nsetoption name HumanMode value true\nsetoption name BroadcastJson value true\nisready\nposition startpos\ngo depth 4\n');"
+        else
+          echo "::warning::${ARCHIVE} not yet published under Inectha/Shamata-NNUE ${ENGINE_TAG}; packaging GUI without bundled macOS binary."
+        fi
+
+    - name: Typecheck & Build
+      shell: bash
+      run: |
+        npx tsc --noEmit
+        npx tsc -p tsconfig.electron.json --noEmit
+        npm run build
+
+    - name: Package macOS ARM64 Community Build (Unsigned, identity null)
+      shell: bash
+      env:
+        CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      run: npx electron-builder --mac --arm64 --publish never
+
+    - name: Upload macOS Artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: shamata-release-mac
+        if-no-files-found: error
+        path: |
+          release/Shamata-*-macos-arm64.dmg
+          release/Shamata-*-macos-arm64.zip

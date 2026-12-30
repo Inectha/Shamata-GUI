@@ -170,13 +170,39 @@ jobs:
         run: powershell -ExecutionPolicy Bypass -File .\.agents\skills\project-manager\scripts\pm_status.ps1
 
   cross-os-verify:
-    name: Cross-OS Typecheck, Build & Contract Tests (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-15]
-    runs-on: ${{ matrix.os }}
-    continue-on-error: ${{ matrix.os == 'macos-15' }}
+    name: Cross-OS Typecheck, Build & Contract Tests (ubuntu-latest)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck & Build
+        run: |
+          npx tsc --noEmit
+          npx tsc -p tsconfig.electron.json --noEmit
+          npm run build
+
+      - name: Cross-OS Unit & Hygiene Tests
+        run: npx vitest run src/core/__tests__/engineManifestAndPlatform.test.ts src/core/__tests__/licenseHygiene.test.ts src/core/__tests__/safeMarkdown.test.ts src/core/__tests__/updaterRelaunch.test.ts src/core/__tests__/themePresets.test.ts src/core/__tests__/themeParityAndReliefs.test.ts
+
+  macos-verify:
+    name: Optional macOS Typecheck, Build & Contract Tests (macos-15)
+    # Run on manual dispatch only so GitHub macOS runner queue cancellations
+    # do not turn the main CI badge red; release-macos.yml handles macOS builds with immediate retries.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-15
+    continue-on-error: true
     permissions:
       contents: read
     steps:
