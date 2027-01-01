@@ -5,7 +5,7 @@
 
   <p>
     <a href="https://github.com/Inectha/Shamata-GUI/releases/latest">
-      <img src="https://img.shields.io/badge/version-3.2.1-C99A5B?style=flat-square&logo=github" alt="Version 3.2.1" />
+      <img src="https://img.shields.io/badge/version-3.2.2-C99A5B?style=flat-square&logo=github" alt="Version 3.2.2" />
     </a>
     <a href="https://github.com/Inectha/Shamata-GUI/actions/workflows/ci.yml">
       <img src="https://img.shields.io/github/actions/workflow/status/Inectha/Shamata-GUI/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status" />
@@ -21,7 +21,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/Inectha/Shamata-GUI/releases/latest"><strong>⬇ Download Shamata v3.2.1</strong></a>
+    <a href="https://github.com/Inectha/Shamata-GUI/releases/latest"><strong>⬇ Download Shamata v3.2.2</strong></a>
     &nbsp;•&nbsp;
     <a href="https://inectha.github.io/Shamata-GUI/"><strong>Product Page</strong></a>
     &nbsp;•&nbsp;
@@ -29,7 +29,7 @@
     &nbsp;•&nbsp;
     <a href="#sample-exports">Sample Exports</a>
     &nbsp;•&nbsp;
-    <a href="#whats-new-in-v313">What's New</a>
+    <a href="#whats-new-in-v322">What's New</a>
     &nbsp;•&nbsp;
     <a href="SUPPORTED_EBOARDS.md">Supported E-Boards</a>
     &nbsp;•&nbsp;
@@ -43,7 +43,7 @@
   <a href="#showcase">
     <picture>
       <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/light-studio-xray.png" />
-      <img src="docs/screenshots/dark-studio-analysis.png" alt="Shamata Chess Studio v3.2.1 — Analysis pillar running Shamata NNUE 1.1.0" width="100%" />
+      <img src="docs/screenshots/dark-studio-analysis.png" alt="Shamata Chess Studio v3.2.2 — Analysis pillar running Shamata NNUE 1.1.0" width="100%" />
     </picture>
   </a>
   <p><sub><em>Analysis pillar running bundled <strong>Shamata NNUE 1.1.0</strong> (embedded <code>gen13-v2-58m</code>), Top-3 board arrows, Last Book Move eval graph, and nested <code>[A]</code> variations.</em></sub></p>
@@ -51,13 +51,13 @@
 
 ---
 
-## Download Shamata (`v3.2.1`)
+## Download Shamata (`v3.2.2`)
 
 | Platform | Edition | Features |
 | --- | --- | --- |
-| **Windows (x64)** | **[`Shamata-Setup-3.2.1-win-x64.exe`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | **Recommended.** NSIS installer, `.pgn` file association & SHA-512 verified in-app updates (with formatted Markdown release notes). |
-| **Windows (Portable)** | **[`Shamata-3.2.1-win-x64.zip`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | Extract to any writable folder and run `Shamata.exe` directly. |
-| **Linux (x64)** | **[`Shamata-3.2.1-linux-x64.AppImage`](https://github.com/Inectha/Shamata-GUI/releases/latest)** / **[`.deb`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | Ready-to-run AppImage (`chmod +x`) or Debian/Ubuntu package. For physical E-Boards, copy `resources/linux/99-shamata-eboard.rules` to `/etc/udev/rules.d/`. |
+| **Windows (x64)** | **[`Shamata-Setup-3.2.2-win-x64.exe`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | **Recommended.** NSIS installer, `.pgn` file association & SHA-512 verified in-app updates (with formatted Markdown release notes). |
+| **Windows (Portable)** | **[`Shamata-3.2.2-win-x64.zip`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | Extract to any writable folder and run `Shamata.exe` directly. |
+| **Linux (x64)** | **[`Shamata-3.2.2-linux-x64.AppImage`](https://github.com/Inectha/Shamata-GUI/releases/latest)** / **[`.deb`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | Ready-to-run AppImage (`chmod +x`) or Debian/Ubuntu package. For physical E-Boards, copy `resources/linux/99-shamata-eboard.rules` to `/etc/udev/rules.d/`. |
 
 *Ready out of the box with bundled **Shamata NNUE 1.1.0** (embedded `gen13-v2-58m` net, trained from 58.37M pure-RL self-play positions) and **100% offline SVG piece sets** (zero CDN hotlinks, zero telemetry).*
 
@@ -97,13 +97,16 @@ Most chess setups scatter you across five tools — an engine GUI, a database vi
 
 ---
 
-## What's New in v3.2.1
+## What's New in v3.2.2
 
-- **Bundled Shamata NNUE 1.1.0 (`+50.74 ± 34.65 Elo` over `1.0.0`, `LOS 99.83%`):** Faster LLVM-PGO build (`2.121M nps` median on 6-core AVX2, **`1.39×`** vs scalar; `7.284M nps` on 4T), Search Wave 5 (`4-stage MovePicker`, `tt_pv`, zero-alloc `MAX_PLY=96 / PV_WIDTH=64`), `Hash 1–16384`, `Clear Hash`, `UCI_Elo 800–3400`, and zero `d=1 +M(>=2)` mate-abort artifacts across all `266` verified games.
-- **Fixed Unfinished-Game Restart Freeze (thanks to `u/options93` on `r/ComputerChess`):** Restarting Shamata with an active game against any bundled, external, or cloud engine now properly restores internal session refs so the engine answers your next move instead of staying stuck on *"Engine thinking"*.
+- **Realistic Human Sparring Pacing:** Clock-proportional moves-to-go budgets, smooth opening ply ramp, instant reflexes on forced single-legal moves and pure recaptures, deeper pauses under tactical tension, and real 10–22s critical-moment thinks in `10+5 Rapid` (with strict `<15s` / `<5s` / `<=2s` anti-flagging caps and calm *"Weighing options…"* status cues).
+- **Fixed Sparring Double-Move Sidelines & Board Deadlock:** Added a synchronous `committedPlayKeysRef` idempotency guard, ref-stabilized `onEBoardQueueOpponentMove`, `setTreeSync`, and strict mainline-tail guards so duplicate engine replies can no longer spawn `[A]` sideline variations, double-increment clocks, or lock the board on *"Waiting for opponent…"* while the panel reports *"Your turn"*.
+- **Fixed Instant 25 ms Shamata Moves Under `go movetime`:** Kept GUI human pacing active as a safety net whenever sparring sends `go movetime` (subtracting actual engine `elapsedMs` automatically to prevent double delays).
 
 <details>
-<summary><strong>Previous Highlights (v2.3.1 – v3.2.0: Positional Motifs, Earned !/!!, Two-Pass Review, Stress-Lab &amp; Engine 1.0.0)</strong></summary>
+<summary><strong>Previous Highlights (v2.3.1 – v3.2.1: Engine 1.1.0, Positional Motifs, Earned !/!!, Two-Pass Review &amp; Stress-Lab)</strong></summary>
+
+- **v3.2.1 (Bundled Shamata NNUE 1.1.0 &amp; Restart Freeze Fix):** Upgraded the built-in engine to **Shamata NNUE 1.1.0** (`+50.74 ± 34.65 Elo` over `1.0.0`, `LOS 99.83%`, `2.121M nps` median on 6-core AVX2 + LLVM-PGO, Search Wave 5, `Hash 1–16384`, `Clear Hash`, `UCI_Elo 800–3400`) and fixed the unfinished-game restart freeze reported by `u/options93` on `r/ComputerChess`.
 
 - **v3.2.0 (Positional Insight, Earned `!`/`!!` &amp; 50-Move Verdicts):** Board-verified positional motifs (outposts, 7th-rank rooks, open files, bad bishops, exposed/active kings, drawish opposite-colored bishops), selective `MultiPV=2` Pass-2 `!`/`!!` classification (capped at 3/game, zero trivial recaptures), blunder-aware `Last Book Move` boundaries, and plain-language Syzygy 50-move verdicts.
 
@@ -315,7 +318,7 @@ Every dossier and card below was generated directly by **Shamata v3.2.0** using 
 ## Quick Start
 
 ### End Users (Windows, Linux &amp; macOS)
-1. Download **`Shamata-Setup-3.2.1-win-x64.exe`** (recommended), **`Shamata-3.2.1-win-x64.zip`**, Linux **`AppImage`/`.deb`**, or the unsigned macOS Apple Silicon Community Build from **[Releases](https://github.com/Inectha/Shamata-GUI/releases/latest)**.
+1. Download **`Shamata-Setup-3.2.2-win-x64.exe`** (recommended), **`Shamata-3.2.2-win-x64.zip`**, Linux **`AppImage`/`.deb`**, or the unsigned macOS Apple Silicon Community Build from **[Releases](https://github.com/Inectha/Shamata-GUI/releases/latest)**.
 2. Run the installer (or extract and launch **`Shamata.exe`**; on macOS run `xattr -cr /Applications/Shamata.app` once) — Windows updates arrive automatically via the built-in **Auto-Updater**.
 3. Open **File → Open-Source Download Hub...** to install **Syzygy 3-4-5** tablebases, 40+ piece sets, additional UCI engines, Polyglot books, and TWIC / GM PGN collections in one click.
 

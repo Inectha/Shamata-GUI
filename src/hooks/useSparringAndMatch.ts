@@ -5,6 +5,7 @@ import {
   INITIAL_FEN,
   evaluateGameEnd,
   getLegalMovesForSquare,
+  getPositionFromFen,
   getSoundKindForSan,
   getTurnFromFen,
   normalizeEpd,
@@ -213,6 +214,9 @@ export function useSparringAndMatch(
     playSession?.active && playSession.status === 'playing' ? playSession.sessionId : null
   );
   const inFlightPlayKeyRef = useRef<string | null>(null);
+  const committedPlayKeysRef = useRef<Set<string>>(new Set());
+  const onEBoardQueueOpponentMoveRef = useRef(onEBoardQueueOpponentMove);
+  onEBoardQueueOpponentMoveRef.current = onEBoardQueueOpponentMove;
   const cloudPlayAbortRef = useRef<AbortController | null>(null);
   const forceCloudFallbackRef = useRef<boolean>(false);
   const pendingThinkCommitRef = useRef<{
@@ -344,6 +348,7 @@ export function useSparringAndMatch(
         (targetMode === 'sparring' && playSession?.active && playSession.status !== 'playing')
       ) {
         cancelAllPlayRequests();
+        committedPlayKeysRef.current.clear();
         activePlaySessionIdRef.current = null;
         setHintArrow(null);
         setPlaySession(null);
@@ -412,6 +417,7 @@ export function useSparringAndMatch(
       resultPgn: string
     ) => {
       cancelAllPlayRequests();
+      committedPlayKeysRef.current.clear();
       playChessSound('gameEnd', soundEnabled);
 
       let finalizedTree: GameTree | null = null;
@@ -599,7 +605,7 @@ export function useSparringAndMatch(
     if (eboardPromotionPending) return;
 
     const requestKey = `${playSession.sessionId}:${latestNode.id}`;
-    if (inFlightPlayKeyRef.current === requestKey) return;
+    if (inFlightPlayKeyRef.current === requestKey || committedPlayKeysRef.current.has(requestKey) || latestNode.children.length > 0) return;
 
     const localEng = engineConfigs.find((e) => e.id === playSession.engineId);
     const cloudEng = !localEng
@@ -617,7 +623,18 @@ export function useSparringAndMatch(
         ? playSession.whiteTimeMs
         : playSession.blackTimeMs
       : null;
-    const movetimeMs = computeEngineMovetimeMs(playSession.enginePace, engineClockMs);
+    let movetimeMs = computeEngineMovetimeMs(playSession.enginePace, engineClockMs);
+    const currentPos = getPositionFromFen(latestFen);
+    if (currentPos) {
+      let legalCount = 0;
+      for (const [, dests] of currentPos.allDests()) {
+        legalCount += dests.size();
+        if (legalCount > 1) break;
+      }
+      if (legalCount === 1) {
+        movetimeMs = Math.min(movetimeMs, 250);
+      }
+    }
     const isNewGame = isFirstMoveOfSessionRef.current;
     isFirstMoveOfSessionRef.current = false;
     const requestStartedAt = Date.now();
@@ -652,65 +669,40 @@ export function useSparringAndMatch(
     };
 
     const commitEnginePlayMove = (bestMove: string, cloudSourceNote?: string) => {
-      const played = playUciOnFen(latestFen, bestMove);
-      if (!played) {
-        failPlayMove(
-          langRef.current === 'nl'
-            ? `Onverwachte engine-zet (${bestMove}) voor deze stelling.`
-            : `Unexpected engine move (${bestMove}) for this position.`
-        );
+      if (committedPlayKeysRef.current.has(requestKey)) {
+        if (inFlightPlayKeyRef.current === requestKey) inFlightPlayKeyRef.current = null;
         return;
       }
-
-      const promoRole =
-        bestMove.length === 5
-          ? ({ q: 'queen', r: 'rook', b: 'bishop', n: 'knight' } as const)[
-              bestMove[4] as 'q' | 'r' | 'b' | 'n'
-            ]
-          : undefined;
-
+      const played = playUciOnFen(latestFen, bestMove);
+      if (!played) {
+        failPlayMove(langRef.current === 'nl' ? `Onverwachte engine-zet (${bestMove}) voor deze stelling.` : `Unexpected engine move (${bestMove}) for this position.`);
+        return;
+      }
+      const promoRole = bestMove.length === 5 ? ({ q: 'queen', r: 'rook', b: 'bishop', n: 'knight' } as const)[bestMove[4] as 'q' | 'r' | 'b' | 'n'] : undefined;
+      // Mark committed synchronously before setTree so no re-render/clock tick can double-commit this ply.
+      committedPlayKeysRef.current.add(requestKey);
+      inFlightPlayKeyRef.current = null;
       playChessSound(getSoundKindForSan(played.san), soundEnabled);
-
-      const engineNextClkMs = playSession.timeControl
-        ? (turn === 'w' ? playSession.whiteTimeMs : playSession.blackTimeMs) + incMs
-        : null;
+      const engineNextClkMs = playSession.timeControl ? (turn === 'w' ? playSession.whiteTimeMs : playSession.blackTimeMs) + incMs : null;
       const engineClkTag = engineNextClkMs !== null ? formatPgnClockTag(engineNextClkMs) : null;
-
       setTree((prevTree) => {
-        const updated = addMoveAtNode(
-          prevTree,
-          targetNodeId,
-          played.from,
-          played.to,
-          promoRole
-        );
-        if (!updated) return prevTree;
-        if (!engineClkTag) return updated;
+        const target = prevTree.nodes[targetNodeId];
+        const ml = getMainlineNodes(prevTree);
+        if (!target || target.children.length > 0 || ml[ml.length - 1]?.id !== targetNodeId) return prevTree;
+        const updated = addMoveAtNode(prevTree, targetNodeId, played.from, played.to, promoRole);
+        if (!updated || !engineClkTag) return updated ?? prevTree;
         const moved = updated.nodes[updated.currentNodeId];
         if (!moved || moved.comment?.includes('[%clk')) return updated;
-        const nextComment = moved.comment?.trim()
-          ? `${moved.comment.trim()} ${engineClkTag}`
-          : engineClkTag;
-        return setNodeComment(updated, moved.id, nextComment);
+        return setNodeComment(updated, moved.id, moved.comment?.trim() ? `${moved.comment.trim()} ${engineClkTag}` : engineClkTag);
       });
-
-      onEBoardQueueOpponentMove?.(played.uci, played.fen);
-
-      inFlightPlayKeyRef.current = null;
-      setPlaySession((prev) => {
-        if (!prev || prev.sessionId !== currentSessionId) return prev;
-        return {
-          ...prev,
-          engineThinking: false,
-          thinkingStartedAt: undefined,
-          engineError: undefined,
-          cloudSourceNote,
-          whiteTimeMs:
-            turn === 'w' && prev.timeControl ? prev.whiteTimeMs + incMs : prev.whiteTimeMs,
-          blackTimeMs:
-            turn === 'b' && prev.timeControl ? prev.blackTimeMs + incMs : prev.blackTimeMs,
-        };
-      });
+      onEBoardQueueOpponentMoveRef.current?.(played.uci, played.fen);
+      setPlaySession((prev) =>
+        !prev || prev.sessionId !== currentSessionId ? prev : {
+          ...prev, engineThinking: false, thinkingStartedAt: undefined, engineError: undefined, cloudSourceNote,
+          whiteTimeMs: turn === 'w' && prev.timeControl ? prev.whiteTimeMs + incMs : prev.whiteTimeMs,
+          blackTimeMs: turn === 'b' && prev.timeControl ? prev.blackTimeMs + incMs : prev.blackTimeMs,
+        }
+      );
     };
 
     const scheduleCommitEnginePlayMove = (bestMove: string, cloudSourceNote?: string) => {
@@ -723,7 +715,14 @@ export function useSparringAndMatch(
         incrementMs: incMs,
         elapsedMs,
         enabled: playSession.humanThinkTime !== false,
-        nativeHumanPacing: engineSupportsNativeHumanPacing(localEng),
+        lastMoveSan: latestNode.san,
+        lastMoveUci: latestNode.uci,
+        chosenMoveUci: bestMove,
+        // Sparring sends `go movetime` (not `go wtime/btime`). Shamata's native
+        // HumanPacing only sleeps in clock mode and returns in ~25 ms at low Elo
+        // under movetime, so keep GUI pacing active as a safety net (elapsedMs is
+        // subtracted automatically, preventing any double delay).
+        nativeHumanPacing: false,
       });
 
       if (extraDelayMs <= 0) {
@@ -978,7 +977,6 @@ export function useSparringAndMatch(
     playSession?.coachSensitivity,
     playSession?.lastEvalWhiteCp,
     eboardPromotionPending,
-    onEBoardQueueOpponentMove,
     tree,
     engineConfigs,
     cloudEngines,
@@ -1026,6 +1024,7 @@ export function useSparringAndMatch(
       }
 
       cancelAllPlayRequests();
+      committedPlayKeysRef.current.clear();
       const sessionId = `play_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
       activePlaySessionIdRef.current = sessionId;
       isFirstMoveOfSessionRef.current = true;
@@ -1182,6 +1181,7 @@ export function useSparringAndMatch(
 
   const handleExitPlayToSetup = useCallback(() => {
     cancelAllPlayRequests();
+    committedPlayKeysRef.current.clear();
     activePlaySessionIdRef.current = null;
     setHintArrow(null);
     setPlaySession(null);
@@ -1213,6 +1213,7 @@ export function useSparringAndMatch(
   const handleTakebackPlayMove = useCallback(() => {
     if (!playSession || playSession.status !== 'playing') return;
     cancelAllPlayRequests();
+    committedPlayKeysRef.current.clear();
     setHintArrow(null);
 
     if (playSession.rated) {
@@ -1256,6 +1257,7 @@ export function useSparringAndMatch(
   const handleCoachTakeback = useCallback(() => {
     if (!playSession || !playSession.pendingCoachAlert) return;
     cancelAllPlayRequests();
+    committedPlayKeysRef.current.clear();
     setHintArrow(null);
     setTree((prev) => {
       const mainline = getMainlineNodes(prev);

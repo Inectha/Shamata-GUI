@@ -267,7 +267,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
     { id: 'fast', label: isNl ? 'Vlot (~0.7s)' : 'Fast (~0.7s)' },
     { id: 'normal', label: isNl ? 'Normaal (~1.5s)' : 'Normal (~1.5s)' },
     { id: 'deep', label: isNl ? 'Diep (~3.5s)' : 'Deep (~3.5s)' },
-    { id: 'clock', label: isNl ? 'Volg klok (max 5s)' : 'Follow clock (max 5s)' },
+    { id: 'clock', label: isNl ? 'Volg klok (natuurlijk)' : 'Follow clock (natural)' },
   ];
 
   const selectedLocal = engines.find((e) => e.id === selectedEngineId);
@@ -412,6 +412,9 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
   };
 
   const isGameOver = Boolean(playSession && playSession.active && playSession.status !== 'playing');
+  const engineClockMs = playSession?.timeControl
+    ? playSession.playerColor === 'w' ? playSession.blackTimeMs : playSession.whiteTimeMs
+    : null;
   const resultScoreBadge =
     playSession?.winner === 'w'
       ? '1 – 0'
@@ -624,7 +627,13 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                         )}
                         <span>
                           {playSession.engineThinking
-                            ? `${t(lang, 'engineThinking')} (${thinkingElapsedSec.toFixed(1)}s)`
+                            ? `${
+                                engineClockMs !== null && engineClockMs < 15000
+                                  ? (isNl ? 'Tijdnood' : 'Low time')
+                                  : thinkingElapsedSec >= 3.0
+                                    ? (isNl ? 'Overweegt varianten…' : 'Weighing options…')
+                                    : t(lang, 'engineThinking')
+                              } (${thinkingElapsedSec.toFixed(1)}s)`
                             : t(lang, 'yourTurn')}
                         </span>
                       </span>
@@ -712,7 +721,12 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                         {playSession.engineThinking && (
                           <button
                             onClick={onForceEngineMoveNow}
-                            className="flex items-center gap-1.5 rounded bg-[#C99A5B] px-2.5 py-1.5 text-xs font-semibold text-[#161514] hover:bg-[#D8AA6B]"
+                            title={isNl ? 'Speel direct de beste gevonden zet' : 'Play the best move found so far'}
+                            className={`flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-semibold transition ${
+                              thinkingElapsedSec >= 3.0
+                                ? 'bg-[#C99A5B] text-[#161514] hover:bg-[#D8AA6B]'
+                                : 'border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)] hover:border-[var(--sh-accent-text)]'
+                            }`}
                           >
                             <FastForward className="h-3.5 w-3.5" />
                             <span>{t(lang, 'moveNowBtn')}</span>
@@ -1188,9 +1202,9 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                       {isNl ? 'Menselijke bedenktijd' : 'Human-like think time'}
                     </div>
                     <div className="text-[10.5px] text-[var(--sh-text-muted)]">
-                      {isNl
-                        ? 'Natuurlijk tempo per spelfase & klok (voorkomt directe zetten)'
-                        : 'Natural pacing by game phase & clock (avoids instant moves)'}
+                      {timeId !== 'none'
+                        ? (isNl ? 'Schaalt met klok, spelfase & stelling — snelle terugslagen, echte denkpauzes op kritieke zetten' : 'Adapts to clock, phase & position — crisp recaptures, deeper thinks at critical moments')
+                        : (isNl ? 'Geen klok actief — varieert natuurlijk per spelfase & stellingcomplexiteit' : 'No clock active — varies naturally by game phase & position complexity')}
                     </div>
                   </div>
                   <input

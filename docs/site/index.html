@@ -4,16 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self';" />
-  <title>Shamata v3.2.1 — See the Best Move and the Human Move</title>
+  <title>Shamata v3.2.2 — See the Best Move and the Human Move</title>
   <meta name="description" content="Free, offline-first open-source chess studio bundled with Shamata NNUE 1.1.0 (58.37M pure-RL self-play positions), clear explanations for both sides, 40+ piece sets, physical E-Boards, and pure paper-white PDF dossiers." />
   <link rel="icon" type="image/png" href="./assets/icon.png" />
-  <meta property="og:title" content="Shamata v3.2.1 — See the Best Move and the Human Move" />
+  <meta property="og:title" content="Shamata v3.2.2 — See the Best Move and the Human Move" />
   <meta property="og:description" content="Free, offline-first chess studio for analysis, preparation, realistic sparring, physical E-Boards, and pure-white printable study dossiers." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://inectha.github.io/Shamata-GUI/" />
   <meta property="og:image" content="https://inectha.github.io/Shamata-GUI/assets/dark-studio-analysis.png" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Shamata v3.2.1 — See the Best Move and the Human Move" />
+  <meta name="twitter:title" content="Shamata v3.2.2 — See the Best Move and the Human Move" />
   <meta name="twitter:description" content="Free, offline-first chess studio bundled with Shamata NNUE 1.1.0 (58.37M pure-RL self-play positions)." />
   <meta name="twitter:image" content="https://inectha.github.io/Shamata-GUI/assets/dark-studio-analysis.png" />
   <link rel="stylesheet" href="./styles.css" />
@@ -24,7 +24,7 @@
       <div class="hero-copy">
         <div class="brand-row">
           <img src="./assets/icon.png" alt="Shamata crown seal" class="brand-seal" width="44" height="44" />
-          <span class="eyebrow">v3.2.1 · MIT GUI · GPLv3 Engine · Offline-First</span>
+          <span class="eyebrow">v3.2.2 · MIT GUI · GPLv3 Engine · Offline-First</span>
         </div>
         <h1>Shamata</h1>
         <p class="subtitle">See the best move <em>and</em> the human move.</p>
@@ -35,7 +35,7 @@
           with zero subscriptions and zero telemetry.
         </p>
         <div class="cta-row">
-          <a class="btn btn-primary" href="#install">Download v3.2.1</a>
+          <a class="btn btn-primary" href="#install">Download v3.2.2</a>
           <a class="btn btn-secondary" href="#tour">Interactive Tour</a>
           <a class="btn btn-secondary" href="#exports">Sample Exports</a>
           <a class="btn btn-ghost" href="https://github.com/Inectha/Shamata-GUI">GitHub →</a>
@@ -52,7 +52,7 @@
       </div>
 
       <figure class="hero-media">
-        <img src="./assets/shamata-demo-v310.gif" alt="15-second animated tour of Shamata Chess Studio v3.2.1" width="980" height="668" />
+        <img src="./assets/shamata-demo-v310.gif" alt="15-second animated tour of Shamata Chess Studio v3.2.2" width="980" height="668" />
         <figcaption>15-second tour · Bundled <strong>Shamata NNUE 1.1.0</strong>, 100% offline.</figcaption>
       </figure>
     </div>
@@ -110,10 +110,18 @@
 
     <section id="features" class="card">
       <div class="section-head">
-        <h2>What's New in v3.2.1</h2>
-        <p class="muted">Bundled <strong>Shamata NNUE 1.1.0</strong> (+50.74 Elo vs 1.0.0, LLVM-PGO, Search Wave 5, Hash 16384 &amp; Clear Hash) and a clean restart-session fix for unfinished engine games.</p>
+        <h2>What's New in v3.2.2</h2>
+        <p class="muted"><strong>Realistic human sparring pacing</strong> (clock-proportional budgets, reflex recaptures, real critical-moment thinks) and a critical <strong>sparring mainline &amp; deadlock hotfix</strong> — bundled with <strong>Shamata NNUE 1.1.0</strong>.</p>
       </div>
       <div class="grid-3">
+        <article class="feature-box">
+          <h3>Realistic Human Sparring Pacing</h3>
+          <p class="muted">Moves-to-go clock budgets, smooth opening ramps, instant reflexes on forced single-legal moves and pure recaptures, deeper tactical tension pauses, and real 10–22s deep thinks in <code>10+5 Rapid</code>.</p>
+        </article>
+        <article class="feature-box">
+          <h3>Sparring Mainline &amp; Deadlock Hotfix</h3>
+          <p class="muted">Blocks duplicate engine replies, double-incremented clocks, and unintended <code>[A]</code> sideline deadlocks during active sparring — and fixes instant 25 ms Shamata moves under <code>go movetime</code>.</p>
+        </article>
         <article class="feature-box">
           <h3>Bundled Shamata NNUE 1.1.0</h3>
           <p class="muted">2.121M nps median (6-core AVX2 + LLVM-PGO, 1.39× vs scalar), 7.284M nps on 4T, Search Wave 5, and zero <code>d=1 +M(>=2)</code> mate-abort artifacts across all 266 verified games.</p>
@@ -238,7 +246,7 @@
 
     <section id="install" class="card">
       <div class="section-head">
-        <h2>60-Second Install (v3.2.1)</h2>
+        <h2>60-Second Install (v3.2.2)</h2>
         <p class="muted">Verified SHA-256 / SHA-512 checksums and GitHub build provenance are published with every release.</p>
       </div>
       <div class="grid-3">
@@ -273,7 +281,7 @@
 
   <footer class="footer">
     <div class="container footer-inner">
-      <span>Shamata v3.2.1 · Free &amp; Open Source · MIT GUI + GPLv3 Shamata-NNUE 1.1.0</span>
+      <span>Shamata v3.2.2 · Free &amp; Open Source · MIT GUI + GPLv3 Shamata-NNUE 1.1.0</span>
       <nav class="footer-links" aria-label="Project links">
         <a href="https://github.com/Inectha/Shamata-GUI">GitHub</a>
         <a href="https://github.com/Inectha/Shamata-GUI/releases/latest">Releases</a>

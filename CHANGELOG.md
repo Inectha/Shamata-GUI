@@ -2,6 +2,18 @@
 
 All notable changes to **Shamata** are documented in this file.
 
+## [3.2.2] — 2027-01-01
+
+### What's new
+- **Clock-Proportional, Chess-Aware Human Pacing (`humanThinkTime.ts`, `useSparringAndMatch.ts`, `PlaySparPanel.tsx`):** Replaced flat uniform delays and the 5.2s Rapid ceiling with a moves-to-go clock budget, smooth opening ply ramp, synchronous position signals (instant reflex on 1-legal-move forced evasions and pure recaptures, deeper pauses under tactical tension), and a right-skewed distribution (crisp routine moves with real 10–22s deep thinks at critical moments in `10+5 Rapid`, plus strict `<15s` / `<5s` / `<=2s` anti-flagging caps). Added *"Weighing options…"* / *"Low time"* thinking status cues, renamed *Follow clock (natural)*, and softened initial `Move Now!` prominence during the first 3 seconds.
+
+### Try this first
+- Play a `10 + 5 Rapid` sparring game against Shamata with **Human-like think time** enabled: notice fluent opening moves, fast reflex recaptures, and natural longer pauses when tactical tension rises (with **Move Now!** always one click away).
+
+### Fixed
+- **Sparring Double-Move Sideline & Board Deadlock (`useSparringAndMatch.ts`, `StudioDockPanels.tsx`, `App.tsx`, `sparringMatchRefSync.test.ts`):** Added a synchronous `committedPlayKeysRef` idempotency guard, moved `onEBoardQueueOpponentMove` into a ref so clock ticks never re-trigger the engine effect, switched sparring to `setTreeSync`, and enforced mainline-tail checks across engine replies, board moves, and opening-book clicks — eliminating duplicate engine replies spawning `[A]` sideline variations, double-incrementing clocks, or deadlocking the board on *"Waiting for opponent…"* while the panel reports *"Your turn"*.
+- **Instant 25 ms Shamata Moves Under `go movetime` (`useSparringAndMatch.ts`, `humanThinkTime.test.ts`):** Kept GUI human pacing active as a safety net whenever sparring sends `go movetime` (where `shamata.exe`'s native `HumanPacing` returns in ~25 ms at low Elo), subtracting `elapsedMs` automatically to prevent double delays.
+
 ## [3.2.1] — 2027-01-01
 
 ### What's new

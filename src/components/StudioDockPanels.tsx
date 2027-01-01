@@ -18,7 +18,7 @@ import { downloadCoachWorksheetHtml } from '../core/coachWorksheetExport';
 import { downloadMuseumGameCardPng } from '../core/museumCardExport';
 import { getPositionFromFen, getTurnFromFen } from '../core/chessRules';
 import type { EngineMatchConfig, EngineMatchGameRecord, EngineMatchState } from '../core/engineMatch';
-import { extractPgnCommentMeta, getPathNodes, type GameReviewSummary } from '../core/gameTree';
+import { extractPgnCommentMeta, getMainlineNodes, getPathNodes, type GameReviewSummary } from '../core/gameTree';
 import type { HorizonBranchResult } from '../core/horizonExplorer';
 import { t } from '../core/i18n';
 import { parseClockToSeconds } from '../core/liveBroadcasts';
@@ -366,10 +366,14 @@ const DockBoardPanel: React.FC = () => {
       (g) =>
         g.gameId === (s.selectedLichessLiveGameId ?? s.lichessBotSnapshot.activeGames[0]?.gameId)
     ) ?? null;
-  const isAtLatestPlayNode =
-    !s.playSession?.active ||
-    s.playSession.status !== 'playing' ||
-    (curNode?.children.length ?? 0) === 0;
+  const isPlayingActive = Boolean(s.playSession?.active && s.playSession.status === 'playing');
+  const mainlineTailId = useMemo(() => {
+    if (!isPlayingActive) return null;
+    const ml = getMainlineNodes(s.tree);
+    return ml[ml.length - 1]?.id ?? null;
+  }, [isPlayingActive, s.tree]);
+  const isOnMainlineTail = !isPlayingActive || (curNode?.id === mainlineTailId && (curNode?.children.length ?? 0) === 0);
+  const isAtLatestPlayNode = isOnMainlineTail;
   const { isBotLiveOnBoard, isActivelyPlaying, canMove } = computeBoardInteractionState({
     isMatchRunning,
     activeBotGameId: activeBotGame?.gameId ?? null,
@@ -394,8 +398,15 @@ const DockBoardPanel: React.FC = () => {
       boardLockReason = s.lang === 'nl' ? 'Partij-analyse bezig...' : 'Game review running...';
     } else if (s.playSession?.active && s.playSession.status === 'playing') {
       if (!isAtLatestPlayNode) {
+        const isVariationNode = (curNode?.children.length ?? 0) === 0;
         boardLockReason =
-          s.lang === 'nl' ? 'Historie — klik ›| om te spelen' : 'History — click ›| to play';
+          s.lang === 'nl'
+            ? isVariationNode
+              ? 'Zijvariant — klik Hoofdlijn om te spelen'
+              : 'Historie — klik ›| om te spelen'
+            : isVariationNode
+              ? 'Variation — click Mainline to play'
+              : 'History — click ›| to play';
       } else if (s.playSession.engineThinking) {
         boardLockReason = s.lang === 'nl' ? 'Engine denkt...' : 'Engine thinking...';
       } else if (s.playSession.pendingCoachAlert) {

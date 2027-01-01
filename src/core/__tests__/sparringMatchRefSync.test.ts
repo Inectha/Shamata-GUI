@@ -503,4 +503,134 @@ describe('useSparringAndMatch synchronous engineMatchRef cleanup regression', ()
     await runScenario(false);
     await runScenario(true);
   });
+
+  it('never creates a sideline variation or double-increments clock when engine response effect re-runs before tree commits', async () => {
+    vi.useFakeTimers();
+    hookRuntime.reset();
+
+    let callCount = 0;
+    const moves = ['c7c5', 'd7d5'];
+    const playEngineMoveMock = vi.fn(async () => {
+      const bm = moves[Math.min(callCount, moves.length - 1)];
+      callCount += 1;
+      return {
+        bestMove: bm,
+        scoreCp: 0,
+        scoreMate: null,
+        canceled: false,
+      };
+    });
+
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: {
+        shamata: {
+          cancelPlayMove: vi.fn(),
+          disposePlayEngine: vi.fn(),
+          playEngineMove: playEngineMoveMock,
+          stopAnalysis: vi.fn(),
+        },
+      },
+    });
+
+    const engine: EngineConfig = {
+      id: 'eng-1',
+      name: 'Shamata NNUE',
+      path: 'shamata.exe',
+      enabled: true,
+      color: '#C99A5B',
+      threads: 1,
+      hash: 16,
+      multiPv: 1,
+    };
+    const userProfile: UserPlayerProfile = {
+      playerName: 'Tester',
+      elo: '1300',
+      title: '',
+      defaultSite: 'Local',
+      club: '',
+      autoApplyToPgn: false,
+      syncSparringElo: false,
+      completedOnboarding: true,
+      lastSeenVersion: '3.2.1',
+    };
+
+    let currentTree = createEmptyGameTree(INITIAL_FEN);
+    const setTree = (
+      updater:
+        | ReturnType<typeof createEmptyGameTree>
+        | ((prev: ReturnType<typeof createEmptyGameTree>) => ReturnType<typeof createEmptyGameTree>)
+    ) => {
+      currentTree = typeof updater === 'function' ? updater(currentTree) : updater;
+    };
+
+    // Simulate stale `tree` prop passed during a re-render (e.g. inline callback or clock tick)
+    const renderHook = (treeProp = currentTree) => {
+      const mainline = getMainlineNodes(treeProp);
+      const latestFen = mainline[mainline.length - 1]?.fen ?? INITIAL_FEN;
+      hookRuntime.beginRender();
+      const res = useSparringAndMatch({
+        lang: 'nl',
+        langRef: { current: 'nl' as const },
+        tree: treeProp,
+        setTree: setTree as any,
+        currentFen: latestFen,
+        userProfile,
+        setUserProfile: vi.fn(),
+        soundEnabled: false,
+        engineConfigs: [engine],
+        engineConfigsRef: { current: [engine] },
+        cloudEngines: [],
+        setFlipped: vi.fn(),
+        setIsAnalyzing: vi.fn(),
+        setIsThreatMode: vi.fn(),
+        setIsAutoPlaying: vi.fn(),
+        setMultiPgnList: vi.fn(),
+        setActiveDrill: vi.fn(),
+        setReviewSummary: vi.fn(),
+        applyWorkspacePreset: vi.fn(),
+        handleSaveCurrentToLibrary: vi.fn(),
+        showToast: vi.fn(),
+        transitionStudioModeRef: { current: (_m, ok) => ok() },
+        eboardFsmState: 'IDLE_SYNCED',
+        onEBoardQueueOpponentMove: () => {},
+      });
+      hookRuntime.flushEffects();
+      return res;
+    };
+
+    let hook = renderHook();
+    hook.handleStartPlaySession({
+      engineId: 'eng-1',
+      engineKind: 'local',
+      playerColor: 'w',
+      startFromCurrentPosition: false,
+      timeControl: { label: '10+5', initialSec: 600, incrementSec: 5 },
+      eloLimit: 1300,
+      eloMode: 'manual',
+      rated: true,
+      coachSensitivity: 'off',
+      enginePace: 'fast',
+      humanThinkTime: false,
+    });
+
+    currentTree = addMoveAtNode(currentTree, currentTree.rootId, 'g1', 'f3')!;
+    const staleTreeAtNf3 = currentTree;
+    renderHook(staleTreeAtNf3);
+    expect(playEngineMoveMock).toHaveBeenCalledTimes(1);
+
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // Force a re-render with the stale tree snapshot (before React commits `currentTree`)
+    // and an inline callback reference — committedPlayKeysRef must block any second call!
+    hook = renderHook(staleTreeAtNf3);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(playEngineMoveMock).toHaveBeenCalledTimes(1);
+    const nf3Node = getMainlineNodes(currentTree)[1];
+    expect(nf3Node.children).toHaveLength(1);
+    expect(hook.playSession?.blackTimeMs).toBe(605_000);
+  });
 });

@@ -31,6 +31,7 @@ import { LiveBroadcastStrip } from './components/LiveBroadcastStrip';
 import {
   INITIAL_FEN,
   getSoundKindForSan,
+  getTurnFromFen,
   normalizeEpd,
   playSanOnFen,
 } from './core/chessRules';
@@ -539,7 +540,7 @@ export const App: React.FC = () => {
   } = trainingSession;
 
   const sparringAndMatch = useSparringAndMatch({
-    lang, langRef, tree, setTree, currentFen, userProfile, setUserProfile, soundEnabled, engineConfigs, engineConfigsRef, cloudEngines,
+    lang, langRef, tree, setTree: setTreeSync, currentFen, userProfile, setUserProfile, soundEnabled, engineConfigs, engineConfigsRef, cloudEngines,
     setFlipped, setIsAnalyzing, setIsThreatMode, setIsAutoPlaying, setMultiPgnList, setActiveDrill, setReviewSummary, applyWorkspacePreset,
     handleSaveCurrentToLibrary, showToast, transitionStudioModeRef,
     eboardFsmState: ebSync.fsm, eboardClockPaused: ebSync.paused, eboardPhysicalFen: ebSync.fen, sparringPromotionMode: ebSync.promo,
@@ -964,6 +965,11 @@ export const App: React.FC = () => {
       const beforeNodeId = treeRef.current.currentNodeId;
       if (handleDrillBoardMove(from, to, promotion)) return treeRef.current.currentNodeId !== beforeNodeId;
       const activeTree = treeRef.current;
+      if (playSession?.active && playSession.status === 'playing') {
+        const ml = getMainlineNodes(activeTree);
+        const tail = ml[ml.length - 1];
+        if (!tail || activeTree.currentNodeId !== tail.id || getTurnFromFen(tail.fen) !== playSession.playerColor || playSession.engineThinking || playSession.pendingCoachAlert) return false;
+      }
       const activeFen = activeTree.nodes[activeTree.currentNodeId]?.fen ?? currentFen;
       const resolvedPromo = resolveSparringMovePromotion(from, to, promotion, activeFen);
       const nextTree = addMoveToTree(activeTree, from, to, resolvedPromo);
@@ -975,7 +981,7 @@ export const App: React.FC = () => {
       applySparringPlayerMoveIncrement();
       return true;
     },
-    [handleTrainingBoardMove, handleDrillBoardMove, resolveSparringMovePromotion, currentFen, soundEnabled, applySparringPlayerMoveIncrement]
+    [handleTrainingBoardMove, handleDrillBoardMove, resolveSparringMovePromotion, currentFen, soundEnabled, applySparringPlayerMoveIncrement, playSession?.active, playSession?.status, playSession?.playerColor, playSession?.engineThinking, playSession?.pendingCoachAlert]
   );
   handleBoardMoveRef.current = handleBoardMove;
 
@@ -1559,6 +1565,7 @@ export const App: React.FC = () => {
     handleRunBatchReview,
     handleCancelBatchReview,
     handlePlaySanMoveFromBook: (san) => {
+      if (playSession?.active && playSession.status === 'playing') return;
       const played = playSanOnFen(currentFen, san);
       if (played) {
         playChessSound(getSoundKindForSan(played.san), soundEnabled);
