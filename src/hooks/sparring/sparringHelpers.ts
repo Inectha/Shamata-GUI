@@ -21,7 +21,13 @@ export function computeEngineMovetimeMs(
       return 3400;
     case 'clock':
       if (engineRemainingMs === null) return 1500;
-      return Math.max(400, Math.min(4800, Math.round(engineRemainingMs * 0.035)));
+      if (engineRemainingMs >= 1_200_000) {
+        return Math.max(1200, Math.min(15000, Math.round(engineRemainingMs * 0.012)));
+      }
+      if (engineRemainingMs >= 300_000) {
+        return Math.max(800, Math.min(8000, Math.round(engineRemainingMs * 0.02)));
+      }
+      return Math.max(400, Math.min(4500, Math.round(engineRemainingMs * 0.035)));
   }
 }
 

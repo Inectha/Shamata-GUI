@@ -1007,6 +1007,8 @@ const DockPlayPanel: React.FC = () => {
       ratingLedger={s.ratingLedger}
       engineMatch={s.engineMatch}
       hasOpeningBooks={s.polyglotBooks.length > 0}
+      polyglotBooks={s.polyglotBooks}
+      onAddPolyglotBook={s.handleAddPolyglotBook}
       onOpenRatingModal={s.handleOpenRatingModal}
       onStartPlaySession={s.handleStartPlaySession}
       onRematch={s.handleRematch}
@@ -1046,6 +1048,8 @@ const DockEngineMatchPanel: React.FC = () => {
       ratingLedger={s.ratingLedger}
       engineMatch={s.engineMatch}
       hasOpeningBooks={s.polyglotBooks.length > 0}
+      polyglotBooks={s.polyglotBooks}
+      onAddPolyglotBook={s.handleAddPolyglotBook}
       onOpenRatingModal={s.handleOpenRatingModal}
       onStartPlaySession={s.handleStartPlaySession}
       onRematch={s.handleRematch}

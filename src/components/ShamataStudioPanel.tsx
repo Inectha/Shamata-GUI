@@ -101,6 +101,25 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
   const isNl = lang === 'nl';
   const [showOptions, setShowOptions] = useState(false);
   const [showRawLog, setShowRawLog] = useState(false);
+  const [tvMode, setTvMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('shamata_studio_tv_mode') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [tvTab, setTvTab] = useState<'overview' | 'candidates' | 'telemetry'>('overview');
+  const toggleTvMode = () => {
+    setTvMode((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('shamata_studio_tv_mode', String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   const shamataConfig = useMemo(
     () => engineConfigs.find((c) => isShamataEngineConfig(c)) ?? null,
@@ -232,17 +251,37 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
           )}
         </div>
 
-        <button
-          onClick={() => setShowOptions((v) => !v)}
-          className={`flex items-center gap-1 rounded-[var(--sh-radius-btn,3px)] border px-2 py-1 text-[11px] font-medium transition ${
-            showOptions
-              ? 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text)]'
-              : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] text-[var(--sh-text-secondary)] hover:border-[var(--sh-border-strong)]'
-          }`}
-        >
-          <SlidersHorizontal className="h-3 w-3" />
-          <span>{isNl ? 'UCI Opties' : 'UCI Options'}</span>
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            data-testid="studio-tv-mode-toggle"
+            aria-pressed={tvMode}
+            onClick={toggleTvMode}
+            title={
+              isNl
+                ? 'TV-weergave zonder scrollen (compacte sub-tabs voor live uitzendingen)'
+                : 'Zero-scroll TV View (compact sub-tabs for live broadcasts)'
+            }
+            className={`rounded-[var(--sh-radius-btn,3px)] border px-2 py-1 text-[11px] font-medium transition ${
+              tvMode
+                ? 'border-[var(--sh-accent-text)] bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text)]'
+                : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] text-[var(--sh-text-secondary)] hover:border-[var(--sh-border-strong)] hover:text-[var(--sh-text-primary)]'
+            }`}
+          >
+            {tvMode ? 'TV' : 'Full'}
+          </button>
+          <button
+            onClick={() => setShowOptions((v) => !v)}
+            className={`flex items-center gap-1 rounded-[var(--sh-radius-btn,3px)] border px-2 py-1 text-[11px] font-medium transition ${
+              showOptions
+                ? 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text)]'
+                : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] text-[var(--sh-text-secondary)] hover:border-[var(--sh-border-strong)]'
+            }`}
+          >
+            <SlidersHorizontal className="h-3 w-3" />
+            <span>{isNl ? 'UCI Opties' : 'UCI Options'}</span>
+          </button>
+        </div>
       </div>
 
       {/* Collapsible Shamata UCI Options Drawer */}
@@ -395,6 +434,39 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
         </div>
       )}
 
+      {/* Compact Zero-Scroll TV Mode Sub-Tabs */}
+      {tvMode && report && (
+        <div
+          role="tablist"
+          aria-label={isNl ? 'Studio TV-weergave' : 'Studio TV view'}
+          className="flex shrink-0 items-center gap-1 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2.5 py-1"
+        >
+          {(
+            [
+              ['overview', isNl ? 'Overzicht' : 'Overview'],
+              ['candidates', isNl ? 'Kandidaten' : 'Candidates'],
+              ['telemetry', isNl ? 'Telemetrie' : 'Telemetry'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tvTab === id}
+              data-testid={`studio-tv-tab-${id}`}
+              onClick={() => setTvTab(id)}
+              className={`rounded-[var(--sh-radius-btn,3px)] border px-2.5 py-0.5 text-[11px] font-medium transition ${
+                tvTab === id
+                  ? 'border-[var(--sh-accent-text)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
+                  : 'border-transparent text-[var(--sh-text-muted)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Main Live Studio Body */}
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2.5">
         {!shamataConfig.enabled && (
@@ -451,6 +523,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
         ) : (
           <>
             {/* Sharpness Meter & Engine vs Human Move */}
+            {(!tvMode || tvTab === 'overview') && (
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <div className="min-w-0 overflow-hidden rounded-[4px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-2">
                 <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
@@ -604,8 +677,10 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                 );
               })()}
             </div>
+            )}
 
             {/* ObjWDL vs HumanWDL */}
+            {(!tvMode || tvTab === 'overview') && (
             <div className="space-y-1.5 rounded-[var(--sh-radius-card,4px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-2">
               {(() => {
                 const isBlackToMove = fen.trim().split(/\s+/)[1] === 'b';
@@ -667,9 +742,10 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                 );
               })()}
             </div>
+            )}
 
             {/* Top 3 Candidates */}
-            {report.candidates.length > 0 && (
+            {(!tvMode || tvTab === 'candidates') && report.candidates.length > 0 && (
               <div className="space-y-1.5">
                 <div className="text-[10.5px] font-semibold tracking-wider text-sh-muted uppercase">
                   {isNl ? 'Top-3 Kandidaat-zetten' : 'Top 3 Candidate Moves'}
@@ -745,7 +821,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
         )}
 
         {/* Collapsible Raw info string Log (collapsed by default to keep Studio clean) */}
-        {!hideRawLog && infoStrings.length > 0 && (
+        {(!tvMode || tvTab === 'telemetry') && !hideRawLog && infoStrings.length > 0 && (
           <DisclosureAdvanced
             open={showRawLog}
             onOpenChange={setShowRawLog}

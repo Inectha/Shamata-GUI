@@ -27,6 +27,7 @@ import {
   type EngineMatchGameRecord,
   type EngineMatchState,
 } from '../core/engineMatch';
+import { formatTimeControlPgnHeader, getStageBonusMs } from '../core/timeControl';
 import {
   addMoveAtNode,
   createEmptyGameTree,
@@ -376,9 +377,15 @@ export function useSparringAndMatch(
   const applySparringPlayerMoveIncrement = useCallback(() => {
     if (playSession?.active && playSession.status === 'playing' && playSession.timeControl) {
       const incMs = playSession.timeControl.incrementSec * 1000;
+      const completedMoveNumber = Math.max(
+        1,
+        Math.floor(Math.max(0, getMainlineNodes(tree).length - 1) / 2)
+      );
+      const stageBonusMs = getStageBonusMs(playSession.timeControl, completedMoveNumber);
       const nextPlayerMs =
         (playSession.playerColor === 'w' ? playSession.whiteTimeMs : playSession.blackTimeMs) +
-        incMs;
+        incMs +
+        stageBonusMs;
       const clkTag = formatPgnClockTag(nextPlayerMs);
       setTree((prevTree) => {
         const cur = prevTree.nodes[prevTree.currentNodeId];
@@ -1056,7 +1063,7 @@ export function useSparringAndMatch(
         ...(cfg.playerColor === 'w' && playerTitle ? { WhiteTitle: playerTitle } : {}),
         ...(cfg.playerColor === 'b' && playerTitle ? { BlackTitle: playerTitle } : {}),
         ...(cfg.timeControl
-          ? { TimeControl: `${cfg.timeControl.initialSec}+${cfg.timeControl.incrementSec}` }
+          ? { TimeControl: formatTimeControlPgnHeader(cfg.timeControl) ?? `${cfg.timeControl.initialSec}+${cfg.timeControl.incrementSec}` }
           : {}),
       });
 

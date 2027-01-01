@@ -343,7 +343,7 @@ test.describe('03 — Horizon Minimax & Engine Discovery', () => {
 
       // Assert live ΔElo, LOS meter, SPRT LLR telemetry, and swapped White contenders across games #1 & #2
       await expect(group.getByText(/ΔElo/i).first()).toBeVisible();
-      await expect(group.getByText(/LOS \d+%/i).first()).toBeVisible();
+      await expect(group.getByText(/LOS \d+(?:\.\d+)?%/i).first()).toBeVisible();
       await expect(group.getByTestId('engine-match-sprt')).toBeVisible();
       await expect(group.getByText(/Completed Match Games \(2\)|Gespeelde Matchpartijen \(2\)/i)).toBeVisible();
 

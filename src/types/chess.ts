@@ -448,7 +448,14 @@ export interface PlayConfig {
   engineKind?: 'local' | 'cloud';
   playerColor: PieceColor;
   startFromCurrentPosition: boolean;
-  timeControl: { label: string; initialSec: number; incrementSec: number } | null;
+  timeControl: {
+    label: string;
+    initialSec: number;
+    incrementSec: number;
+    movesInFirstStage?: number;
+    secondStageBonusSec?: number;
+    repeating?: boolean;
+  } | null;
   eloLimit: number | null;
   eloMode?: SparringEloMode;
   adaptiveOffset?: AdaptiveEloOffset;
@@ -470,7 +477,14 @@ export interface PlaySession {
   engineName: string;
   playerColor: PieceColor;
   startFen: string;
-  timeControl: { label: string; initialSec: number; incrementSec: number } | null;
+  timeControl: {
+    label: string;
+    initialSec: number;
+    incrementSec: number;
+    movesInFirstStage?: number;
+    secondStageBonusSec?: number;
+    repeating?: boolean;
+  } | null;
   whiteTimeMs: number;
   blackTimeMs: number;
   eloLimit: number | null;
@@ -1332,7 +1346,7 @@ export interface ShamataElectronAPI {
   bookList: () => Promise<PolyglotBookInfo[]>;
   bookAddBinDialog: () => Promise<{ ok: boolean; canceled?: boolean; book?: PolyglotBookInfo; books?: PolyglotBookInfo[]; error?: string }>;
   bookRemove: (bookId: string) => Promise<PolyglotBookInfo[]>;
-  bookQueryPosition: (fen: string) => Promise<PolyglotBookMove[]>;
+  bookQueryPosition: (fen: string, bookId?: string) => Promise<PolyglotBookMove[]>;
   cloudQueryCustom: (req: {
     endpointUrl: string;
     apiKey?: string;

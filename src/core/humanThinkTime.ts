@@ -293,7 +293,9 @@ export function computeHumanThinkTimeMs(
       const safeCap = Math.max(350, Math.min(1200, Math.round(rem * 0.14)));
       targetThinkMs = Math.min(targetThinkMs, safeCap);
     } else {
-      const paceCapMs =
+      // Scale upper cap proportionally for long classical time controls (30+0, 60+30, 90+30, FIDE 40/90+30+30s)
+      const isLongClassical = rem >= 20 * 60 * 1000;
+      const baseCapMs =
         input.enginePace === 'fast'
           ? 14000
           : input.enginePace === 'normal'
@@ -301,6 +303,9 @@ export function computeHumanThinkTimeMs(
             : input.enginePace === 'clock'
               ? 26000
               : 30000;
+      const paceCapMs = isLongClassical
+        ? Math.min(75000, Math.round(baseCapMs * (rem >= 45 * 60 * 1000 ? 2.5 : 1.75)))
+        : baseCapMs;
       const clockSafeCapMs = Math.max(
         400,
         Math.min(rem - 2000, Math.round(rem * 0.14) + incMs)

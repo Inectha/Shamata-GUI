@@ -6,10 +6,12 @@ export interface EngineMatchContender {
   name: string;
   eloLimit: number | null;
   stylePreset?: string;
+  /** Optional unique key for mirror/variant matches (same engineId, different Elo/style/UCI options). */
+  contenderKey?: string;
 }
 
 export type EngineMatchTimeMode = 'movetime' | 'clock';
-export type EngineMatchOpeningMode = 'startpos' | 'current' | 'book';
+export type EngineMatchOpeningMode = 'startpos' | 'current' | 'book' | 'suite';
 export type EngineMatchFormat = '1v1' | 'gauntlet' | 'round-robin';
 
 export interface SprtConfig {
@@ -36,10 +38,26 @@ export interface SprtResult {
   };
 }
 
+export interface DrawAdjudicationConfig {
+  enabled: boolean;
+  minPly: number;
+  moveCount: number;
+  maxCp: number;
+}
+
+export interface ResignAdjudicationConfig {
+  enabled: boolean;
+  minPly: number;
+  moveCount: number;
+  minCp: number;
+}
+
 export interface EngineMatchConfig {
   contenderA: EngineMatchContender;
   contenderB: EngineMatchContender;
   format?: EngineMatchFormat;
+  tournamentContenders?: EngineMatchContender[];
+  gamesPerPairing?: number;
   sprt?: SprtConfig;
   totalGames: number;
   swapColors: boolean;
@@ -47,18 +65,37 @@ export interface EngineMatchConfig {
   movetimeMs: number;
   clockInitialSec: number;
   clockIncrementSec: number;
+  /** Optional CED/CCRL multi-stage or cyclic clock fields */
+  clockMovesInFirstStage?: number;
+  clockSecondStageBonusSec?: number;
+  clockRepeating?: boolean;
   openingMode: EngineMatchOpeningMode;
   customStartFen?: string;
+  bookId?: string;
+  bookName?: string;
   bookDepthPlies: number;
+  suiteFens?: string[];
+  suiteRandomOrder?: boolean;
   equalizeHardware: boolean;
   sharedThreads: number;
   sharedHashMb: number;
+  /** CED/CCRL test-integrity defaults: Ponder off, Clear Hash per game on */
+  ponder?: boolean;
+  clearHashPerGame?: boolean;
   adjudicateDraw: boolean;
   adjudicateResign: boolean;
+  drawAdjudication?: DrawAdjudicationConfig;
+  resignAdjudication?: ResignAdjudicationConfig;
 }
 
 export interface EngineMatchGameRecord {
   gameNumber: number;
+  /** Optional pair identifier for out-of-order safe pentanomial SPRT pairing. */
+  pairId?: string | number;
+  pairSlot?: 0 | 1;
+  pairingIndex?: number;
+  engineAId?: string;
+  engineBId?: string;
   whiteContender: 'A' | 'B';
   whiteName: string;
   blackName: string;
@@ -101,6 +138,10 @@ export interface EngineMatchState {
   config: EngineMatchConfig;
   currentGameNumber: number;
   currentWhiteContender: 'A' | 'B';
+  tournamentPairings?: TournamentPairing[];
+  currentPairingIndex?: number;
+  activeContenderA?: EngineMatchContender;
+  activeContenderB?: EngineMatchContender;
   pairedOpeningFen: string;
   pairedOpeningMovesUci: string[];
   pairedOpeningMovesSan: string[];
@@ -208,48 +249,69 @@ export function computeMatchStats(games: EngineMatchGameRecord[]): EngineMatchSt
 }
 
 /**
- * Evaluates match adjudication rules:
- * - Draw adjudication: after ply >= 80 (move 40), if 6 consecutive plies stay within |eval| <= 10 cp.
- * - Resign adjudication: after ply >= 24, if 4 consecutive plies have eval >= +750 cp or <= -750 cp for the same side.
+ * Evaluates match adjudication rules (supports custom CED/CCRL thresholds with safe defaults):
+ * - Draw adjudication default: after ply >= 80 (move 40), 6 consecutive plies within |eval| <= 10 cp.
+ * - Resign adjudication default: after ply >= 24 (move 12), 4 consecutive plies >= +750 cp or <= -750 cp.
  */
 export function checkMatchAdjudication(
   evalHistoryWhiteCp: Array<number | null>,
   plyCount: number,
-  options: { adjudicateDraw: boolean; adjudicateResign: boolean }
+  options: {
+    adjudicateDraw: boolean;
+    adjudicateResign: boolean;
+    draw?: Partial<DrawAdjudicationConfig>;
+    resign?: Partial<ResignAdjudicationConfig>;
+  }
 ): {
   adjudicated: boolean;
   result?: '1-0' | '0-1' | '1/2-1/2';
   winnerColor?: 'w' | 'b' | 'draw';
+  reasonCode?: 'adjudication_win_white' | 'adjudication_win_black' | 'adjudication_draw';
   reason?: string;
 } {
-  if (options.adjudicateResign && plyCount >= 24 && evalHistoryWhiteCp.length >= 4) {
-    const tail4 = evalHistoryWhiteCp.slice(-4);
-    if (tail4.every((v): v is number => typeof v === 'number' && v >= 750)) {
+  const resignEnabled = options.resign?.enabled ?? options.adjudicateResign;
+  const resignMinPly = Math.max(0, Math.floor(options.resign?.minPly ?? 24));
+  const resignMoves = Math.max(1, Math.floor(options.resign?.moveCount ?? 4));
+  const resignMinCp = Math.max(50, Math.floor(options.resign?.minCp ?? 750));
+
+  if (resignEnabled && plyCount >= resignMinPly && evalHistoryWhiteCp.length >= resignMoves) {
+    const tail = evalHistoryWhiteCp.slice(-resignMoves);
+    const pawns = (resignMinCp / 100).toFixed(2);
+    if (tail.every((v): v is number => typeof v === 'number' && v >= resignMinCp)) {
       return {
         adjudicated: true,
         result: '1-0',
         winnerColor: 'w',
-        reason: 'Match-adjudicatie (Wit wint overtuigend ≥ +7.50)',
+        reasonCode: 'adjudication_win_white',
+        reason: `Adjudicated win (White >= +${pawns} for ${resignMoves} plies)`,
       };
     }
-    if (tail4.every((v): v is number => typeof v === 'number' && v <= -750)) {
+    if (tail.every((v): v is number => typeof v === 'number' && v <= -resignMinCp)) {
       return {
         adjudicated: true,
         result: '0-1',
         winnerColor: 'b',
-        reason: 'Match-adjudicatie (Zwart wint overtuigend ≤ -7.50)',
+        reasonCode: 'adjudication_win_black',
+        reason: `Adjudicated win (Black <= -${pawns} for ${resignMoves} plies)`,
       };
     }
   }
 
-  if (options.adjudicateDraw && plyCount >= 80 && evalHistoryWhiteCp.length >= 6) {
-    const tail6 = evalHistoryWhiteCp.slice(-6);
-    if (tail6.every((v): v is number => typeof v === 'number' && Math.abs(v) <= 10)) {
+  const drawEnabled = options.draw?.enabled ?? options.adjudicateDraw;
+  const drawMinPly = Math.max(0, Math.floor(options.draw?.minPly ?? 80));
+  const drawMoves = Math.max(1, Math.floor(options.draw?.moveCount ?? 6));
+  const drawMaxCp = Math.max(0, Math.floor(options.draw?.maxCp ?? 10));
+
+  if (drawEnabled && plyCount >= drawMinPly && evalHistoryWhiteCp.length >= drawMoves) {
+    const tail = evalHistoryWhiteCp.slice(-drawMoves);
+    const pawns = (drawMaxCp / 100).toFixed(2);
+    if (tail.every((v): v is number => typeof v === 'number' && Math.abs(v) <= drawMaxCp)) {
       return {
         adjudicated: true,
         result: '1/2-1/2',
         winnerColor: 'draw',
-        reason: 'Match-adjudicatie (Remise na zet 40: 6 plies binnen ±0.10)',
+        reasonCode: 'adjudication_draw',
+        reason: `Adjudicated draw (|eval| <= ${pawns} for ${drawMoves} plies after ply ${drawMinPly})`,
       };
     }
   }
@@ -369,12 +431,30 @@ export function computeSprtStatus(
   let pairsCount = 0;
 
   if (paired) {
-    const completePairs = Math.floor(games.length / 2);
-    pairsCount = completePairs;
+    const pairs: Array<[EngineMatchGameRecord, EngineMatchGameRecord]> = [];
+    const hasPairIds = games.some((g) => g.pairId !== undefined);
+    if (hasPairIds) {
+      const grouped = new Map<string | number, EngineMatchGameRecord[]>();
+      for (const g of games) {
+        if (g.pairId === undefined) continue;
+        const arr = grouped.get(g.pairId);
+        if (arr) arr.push(g);
+        else grouped.set(g.pairId, [g]);
+      }
+      for (const arr of grouped.values()) {
+        if (arr.length >= 2) {
+          pairs.push([arr[0], arr[1]]);
+        }
+      }
+    } else {
+      const completePairs = Math.floor(games.length / 2);
+      for (let i = 0; i < completePairs; i++) {
+        pairs.push([games[2 * i], games[2 * i + 1]]);
+      }
+    }
+    pairsCount = pairs.length;
     const pairScores: number[] = [];
-    for (let i = 0; i < completePairs; i++) {
-      const g1 = games[2 * i];
-      const g2 = games[2 * i + 1];
+    for (const [g1, g2] of pairs) {
       const p1 = g1.winnerContender === 'A' ? 1 : g1.winnerContender === 'draw' ? 0.5 : 0;
       const p2 = g2.winnerContender === 'A' ? 1 : g2.winnerContender === 'draw' ? 0.5 : 0;
       const total = p1 + p2; // in {0, 0.5, 1, 1.5, 2}
@@ -385,14 +465,13 @@ export function computeSprtStatus(
       else if (total === 0.5) pentanomialCounts.ld += 1;
       else pentanomialCounts.ll += 1;
     }
-    if (completePairs > 0) {
-      const mean = pairScores.reduce((a, b) => a + b, 0) / completePairs;
+    if (pairsCount > 0) {
+      const mean = pairScores.reduce((a, b) => a + b, 0) / pairsCount;
       const empVar =
-        pairScores.reduce((acc, s) => acc + (s - mean) * (s - mean), 0) / completePairs;
+        pairScores.reduce((acc, s) => acc + (s - mean) * (s - mean), 0) / pairsCount;
       // Floor variance slightly to prevent division by zero on 100% identical pairs
       const variance = Math.max(0.015, empVar);
-      llr =
-        (completePairs * (s1 - s0) * (2 * mean - s0 - s1)) / (2 * variance);
+      llr = (pairsCount * (s1 - s0) * (2 * mean - s0 - s1)) / (2 * variance);
     }
   } else {
     const scores: number[] = games.map((g) =>
@@ -439,6 +518,7 @@ export interface TournamentGameRecord extends EngineMatchGameRecord {
 
 export interface TournamentStanding {
   engineId: string;
+  contenderKey?: string;
   name: string;
   games: number;
   wins: number;
@@ -447,6 +527,17 @@ export interface TournamentStanding {
   points: number;
   scorePct: number;
   elo: number;
+}
+
+export interface TournamentCrosstableCell {
+  points: number;
+  games: number;
+  symbols: string[];
+}
+
+export interface TournamentCrosstableData {
+  standings: TournamentStanding[];
+  cells: Record<string, Record<string, TournamentCrosstableCell>>;
 }
 
 /**
@@ -504,8 +595,8 @@ export function computeTournamentStandings(
   const n = contenders.length;
   if (n === 0) return [];
 
-  const indexById = new Map<string, number>();
-  contenders.forEach((c, i) => indexById.set(c.engineId, i));
+  const indexByKey = new Map<string, number>();
+  contenders.forEach((c, i) => indexByKey.set(c.contenderKey ?? c.engineId, i));
 
   const wins = new Array<number>(n).fill(0);
   const draws = new Array<number>(n).fill(0);
@@ -516,8 +607,8 @@ export function computeTournamentStandings(
   const pairScore: number[][] = Array.from({ length: n }, () => new Array<number>(n).fill(0));
 
   for (const g of games) {
-    const ia = indexById.get(g.engineAId);
-    const ib = indexById.get(g.engineBId);
+    const ia = indexByKey.get(g.engineAId);
+    const ib = indexByKey.get(g.engineBId);
     if (ia === undefined || ib === undefined || ia === ib) continue;
 
     played[ia] += 1;
@@ -570,7 +661,8 @@ export function computeTournamentStandings(
   return contenders
     .map((c, i) => ({
       engineId: c.engineId,
-      name: c.name,
+      contenderKey: c.contenderKey ?? c.engineId,
+      name: formatContenderDisplayLabel(c),
       games: played[i],
       wins: wins[i],
       draws: draws[i],
@@ -579,5 +671,55 @@ export function computeTournamentStandings(
       scorePct: played[i] > 0 ? (points[i] / played[i]) * 100 : 50,
       elo: played[i] > 0 ? Math.round((400 / Math.LN10) * Math.log(strengths[i])) : 0,
     }))
-    .sort((a, b) => b.elo - a.elo || b.points - a.points);
+    .sort((a, b) => b.points - a.points || b.elo - a.elo || b.wins - a.wins || a.name.localeCompare(b.name));
+}
+
+/**
+ * Builds tournament standings plus a symmetric N×N crosstable keyed by contenderKey (or engineId).
+ */
+export function computeTournamentCrosstable(
+  contenders: EngineMatchContender[],
+  games: TournamentGameRecord[]
+): TournamentCrosstableData {
+  const standings = computeTournamentStandings(contenders, games);
+  const cells: Record<string, Record<string, TournamentCrosstableCell>> = {};
+
+  for (const c of contenders) {
+    const key = c.contenderKey ?? c.engineId;
+    cells[key] = {};
+    for (const o of contenders) {
+      const oKey = o.contenderKey ?? o.engineId;
+      if (key !== oKey) {
+        cells[key][oKey] = { points: 0, games: 0, symbols: [] };
+      }
+    }
+  }
+
+  for (const g of games) {
+    const aKey = g.engineAId;
+    const bKey = g.engineBId;
+    if (!aKey || !bKey || aKey === bKey) continue;
+    const cellAB = cells[aKey]?.[bKey];
+    const cellBA = cells[bKey]?.[aKey];
+    if (!cellAB || !cellBA) continue;
+
+    cellAB.games += 1;
+    cellBA.games += 1;
+    if (g.winnerContender === 'A') {
+      cellAB.points += 1;
+      cellAB.symbols.push('1');
+      cellBA.symbols.push('0');
+    } else if (g.winnerContender === 'B') {
+      cellBA.points += 1;
+      cellAB.symbols.push('0');
+      cellBA.symbols.push('1');
+    } else {
+      cellAB.points += 0.5;
+      cellBA.points += 0.5;
+      cellAB.symbols.push('½');
+      cellBA.symbols.push('½');
+    }
+  }
+
+  return { standings, cells };
 }

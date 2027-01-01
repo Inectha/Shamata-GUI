@@ -2,10 +2,13 @@ import { getTurnFromFen, INITIAL_FEN, isValidFen } from './chessRules';
 import {
   computeMatchStats,
   computeSprtStatus,
+  computeTournamentCrosstable,
   formatContenderDisplayLabel,
   type EngineMatchGameRecord,
   type EngineMatchState,
+  type TournamentGameRecord,
 } from './engineMatch';
+import { formatTimeControlPgnHeader } from './timeControl';
 import { formatEval } from './gmMetrics';
 import { evalToCappedCp, type HorizonBranchResult, type HorizonConfig } from './horizonExplorer';
 import { renderLosMeterHtml, renderMiniBoardSvgHtml, renderWdlBarHtml } from './pdfDiagrams';
@@ -1087,10 +1090,23 @@ export function buildEngineMatchPdfHtml(
   const isNl = lang === 'nl';
   const games = Array.isArray(state.games) ? state.games : [];
   const stats = computeMatchStats(games);
+  const isTournament =
+    Boolean(state.config.format && state.config.format !== '1v1') &&
+    (state.config.tournamentContenders?.length ?? 0) >= 2;
+  const tournamentContenders = state.config.tournamentContenders ?? [];
   const labelA = formatContenderDisplayLabel(state.config.contenderA);
   const labelB = formatContenderDisplayLabel(state.config.contenderB);
-  const title = `Engine Match: ${labelA} vs ${labelB}`;
-  const subtitle = isNl ? 'Shamata Engine-matchrapport' : 'Shamata Engine Match Report';
+  const formatName = state.config.format === 'gauntlet' ? 'Gauntlet' : 'Round-Robin';
+  const title = isTournament
+    ? `${formatName} Tournament (${tournamentContenders.length} Engines)`
+    : `Engine Match: ${labelA} vs ${labelB}`;
+  const subtitle = isTournament
+    ? isNl
+      ? `Shamata ${formatName}-toernooirapport`
+      : `Shamata ${formatName} Tournament Report`
+    : isNl
+      ? 'Shamata Engine-matchrapport'
+      : 'Shamata Engine Match Report';
 
   const totalGamesDisplay =
     typeof state.config?.totalGames === 'number' && Number.isFinite(state.config.totalGames)
@@ -1129,7 +1145,16 @@ export function buildEngineMatchPdfHtml(
 
   const timeDesc =
     state.config.timeMode === 'clock'
-      ? `${clockInit}s + ${clockInc}s`
+      ? state.config.clockMovesInFirstStage
+        ? formatTimeControlPgnHeader({
+            label: '',
+            initialSec: clockInit,
+            incrementSec: clockInc,
+            movesInFirstStage: state.config.clockMovesInFirstStage,
+            secondStageBonusSec: state.config.clockSecondStageBonusSec,
+            repeating: state.config.clockRepeating,
+          }) ?? `${clockInit}s + ${clockInc}s`
+        : `${clockInit}s + ${clockInc}s`
       : `${moveTime} ${isNl ? 'ms/zet' : 'ms/move'}`;
 
   const hardwareDesc = state.config.equalizeHardware
@@ -1382,7 +1407,113 @@ export function buildEngineMatchPdfHtml(
           )}</td>
         </tr>`;
 
-  const body = `
+  const tournamentGames: TournamentGameRecord[] = isTournament
+    ? games
+        .filter((g) => Boolean(g.engineAId && g.engineBId))
+        .map((g) => ({
+          ...g,
+          engineAId: g.engineAId!,
+          engineBId: g.engineBId!,
+        }))
+    : [];
+  const tournamentCrosstable = isTournament
+    ? computeTournamentCrosstable(tournamentContenders, tournamentGames)
+    : null;
+
+  const body = isTournament && tournamentCrosstable
+    ? (() => {
+        const leader = tournamentCrosstable.standings[0];
+        const tVerdict =
+          games.length === 0
+            ? isNl
+              ? `${formatName}-toernooi met ${tournamentContenders.length} engines is ingesteld op ${totalGamesDisplay} partijen (${timeDesc}, ${openingDesc}).`
+              : `${formatName} tournament with ${tournamentContenders.length} engines is configured for ${totalGamesDisplay} games (${timeDesc}, ${openingDesc}).`
+            : isNl
+              ? `${leader.name} leidt het ${formatName}-toernooi met ${leader.points}/${leader.games} (${leader.scorePct.toFixed(1)}%, ΔElo ${leader.elo >= 0 ? `+${leader.elo}` : leader.elo}) na ${games.length}/${totalGamesDisplay} partijen.`
+              : `${leader.name} leads the ${formatName} tournament with ${leader.points}/${leader.games} (${leader.scorePct.toFixed(1)}%, ΔElo ${leader.elo >= 0 ? `+${leader.elo}` : leader.elo}) after ${games.length}/${totalGamesDisplay} games.`;
+        const crossHeaders = tournamentCrosstable.standings
+          .map((_, idx) => `<th class="num mono">${idx + 1}</th>`)
+          .join('');
+        const crossRows = tournamentCrosstable.standings
+          .map((row, rowIdx) => {
+            const rowKey = row.contenderKey ?? row.engineId;
+            const rowElo =
+              row.games > 0 ? (row.elo >= 0 ? `+${row.elo}` : String(row.elo)) : '—';
+            const cellsHtml = tournamentCrosstable.standings
+              .map((opp, colIdx) => {
+                if (rowIdx === colIdx) {
+                  return `<td class="num mono" style="background:#F7F7F7;color:#777;">×</td>`;
+                }
+                const oppKey = opp.contenderKey ?? opp.engineId;
+                const cell = tournamentCrosstable.cells[rowKey]?.[oppKey];
+                if (!cell || cell.games === 0) return `<td class="num mono" style="color:#999;">·</td>`;
+                const sym = cell.symbols.length <= 6 ? cell.symbols.join('') : `${cell.points}/${cell.games}`;
+                return `<td class="num mono">${escHtml(sym)}</td>`;
+              })
+              .join('');
+            return `<tr>
+              <td class="num tabular">${rowIdx + 1}</td>
+              <td><strong>${escHtml(row.name)}</strong></td>
+              <td class="num tabular"><strong>${row.points}/${row.games}</strong></td>
+              <td class="num tabular">${row.games > 0 ? `${row.scorePct.toFixed(1)}%` : '—'}</td>
+              <td class="num mono">+${row.wins}=${row.draws}-${row.losses}</td>
+              <td class="num mono">${escHtml(rowElo)}</td>
+              ${cellsHtml}
+            </tr>`;
+          })
+          .join('');
+
+        return `
+          <div class="callout-box">
+            <div class="callout-title">${isNl ? 'Toernooi-oordeel' : 'Executive Tournament Verdict'}</div>
+            <div class="callout-body callout-editorial">${escHtml(tVerdict)}</div>
+          </div>
+
+          <div class="meta">
+            <strong>${isNl ? 'Configuratie' : 'Configuration'}:</strong>
+            ${formatName} · ${tournamentContenders.length} engines ·
+            ${games.length}/${escHtml(totalGamesDisplay)} ${isNl ? 'partijen' : 'games'} ·
+            <span class="mono">${escHtml(timeDesc)}</span> ·
+            ${escHtml(hardwareDesc)} ·
+            ${isNl ? 'Opening' : 'Opening'}: ${escHtml(openingDesc)} ·
+            ${escHtml(pairingDesc)}
+          </div>
+
+          <h2>${isNl ? 'Stand &amp; N×N Kruistabel (Bradley-Terry ΔElo)' : 'Standings &amp; N×N Crosstable (Bradley-Terry ΔElo)'}</h2>
+          <table>
+            <thead>
+              <tr>
+                <th class="num">#</th>
+                <th>Engine</th>
+                <th class="num">Pts</th>
+                <th class="num">%</th>
+                <th class="num">${isNl ? 'W-R-V' : 'W-D-L'}</th>
+                <th class="num">ΔElo</th>
+                ${crossHeaders}
+              </tr>
+            </thead>
+            <tbody>${crossRows}</tbody>
+          </table>
+
+          <h2>${isNl ? 'Overzicht Gespeelde Partijen' : 'Completed Tournament Games'}</h2>
+          <table>
+            <thead>
+              <tr>
+                <th class="num nowrap-cell" style="${nowrapInline}">#</th>
+                <th>${isNl ? 'Wit' : 'White'}</th>
+                <th>${isNl ? 'Zwart' : 'Black'}</th>
+                <th class="nowrap-cell" style="${nowrapInline}">${isNl ? 'Uitslag' : 'Result'}</th>
+                <th class="num">${isNl ? 'Halve zetten' : 'Plies'}</th>
+                <th>Opening</th>
+                <th class="num nowrap-cell" style="${nowrapInline}">${isNl ? 'Duur' : 'Duration'}</th>
+                <th>${isNl ? 'Beëindiging' : 'Termination'}</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        `;
+      })()
+    : `
     <div class="callout-box ${losValid && stats.losPctA! >= 95 ? 'callout-success' : ''}">
       <div class="callout-title">${isNl ? 'Match-oordeel' : 'Executive Match Verdict'}</div>
       <div class="callout-body callout-editorial">${verdictHtml}</div>

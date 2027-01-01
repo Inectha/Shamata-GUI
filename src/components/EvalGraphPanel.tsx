@@ -269,6 +269,11 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
               active={showSharpnessBand}
               data-testid="eval-sharpness-band-toggle"
               aria-pressed={showSharpnessBand}
+              title={
+                lang === 'nl'
+                  ? 'Toon/verberg scherpteband en keerpunt-diamanten (klik op een diamant om naar die zet te springen)'
+                  : 'Toggle sharpness band and turning-point diamonds (click any diamond to jump to that move)'
+              }
               onClick={() => setShowSharpnessBand((v) => !v)}
             >
               <Layers className="h-3 w-3" />

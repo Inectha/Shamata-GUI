@@ -8,6 +8,11 @@ import type {
 import { createNullMoveFen, getPositionFromFen, playUciOnFen, uciPvToSan } from './chessRules';
 import { formatCanonicalWdl } from './evalFormat';
 import { detectTacticalMotifs, getMotifBadgeLabel } from './motifTagger';
+import {
+  formatHumanEqualityWarning,
+  formatMotifIndefiniteClause,
+  formatOnlyMoveGapNote,
+} from './motifGrammar';
 import { detectPositionalMotifs, formatPositionalSignal } from './positionalMotifs';
 import { analyzePositionTelemetry } from './positionTelemetry';
 import { normalizePieceEvalSurplus, type PieceImpactBadge } from './pieceImpact';
@@ -99,16 +104,7 @@ function formatMaterialWord(absDelta: number, isNl: boolean): string {
 }
 
 function formatDutchMotifClause(motifId: string, lang: LanguageId): string {
-  const lbl = getMotifBadgeLabel(motifId as Parameters<typeof getMotifBadgeLabel>[0], lang).toLowerCase();
-  if (lang !== 'nl') {
-    if (motifId === 'zugzwang' || motifId === 'capturingDefender') return lbl;
-    const article = /^[aeiou]/i.test(lbl) ? 'an' : 'a';
-    return `${article} ${lbl}`;
-  }
-  if (motifId === 'capturingDefender') return 'het uitschakelen van een verdediger';
-  if (motifId === 'zugzwang') return 'zetdwang';
-  if (motifId === 'trappedPiece') return 'een ingesloten stuk';
-  return `een ${lbl}`;
+  return formatMotifIndefiniteClause(motifId, lang);
 }
 
 function isBlunderCandidate(cand: ShamataStudioCandidate, bestObjCp: number): boolean {
@@ -1223,6 +1219,14 @@ export function buildShamataMoveStory(
     headline = isNl
       ? `Zware verdedigende stelling voor ${sideLabel} — ${oppLabel} heeft een beslissend voordeel.`
       : `Difficult defensive position for ${sideLabel} — ${oppLabel} holds a decisive advantage.`;
+  } else if (effectiveMoverCp >= 120) {
+    headline = isNl
+      ? `Duidelijk voordeel voor ${sideLabel} — zet de druk door en geef ${oppLabel} geen tegenspel.`
+      : `Clear advantage for ${sideLabel} — press the initiative and deny ${oppLabel} counterplay.`;
+  } else if (effectiveMoverCp <= -120) {
+    headline = isNl
+      ? `${sideLabel} staat onder druk — ${oppLabel} heeft een duidelijk voordeel.`
+      : `${sideLabel} is under pressure — ${oppLabel} holds a clear advantage.`;
   } else if (tier === 'critical' || (!tier && s >= 75)) {
     headline = isNl
       ? `Kritieke stelling voor ${sideLabel} — één onnauwkeurigheid kan direct beslissend zijn.`
@@ -1351,6 +1355,34 @@ export function buildShamataMoveStory(
   const humSan = toSan(fen, report.human_move);
   const engCandObj = candidatePool.find((c) => c.move === effectiveEngineMove);
   const humCandObj = candidatePool.find((c) => c.move === report.human_move);
+
+  // GM depth (Dvoretsky/Nunn): append Only-Move / Cliff-Edge note or Human-Equality warning when warranted
+  const secondBestObjCp = (() => {
+    const others = candidatePool
+      .filter((c) => c.move !== effectiveEngineMove && Number.isFinite(c.obj_cp))
+      .map((c) => c.obj_cp)
+      .sort((a, b) => b - a);
+    return others.length > 0 ? others[0] : null;
+  })();
+  const topObjCp = engCandObj && Number.isFinite(engCandObj.obj_cp) ? engCandObj.obj_cp : null;
+  const onlyMoveNote =
+    topObjCp !== null && secondBestObjCp !== null
+      ? formatOnlyMoveGapNote(engSan, topObjCp - secondBestObjCp, isNl)
+      : null;
+  const humanEqualityNote =
+    !onlyMoveNote && topObjCp !== null
+      ? formatHumanEqualityWarning(
+          topObjCp,
+          typeof report.sharpness === 'number' ? report.sharpness : 0,
+          Math.round(engCandObj?.risk ?? 0),
+          isNl
+        )
+      : null;
+  if (onlyMoveNote) {
+    practicalSummary = `${practicalSummary} ${onlyMoveNote}`;
+  } else if (humanEqualityNote) {
+    practicalSummary = `${practicalSummary} ${humanEqualityNote}`;
+  }
   let choiceSummary: string;
   if (effectiveEngineMove && report.human_move && effectiveEngineMove !== report.human_move) {
     const engRisk = Math.round(engCandObj?.risk ?? 0);
@@ -1379,6 +1411,22 @@ export function buildShamataMoveStory(
     choiceSummary = isNl
       ? `De objectieve hoofdvariant met ${engSan} is voor ${sideLabel} tegelijk ook de meest natuurlijke en betrouwbare praktische zet.`
       : `The objective top choice ${engSan} also stands out as the cleanest practical continuation for ${sideLabel}.`;
+    const alt = engCandObj
+      ? candidatePool.find(
+          (c) =>
+            c.move !== effectiveEngineMove &&
+            Number.isFinite(c.obj_cp) &&
+            Number.isFinite(c.practical_cp) &&
+            engCandObj.obj_cp - c.obj_cp <= 15 &&
+            (c.practical_cp - engCandObj.practical_cp >= 15 || engCandObj.risk - c.risk >= 15)
+        )
+      : undefined;
+    if (alt) {
+      const altSan = toSan(fen, alt.move);
+      choiceSummary += isNl
+        ? ` Alternatief ${altSan} is objectief vrijwel gelijk en praktisch iets rustiger.`
+        : ` Alternative ${altSan} is objectively nearly equal and slightly cleaner practically.`;
+    }
   }
 
   const annotated = candidatePool.map((cand, originalIdx) => ({

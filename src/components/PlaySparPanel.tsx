@@ -4,22 +4,18 @@ import {
   BookmarkPlus,
   Bot,
   Cloud,
-  Download,
   FastForward,
-  FileText,
   Flag,
   Handshake,
   Lightbulb,
   Loader2,
   Microscope,
-  Pause,
   Play,
   RefreshCw,
   Repeat2,
   Save,
   Settings2,
   ShieldCheck,
-  Square,
   Swords,
   Trophy,
   Undo2,
@@ -28,19 +24,33 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { getTurnFromFen, INITIAL_FEN, normalizeEpd } from '../core/chessRules';
 import { computeAdaptiveTargetElo, isProvisionalRating } from '../core/eloRating';
 import { formatEval } from '../core/gmMetrics';
+import { parseOpeningSuite } from '../core/cedPublishKit';
 import {
+  buildTournamentPairings,
   computeMatchStats,
   computeSprtStatus,
-  formatContenderDisplayLabel,
   type EngineMatchConfig,
+  type EngineMatchContender,
+  type EngineMatchFormat,
   type EngineMatchGameRecord,
   type EngineMatchOpeningMode,
   type EngineMatchState,
   type EngineMatchTimeMode,
 } from '../core/engineMatch';
+import {
+  findTimeControlPreset,
+  formatClockMs,
+  MATCH_CLOCK_GROUPS,
+  SPARRING_TIME_CONTROL_GROUPS,
+  type TimeControlValue,
+} from '../core/timeControl';
 import { t } from '../core/i18n';
+import { EngineMatchLiveSection } from './match/EngineMatchLiveSection';
+import { EngineMatchSetupSection } from './match/EngineMatchSetupSection';
+import { EngineTournamentModal } from './match/EngineTournamentModal';
 import { SparringMindReplayCard } from './sparring/SparringMindReplayCard';
 import { SparringPersonaSection } from './sparring/SparringPersonaSection';
+import { InfoPopover } from './ui/InfoPopover';
 import type {
   AdaptiveEloOffset,
   BlunderCoachSensitivity,
@@ -52,6 +62,7 @@ import type {
   PlayConfig,
   PlayerRatingLedger,
   PlaySession,
+  PolyglotBookInfo,
   SparringEloMode,
 } from '../types/chess';
 
@@ -66,6 +77,8 @@ interface PlaySparPanelProps {
   ratingLedger: PlayerRatingLedger;
   engineMatch: EngineMatchState | null;
   hasOpeningBooks: boolean;
+  polyglotBooks?: PolyglotBookInfo[];
+  onAddPolyglotBook?: () => void;
   onOpenRatingModal: () => void;
   onStartPlaySession: (config: PlayConfig) => void;
   onRematch: (swapColors: boolean) => void;
@@ -90,13 +103,6 @@ interface PlaySparPanelProps {
   onExportMatchPdf: () => void;
 }
 
-function formatClockMs(ms: number): string {
-  const safeSec = Math.max(0, Math.ceil(ms / 1000));
-  const mins = Math.floor(safeSec / 60);
-  const secs = safeSec % 60;
-  return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
-}
-
 export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
   mode = 'all',
   lang,
@@ -108,6 +114,8 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
   ratingLedger,
   engineMatch,
   hasOpeningBooks,
+  polyglotBooks = [],
+  onAddPolyglotBook,
   onOpenRatingModal,
   onStartPlaySession,
   onRematch,
@@ -159,6 +167,12 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
   const currentTurn = useMemo(() => getTurnFromFen(currentFen), [currentFen]);
   const [fromCurrentPos, setFromCurrentPos] = useState<boolean>(isProgressedPosition);
   const [timeId, setTimeId] = useState('10+5');
+  const [customMin, setCustomMin] = useState(15);
+  const [customIncSec, setCustomIncSec] = useState(10);
+  const [stageMoves, setStageMoves] = useState(40);
+  const [stageMin, setStageMin] = useState(90);
+  const [stageBonusMin, setStageBonusMin] = useState(30);
+  const [stageIncSec, setStageIncSec] = useState(30);
   const [enginePace, setEnginePace] = useState<EnginePaceId>('normal');
   const [humanThinkTime, setHumanThinkTime] = useState<boolean>(() => {
     try {
@@ -179,7 +193,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
   const [eloMode, setEloMode] = useState<SparringEloMode>('adaptive');
   const [adaptiveOffset, setAdaptiveOffset] = useState<AdaptiveEloOffset>(0);
   const [eloValue, setEloValue] = useState(1900);
-  const [stylePreset, setStylePreset] = useState<string>('Normal');
+  const [stylePreset, setStylePreset] = useState<string>('Balanced');
   const [sparringFocus, setSparringFocus] = useState<string>('Normal');
   const [dynamicContempt, setDynamicContempt] = useState<number>(0);
   const [wantRated, setWantRated] = useState(true);
@@ -199,20 +213,39 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
   );
   const [contenderBStyle, setContenderBStyle] = useState<string>('');
 
+  const [matchFormat, setMatchFormat] = useState<EngineMatchFormat>('1v1');
+  const [tournamentRoster, setTournamentRoster] = useState<EngineMatchContender[]>(() =>
+    engines.slice(0, 6).map((eng) => ({
+      engineId: eng.id,
+      name: eng.name,
+      eloLimit: null,
+      contenderKey: `eng:${eng.id}`,
+    }))
+  );
+  const [matchGamesPerPairing, setMatchGamesPerPairing] = useState<number>(2);
+  const [tournamentModalOpen, setTournamentModalOpen] = useState<boolean>(false);
+
   const [matchTotalGames, setMatchTotalGames] = useState<number>(4);
   const [matchSwapColors, setMatchSwapColors] = useState<boolean>(true);
   const [matchTimeMode, setMatchTimeMode] = useState<EngineMatchTimeMode>('clock');
   const [matchMovetimeMs, setMatchMovetimeMs] = useState<number>(1000);
   const [matchClockPreset, setMatchClockPreset] = useState<string>('1+1');
+  const [matchCustomMin, setMatchCustomMin] = useState<number>(3);
+  const [matchCustomIncSec, setMatchCustomIncSec] = useState<number>(3);
   const [matchOpeningMode, setMatchOpeningMode] = useState<EngineMatchOpeningMode>(
     hasOpeningBooks ? 'book' : 'startpos'
   );
+  const [matchSelectedBookId, setMatchSelectedBookId] = useState<string>('');
   const [matchBookPlies, setMatchBookPlies] = useState<number>(8);
+  const [matchSuiteText, setMatchSuiteText] = useState<string>('');
+  const [matchSuiteRandom, setMatchSuiteRandom] = useState<boolean>(false);
   const [matchEqualizeHw, setMatchEqualizeHw] = useState<boolean>(true);
   const [matchThreads, setMatchThreads] = useState<number>(1);
   const [matchHashMb, setMatchHashMb] = useState<number>(64);
   const [matchAdjudicateDraw, setMatchAdjudicateDraw] = useState<boolean>(true);
   const [matchAdjudicateResign, setMatchAdjudicateResign] = useState<boolean>(true);
+  const [matchPonder, setMatchPonder] = useState<boolean>(false);
+  const [matchClearHash, setMatchClearHash] = useState<boolean>(true);
   const [matchSprtEnabled, setMatchSprtEnabled] = useState<boolean>(false);
   const [matchSprtElo0, setMatchSprtElo0] = useState<number>(0);
   const [matchSprtElo1, setMatchSprtElo1] = useState<number>(10);
@@ -222,46 +255,43 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
     if (!contenderBEngineId && (engines[1] || engines[0])) {
       setContenderBEngineId((engines[1] ?? engines[0]).id);
     }
-  }, [contenderAEngineId, contenderBEngineId, engines]);
+    if (tournamentRoster.length === 0 && engines.length > 0) {
+      setTournamentRoster(
+        engines.slice(0, 6).map((eng) => ({
+          engineId: eng.id,
+          name: eng.name,
+          eloLimit: null,
+          contenderKey: `eng:${eng.id}`,
+        }))
+      );
+    }
+  }, [contenderAEngineId, contenderBEngineId, engines, tournamentRoster.length]);
 
   useEffect(() => {
     setFromCurrentPos(isProgressedPosition);
   }, [currentFen, isProgressedPosition]);
 
-  const timeControls = [
-    {
-      id: 'none',
-      label: isNl ? 'Geen klok (Ontspannen / Studie)' : 'No Clock (Casual / Study)',
-      value: null,
-    },
-    {
-      id: '3+2',
-      label: '3 + 2 Blitz',
-      value: { label: '3+2', initialSec: 180, incrementSec: 2 },
-    },
-    {
-      id: '5+3',
-      label: '5 + 3 Blitz',
-      value: { label: '5+3', initialSec: 300, incrementSec: 3 },
-    },
-    {
-      id: '10+5',
-      label: '10 + 5 Rapid',
-      value: { label: '10+5', initialSec: 600, incrementSec: 5 },
-    },
-    {
-      id: '15+10',
-      label: isNl ? '15 + 10 Klassiek' : '15 + 10 Classical',
-      value: { label: '15+10', initialSec: 900, incrementSec: 10 },
-    },
-  ];
-
-  const matchClockPresets = [
-    { id: '0.5+0.5', label: '30s + 0.5s Bullet', initialSec: 30, incrementSec: 0.5 },
-    { id: '1+1', label: '1m + 1s Bullet', initialSec: 60, incrementSec: 1 },
-    { id: '3+2', label: '3m + 2s Blitz', initialSec: 180, incrementSec: 2 },
-    { id: '5+3', label: '5m + 3s Blitz', initialSec: 300, incrementSec: 3 },
-  ];
+  const resolveSparringTimeControl = (): TimeControlValue | null => {
+    if (timeId === 'custom') {
+      const m = Math.max(1, Math.min(300, Math.round(customMin) || 10));
+      const inc = Math.max(0, Math.min(180, Math.round(customIncSec) || 0));
+      return { label: `${m}+${inc}`, initialSec: m * 60, incrementSec: inc };
+    }
+    if (timeId === 'multistage_custom') {
+      const mv = Math.max(10, Math.min(100, Math.round(stageMoves) || 40));
+      const m1 = Math.max(1, Math.min(300, Math.round(stageMin) || 90));
+      const m2 = Math.max(0, Math.min(180, Math.round(stageBonusMin) || 0));
+      const inc = Math.max(0, Math.min(180, Math.round(stageIncSec) || 0));
+      return {
+        label: `${mv}/${m1}${m2 > 0 ? `+${m2}` : ''}+${inc}s`,
+        initialSec: m1 * 60,
+        incrementSec: inc,
+        movesInFirstStage: mv,
+        secondStageBonusSec: m2 * 60,
+      };
+    }
+    return findTimeControlPreset(SPARRING_TIME_CONTROL_GROUPS, timeId)?.value ?? null;
+  };
 
   const enginePaces: Array<{ id: EnginePaceId; label: string }> = [
     { id: 'fast', label: isNl ? 'Vlot (~0.7s)' : 'Fast (~0.7s)' },
@@ -338,7 +368,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
     const useCurrentPos = overrides?.fromCurrent ?? fromCurrentPos;
     const playerColor: PieceColor =
       overrides?.color ?? (colorChoice === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : colorChoice);
-    const tc = timeControls.find((tcItem) => tcItem.id === timeId)?.value ?? null;
+    const tc = resolveSparringTimeControl();
     const isRated = overrides?.rated ?? effectiveRated;
 
     onStartPlaySession({
@@ -364,50 +394,103 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
   };
 
   const handleStartMatch = () => {
+    const isTournament = matchFormat !== '1v1';
+    if (isTournament && tournamentRoster.length < 2) return;
+
     const engA = engines.find((e) => e.id === contenderAEngineId) ?? engines[0];
     const engB = engines.find((e) => e.id === contenderBEngineId) ?? engines[0];
     if (!engA || !engB) return;
 
-    const clockSpec =
-      matchClockPresets.find((p) => p.id === matchClockPreset) ?? matchClockPresets[1];
+    const clockSpec: TimeControlValue =
+      matchClockPreset === 'custom'
+        ? {
+            label: `${matchCustomMin}+${matchCustomIncSec}`,
+            initialSec: Math.max(6, Math.round(matchCustomMin * 60)),
+            incrementSec: Math.max(0, Math.round(matchCustomIncSec * 10) / 10),
+          }
+        : (findTimeControlPreset(MATCH_CLOCK_GROUPS, matchClockPreset)?.value ?? {
+            label: '1+1',
+            initialSec: 60,
+            incrementSec: 1,
+          });
+
+    const selectedBook = matchSelectedBookId
+      ? polyglotBooks.find((b) => b.id === matchSelectedBookId)
+      : undefined;
+    const bookName = selectedBook
+      ? selectedBook.name
+      : polyglotBooks.length === 1
+        ? polyglotBooks[0].name
+        : polyglotBooks.length > 1
+          ? `${polyglotBooks.length} books`
+          : undefined;
+
+    const tournamentTotalGames = isTournament
+      ? buildTournamentPairings(matchFormat, tournamentRoster, matchGamesPerPairing).reduce(
+          (sum, p) => sum + p.gamesCount,
+          0
+        )
+      : matchTotalGames;
+
+    const firstA = isTournament
+      ? tournamentRoster[0]
+      : {
+          engineId: engA.id,
+          name: engA.name,
+          eloLimit: contenderAEloLimit,
+          stylePreset: contenderAStyle || undefined,
+          contenderKey: `A:${engA.id}`,
+        };
+    const firstB = isTournament
+      ? tournamentRoster[1]
+      : {
+          engineId: engB.id,
+          name: engB.name,
+          eloLimit: contenderBEloLimit,
+          stylePreset: contenderBStyle || undefined,
+          contenderKey: `B:${engB.id}`,
+        };
 
     onStartEngineMatch({
-      contenderA: {
-        engineId: engA.id,
-        name: engA.name,
-        eloLimit: contenderAEloLimit,
-        stylePreset: contenderAStyle || undefined,
-      },
-      contenderB: {
-        engineId: engB.id,
-        name: engB.name,
-        eloLimit: contenderBEloLimit,
-        stylePreset: contenderBStyle || undefined,
-      },
-      totalGames: matchTotalGames,
+      format: matchFormat,
+      tournamentContenders: isTournament ? tournamentRoster : undefined,
+      gamesPerPairing: isTournament ? matchGamesPerPairing : undefined,
+      contenderA: firstA,
+      contenderB: firstB,
+      totalGames: tournamentTotalGames,
       swapColors: matchSwapColors,
       timeMode: matchTimeMode,
       movetimeMs: matchMovetimeMs,
       clockInitialSec: clockSpec.initialSec,
       clockIncrementSec: clockSpec.incrementSec,
+      clockMovesInFirstStage: clockSpec.movesInFirstStage,
+      clockSecondStageBonusSec: clockSpec.secondStageBonusSec,
+      clockRepeating: clockSpec.repeating,
       openingMode: matchOpeningMode,
       customStartFen: matchOpeningMode === 'current' ? currentFen : undefined,
+      bookId: matchOpeningMode === 'book' && matchSelectedBookId ? matchSelectedBookId : undefined,
+      bookName: matchOpeningMode === 'book' ? bookName : undefined,
       bookDepthPlies: matchBookPlies,
+      suiteFens: matchOpeningMode === 'suite' ? parseOpeningSuite(matchSuiteText) : undefined,
+      suiteRandomOrder: matchSuiteRandom,
       equalizeHardware: matchEqualizeHw,
       sharedThreads: matchThreads,
       sharedHashMb: matchHashMb,
+      ponder: matchPonder,
+      clearHashPerGame: matchClearHash,
       adjudicateDraw: matchAdjudicateDraw,
       adjudicateResign: matchAdjudicateResign,
-      sprt: matchSprtEnabled
-        ? {
-            enabled: true,
-            elo0: matchSprtElo0,
-            elo1: Math.max(matchSprtElo0 + 1, matchSprtElo1),
-            alpha: 0.05,
-            beta: 0.05,
-            minGames: 20,
-          }
-        : undefined,
+      sprt:
+        !isTournament && matchSprtEnabled
+          ? {
+              enabled: true,
+              elo0: matchSprtElo0,
+              elo1: Math.max(matchSprtElo0 + 1, matchSprtElo1),
+              alpha: 0.05,
+              beta: 0.05,
+              minGames: 20,
+            }
+          : undefined,
     });
   };
 
@@ -1167,15 +1250,28 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                       {t(lang, 'timeControl')}
                     </label>
                     <select
+                      data-testid="sparring-time-control-select"
                       value={timeId}
                       onChange={(e) => setTimeId(e.target.value)}
                       className="w-full rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1 text-xs text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
                     >
-                      {timeControls.map((tc) => (
-                        <option key={tc.id} value={tc.id}>
-                          {tc.label}
-                        </option>
+                      {SPARRING_TIME_CONTROL_GROUPS.map((group) => (
+                        <optgroup key={group.id} label={isNl ? group.labelNl : group.labelEn}>
+                          {group.options.map((tc) => (
+                            <option key={tc.id} value={tc.id}>
+                              {isNl ? tc.labelNl : tc.labelEn}
+                            </option>
+                          ))}
+                        </optgroup>
                       ))}
+                      <optgroup label={isNl ? 'Eigen instelling' : 'Custom'}>
+                        <option value="custom">
+                          {isNl ? 'Custom (min + sec)…' : 'Custom (min + sec)…'}
+                        </option>
+                        <option value="multistage_custom">
+                          {isNl ? 'Meerstaps FIDE…' : 'Multi-stage FIDE…'}
+                        </option>
+                      </optgroup>
                     </select>
                   </div>
                   <div>
@@ -1196,10 +1292,93 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                   </div>
                 </div>
 
+                {timeId === 'custom' && (
+                  <div className="grid grid-cols-2 gap-2 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-2 text-[11px]">
+                    <label className="flex items-center justify-between gap-1 text-[var(--sh-text-muted)]">
+                      <span>{isNl ? 'Min' : 'Min'}</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={300}
+                        data-testid="sparring-custom-min"
+                        value={customMin}
+                        onChange={(e) => setCustomMin(Number(e.target.value))}
+                        className="w-16 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-1.5 py-0.5 text-right font-mono tabular-nums text-[var(--sh-text-primary)]"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between gap-1 text-[var(--sh-text-muted)]">
+                      <span>{isNl ? 'Inc (s)' : 'Inc (s)'}</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={180}
+                        data-testid="sparring-custom-inc"
+                        value={customIncSec}
+                        onChange={(e) => setCustomIncSec(Number(e.target.value))}
+                        className="w-16 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-1.5 py-0.5 text-right font-mono tabular-nums text-[var(--sh-text-primary)]"
+                      />
+                    </label>
+                  </div>
+                )}
+
+                {timeId === 'multistage_custom' && (
+                  <div className="grid grid-cols-2 gap-1.5 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-2 text-[11px]">
+                    <label className="flex items-center justify-between gap-1 text-[var(--sh-text-muted)]">
+                      <span>{isNl ? 'Zetten' : 'Moves'}</span>
+                      <input
+                        type="number"
+                        min={10}
+                        max={100}
+                        value={stageMoves}
+                        onChange={(e) => setStageMoves(Number(e.target.value))}
+                        className="w-14 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-1.5 py-0.5 text-right font-mono tabular-nums text-[var(--sh-text-primary)]"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between gap-1 text-[var(--sh-text-muted)]">
+                      <span>{isNl ? 'Fase 1 (m)' : 'Stage 1 (m)'}</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={300}
+                        value={stageMin}
+                        onChange={(e) => setStageMin(Number(e.target.value))}
+                        className="w-14 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-1.5 py-0.5 text-right font-mono tabular-nums text-[var(--sh-text-primary)]"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between gap-1 text-[var(--sh-text-muted)]">
+                      <span>{isNl ? 'Bonus (m)' : 'Bonus (m)'}</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={180}
+                        value={stageBonusMin}
+                        onChange={(e) => setStageBonusMin(Number(e.target.value))}
+                        className="w-14 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-1.5 py-0.5 text-right font-mono tabular-nums text-[var(--sh-text-primary)]"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between gap-1 text-[var(--sh-text-muted)]">
+                      <span>{isNl ? 'Inc (s)' : 'Inc (s)'}</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={180}
+                        value={stageIncSec}
+                        onChange={(e) => setStageIncSec(Number(e.target.value))}
+                        className="w-14 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-1.5 py-0.5 text-right font-mono tabular-nums text-[var(--sh-text-primary)]"
+                      />
+                    </label>
+                  </div>
+                )}
+
                 <label className="flex cursor-pointer items-center justify-between gap-2 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2 py-1.5">
                   <div className="min-w-0">
-                    <div className="text-[11.5px] font-medium text-[var(--sh-text-secondary)]">
-                      {isNl ? 'Menselijke bedenktijd' : 'Human-like think time'}
+                    <div className="flex items-center gap-1 text-[11.5px] font-medium text-[var(--sh-text-secondary)]">
+                      <span>{isNl ? 'Menselijke bedenktijd' : 'Human-like think time'}</span>
+                      <InfoPopover label={isNl ? 'Menselijke bedenktijd' : 'Human-like think time'}>
+                        {isNl
+                          ? 'Schaalt mee met de kloktijd (tot 75s in klassiek), spelfase en stellingsspanning — snelle terugslagen en echte denkpauzes op kritieke zetten.'
+                          : 'Scales with clock time (up to 75s in classical), game phase, and tactical tension — fast recaptures and deeper thinks at critical moments.'}
+                      </InfoPopover>
                     </div>
                     <div className="text-[10.5px] text-[var(--sh-text-muted)]">
                       {timeId !== 'none'
@@ -1211,7 +1390,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                     type="checkbox"
                     checked={humanThinkTime}
                     onChange={(e) => handleToggleHumanThinkTime(e.target.checked)}
-                    className="h-4 w-4 shrink-0 accent-[#C99A5B]"
+                    className="h-4 w-4 shrink-0 accent-[var(--shamata-accent)]"
                   />
                 </label>
 
@@ -1237,7 +1416,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                     type="checkbox"
                     checked={fromCurrentPos}
                     onChange={(e) => setFromCurrentPos(e.target.checked)}
-                    className="h-4 w-4 shrink-0 accent-[#C99A5B]"
+                    className="h-4 w-4 shrink-0 accent-[var(--shamata-accent)]"
                   />
                 </label>
 
@@ -1255,666 +1434,91 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
               </div>
             )}
           </>
+        ) : engineMatch && matchStats ? (
+          <EngineMatchLiveSection
+            lang={lang}
+            engineMatch={engineMatch}
+            matchStats={matchStats}
+            matchSprt={matchSprt}
+            onTogglePauseMatchAfterGame={onTogglePauseMatchAfterGame}
+            onStopEngineMatch={onStopEngineMatch}
+            onExportMatchPgn={onExportMatchPgn}
+            onExportMatchPdf={onExportMatchPdf}
+            onSwitchToPostMortem={onSwitchToPostMortem}
+            onSelectMatchGame={onSelectMatchGame}
+            onOpenTournamentModal={() => setTournamentModalOpen(true)}
+          />
         ) : (
-          /* ================= ENGINE MATCH STUDIO TAB ================= */
-          <>
-            {engineMatch && matchStats ? (
-              <div className="space-y-3">
-                {/* Live Match Scoreboard */}
-                <div className="space-y-2.5 rounded-lg border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] p-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-sh-accent-text">
-                      {engineMatch.status === 'running'
-                        ? isNl
-                          ? `Partij ${engineMatch.currentGameNumber} / ${engineMatch.config.totalGames}`
-                          : `Game ${engineMatch.currentGameNumber} / ${engineMatch.config.totalGames}`
-                        : engineMatch.status === 'finished'
-                          ? isNl
-                            ? `Match Voltooid (${engineMatch.games.length} partijen)`
-                            : `Match Completed (${engineMatch.games.length} games)`
-                          : isNl
-                            ? 'Match Gestopt'
-                            : 'Match Stopped'}
-                    </span>
-                    <span
-                      className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
-                        engineMatch.status === 'running'
-                          ? 'border-[var(--sh-accent-text)]/55 bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text)]'
-                          : 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-secondary)]'
-                      }`}
-                    >
-                      {engineMatch.status.toUpperCase()}
-                    </span>
-                  </div>
-
-                  {/* Contender A vs B Score Row */}
-                  <div className="rounded-md border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] p-2.5">
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="truncate font-semibold text-[var(--sh-text-primary)]">
-                        A: {formatContenderDisplayLabel(engineMatch.config.contenderA)}
-                      </span>
-                      <span className="shrink-0 font-mono text-sm font-bold text-sh-accent-text">
-                        {matchStats.pointsA}
-                      </span>
-                    </div>
-                    <div className="mt-1.5 flex items-center justify-between gap-2 text-xs">
-                      <span className="truncate font-semibold text-[var(--sh-text-primary)]">
-                        B: {formatContenderDisplayLabel(engineMatch.config.contenderB)}
-                      </span>
-                      <span className="shrink-0 font-mono text-sm font-bold text-sh-accent-text">
-                        {matchStats.pointsB}
-                      </span>
-                    </div>
-
-                    {/* W / D / L & Elo Diff Summary */}
-                    <div className="mt-2 space-y-1.5 border-t border-[var(--sh-border-subtle)] pt-2 text-[10.5px] text-[var(--sh-text-muted)]">
-                      <div className="flex flex-wrap items-center justify-between gap-1">
-                        <span>
-                          W/D/L (A):{' '}
-                          <strong className="font-mono tabular-nums text-[var(--sh-text-primary)]">
-                            +{matchStats.winsA} ={matchStats.draws} −{matchStats.winsB}
-                          </strong>{' '}
-                          <span className="font-mono tabular-nums">
-                            ({matchStats.scorePctA.toFixed(1)}%)
-                          </span>
-                        </span>
-                        {matchStats.eloDiffA !== null && (
-                          <span className="font-mono tabular-nums text-sh-accent-text">
-                            ΔElo {matchStats.eloDiffA >= 0 ? `+${matchStats.eloDiffA}` : matchStats.eloDiffA}
-                            {matchStats.eloErrorMargin !== null
-                              ? ` ±${matchStats.eloErrorMargin}`
-                              : ''}
-                            {matchStats.losPctA !== null
-                              ? ` · LOS ${matchStats.losPctA.toFixed(0)}%`
-                              : ''}
-                          </span>
-                        )}
-                      </div>
-                      {(() => {
-                        const total = matchStats.winsA + matchStats.draws + matchStats.winsB;
-                        if (total <= 0) return null;
-                        const wPct = (matchStats.winsA / total) * 100;
-                        const dPct = (matchStats.draws / total) * 100;
-                        const lPct = (matchStats.winsB / total) * 100;
-                        return (
-                          <div className="space-y-1">
-                            <div
-                              className="flex h-2 w-full overflow-hidden rounded-full border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)]"
-                              aria-label={`Win ${wPct.toFixed(0)}%, Draw ${dPct.toFixed(0)}%, Loss ${lPct.toFixed(0)}%`}
-                            >
-                              <div style={{ width: `${wPct}%` }} className="bg-[#5F9E75]" />
-                              <div style={{ width: `${dPct}%` }} className="bg-[#8E877E]" />
-                              <div style={{ width: `${lPct}%` }} className="bg-[#C85A53]" />
-                            </div>
-                            {matchStats.losPctA !== null && (
-                              <div className="flex items-center gap-2 text-[9.5px]">
-                                <span className="shrink-0 font-mono text-[var(--sh-text-muted)]">LOS</span>
-                                <div className="relative h-1.5 flex-1 overflow-hidden rounded-full border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)]">
-                                  <div
-                                    style={{ width: `${Math.max(0, Math.min(100, matchStats.losPctA))}%` }}
-                                    className={`h-full transition-all duration-300 ${
-                                      matchStats.losPctA >= 95 ? 'bg-[#5F9E75]' : 'bg-[#C99A5B]'
-                                    }`}
-                                  />
-                                  <div
-                                    title="95% confidence threshold"
-                                    className="pointer-events-none absolute top-0 bottom-0 left-[95%] w-[1.5px] bg-[var(--dv-activegroup-visiblepanel-tab-color,#ECE7DF)] opacity-75"
-                                  />
-                                </div>
-                                <span className="w-8 shrink-0 text-right font-mono tabular-nums text-[var(--sh-text-secondary)]">
-                                  {matchStats.losPctA.toFixed(0)}%
-                                </span>
-                              </div>
-                            )}
-                            {matchSprt && (
-                              <div
-                                data-testid="engine-match-sprt"
-                                className="flex flex-wrap items-center justify-between gap-1.5 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2 py-1 text-[10px]"
-                              >
-                                <span className="font-mono tabular-nums text-[var(--sh-text-secondary)]">
-                                  SPRT [{engineMatch.config.sprt?.elo0 ?? 0},{' '}
-                                  {engineMatch.config.sprt?.elo1 ?? 10}] · LLR{' '}
-                                  <strong className="text-[var(--sh-text-primary)]">
-                                    {matchSprt.llr >= 0
-                                      ? `+${matchSprt.llr.toFixed(2)}`
-                                      : matchSprt.llr.toFixed(2)}
-                                  </strong>{' '}
-                                  [{matchSprt.lowerBound.toFixed(2)},{' '}
-                                  {matchSprt.upperBound.toFixed(2)}]
-                                </span>
-                                <span
-                                  className={`rounded border px-1.5 py-0.2 font-mono text-[9px] font-semibold ${
-                                    matchSprt.status === 'H1'
-                                      ? 'border-[var(--sh-accent-text)]/55 bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text)]'
-                                      : matchSprt.status === 'H0'
-                                        ? 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-muted)]'
-                                        : 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text)]'
-                                  }`}
-                                >
-                                  {matchSprt.status === 'H1'
-                                    ? 'PASS H1'
-                                    : matchSprt.status === 'H0'
-                                      ? 'FAIL H0'
-                                      : `LIVE (${matchSprt.pairsCount}p)`}
-                                </span>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })()}
-                    </div>
-                  </div>
-
-                  {/* Live Clocks & Telemetry */}
-                  {engineMatch.status === 'running' && (
-                    <div className="space-y-1.5 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] p-2 text-[11px]">
-                      <div className="flex items-center justify-between">
-                        <span className="truncate text-[var(--sh-text-secondary)]">
-                          ⬜{' '}
-                          {engineMatch.currentWhiteContender === 'A'
-                            ? engineMatch.config.contenderA.name
-                            : engineMatch.config.contenderB.name}
-                        </span>
-                        {engineMatch.config.timeMode === 'clock' && (
-                          <span className="font-mono font-semibold text-[var(--sh-text-primary)]">
-                            {formatClockMs(engineMatch.telemetry.whiteTimeMs)}
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="truncate text-[var(--sh-text-secondary)]">
-                          ⬛{' '}
-                          {engineMatch.currentWhiteContender === 'A'
-                            ? engineMatch.config.contenderB.name
-                            : engineMatch.config.contenderA.name}
-                        </span>
-                        {engineMatch.config.timeMode === 'clock' && (
-                          <span className="font-mono font-semibold text-[var(--sh-text-primary)]">
-                            {formatClockMs(engineMatch.telemetry.blackTimeMs)}
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center justify-between border-t border-[var(--sh-border-subtle)] pt-1 font-mono text-[10px] text-[var(--sh-text-muted)]">
-                        <span>
-                          D{engineMatch.telemetry.depth} ·{' '}
-                          {engineMatch.telemetry.nps > 0
-                            ? `${Math.round(engineMatch.telemetry.nps / 1000)} kN/s`
-                            : '...'}
-                        </span>
-                        <span className="tabular-nums">
-                          {engineMatch.telemetry.evalWhiteCp !== null
-                            ? `Eval ${formatEval(engineMatch.telemetry.evalWhiteCp, null)}`
-                            : ''}
-                          {engineMatch.telemetry.lastMoveSan
-                            ? ` · ${engineMatch.telemetry.lastMoveSan}`
-                            : ''}
-                        </span>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Match Controls */}
-                  {engineMatch.status === 'running' ? (
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <button
-                        onClick={onTogglePauseMatchAfterGame}
-                        className={`flex items-center justify-center gap-1.5 rounded border px-2.5 py-1.5 text-[11px] font-medium transition ${
-                          engineMatch.pauseAfterCurrentGame
-                            ? 'border-sh-accent bg-[var(--sh-bg-elevated)] text-sh-accent-text'
-                            : 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)] hover:border-sh-accent'
-                        }`}
-                      >
-                        <Pause className="h-3.5 w-3.5" />
-                        <span>
-                          {engineMatch.pauseAfterCurrentGame
-                            ? isNl
-                              ? 'Stopt na deze partij'
-                              : 'Stopping after game'
-                            : isNl
-                              ? 'Stop na partij'
-                              : 'Stop after game'}
-                        </span>
-                      </button>
-                      <button
-                        onClick={onStopEngineMatch}
-                        className="flex items-center justify-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--sh-text-secondary)] transition hover:border-[var(--sh-status-danger-border)] hover:bg-[var(--sh-status-danger-bg)] hover:text-[var(--sh-status-danger)]"
-                      >
-                        <Square className="h-3 w-3" />
-                        <span>{isNl ? 'Breek direct af' : 'Abort Now'}</span>
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="space-y-1.5">
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <button
-                          onClick={onExportMatchPgn}
-                          disabled={engineMatch.games.length === 0}
-                          className="flex items-center justify-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-[11px] text-[var(--sh-text-primary)] transition hover:border-sh-accent disabled:opacity-40"
-                        >
-                          <Download className="h-3.5 w-3.5 text-sh-accent-text" />
-                          <span>Export .PGN</span>
-                        </button>
-                        <button
-                          onClick={onExportMatchPdf}
-                          disabled={engineMatch.games.length === 0}
-                          className="flex items-center justify-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-[11px] text-[var(--sh-text-primary)] transition hover:border-sh-accent disabled:opacity-40"
-                        >
-                          <FileText className="h-3.5 w-3.5 text-sh-accent-text" />
-                          <span>{isNl ? 'Match PDF' : 'Match PDF'}</span>
-                        </button>
-                      </div>
-                      <button
-                        onClick={onSwitchToPostMortem}
-                        className="flex w-full items-center justify-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-3 py-1.5 text-[11.5px] font-medium text-[var(--sh-text-primary)] transition hover:border-sh-accent"
-                      >
-                        <Microscope className="h-3.5 w-3.5 text-sh-accent-text" />
-                        <span>
-                          {isNl
-                            ? 'Open huidige matchpartij in Analyse'
-                            : 'Open current match game in Analysis'}
-                        </span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                {/* Completed Match Games List */}
-                <div className="rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)]">
-                  <div className="border-b border-[var(--sh-border-subtle)] px-3 py-1.5 text-[11px] font-semibold text-[var(--sh-text-secondary)]">
-                    {isNl ? 'Gespeelde Matchpartijen' : 'Completed Match Games'} (
-                    {engineMatch.games.length})
-                  </div>
-                  {engineMatch.games.length === 0 ? (
-                    <div className="px-3 py-4 text-center text-[11px] text-[var(--sh-text-muted)]">
-                      {isNl ? 'Partij 1 is bezig...' : 'Game 1 in progress...'}
-                    </div>
-                  ) : (
-                    <div className="max-h-52 divide-y divide-[var(--sh-border-subtle)] overflow-y-auto">
-                      {engineMatch.games.map((g) => (
-                        <button
-                          key={g.gameNumber}
-                          onClick={() => onSelectMatchGame(g)}
-                          className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[11px] transition hover:bg-[var(--sh-bg-elevated)]"
-                        >
-                          <div className="min-w-0">
-                            <div className="truncate font-medium text-[var(--sh-text-primary)]">
-                              #{g.gameNumber} {g.whiteName} – {g.blackName}
-                            </div>
-                            <div className="truncate text-[10px] text-[var(--sh-text-muted)]">
-                              {g.plies} plies · {g.terminationReason}
-                            </div>
-                          </div>
-                          <span className="shrink-0 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-sh-accent-text">
-                            {g.result}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            ) : (
-              /* Engine Match Setup Form */
-              <div className="space-y-2.5">
-                {engines.length === 0 ? (
-                  <div className="rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-3 text-[var(--sh-text-muted)]">
-                    {t(lang, 'addEngineFirst')}
-                  </div>
-                ) : (
-                  <>
-                    {/* Contender A */}
-                    <div className="space-y-1.5 rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-2.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-semibold text-sh-accent-text">
-                          Contender A
-                        </span>
-                        <span className="text-[10px] text-[var(--sh-text-muted)]">Slot A</span>
-                      </div>
-                      <select
-                        value={contenderAEngineId}
-                        onChange={(e) => setContenderAEngineId(e.target.value)}
-                        className="w-full rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1.5 text-xs text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
-                      >
-                        {engines.map((eng) => (
-                          <option key={eng.id} value={eng.id}>
-                            {eng.name}
-                          </option>
-                        ))}
-                      </select>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <select
-                          value={contenderAEloLimit === null ? 'full' : String(contenderAEloLimit)}
-                          onChange={(e) =>
-                            setContenderAEloLimit(
-                              e.target.value === 'full' ? null : Number(e.target.value)
-                            )
-                          }
-                          className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1 text-[11px] text-[var(--sh-text-secondary)]"
-                        >
-                          <option value="full">{isNl ? 'Volle sterkte' : 'Full strength'}</option>
-                          {[1400, 1600, 1800, 2000, 2100, 2200, 2400, 2600].map((el) => (
-                            <option key={el} value={el}>
-                              {el} Elo
-                            </option>
-                          ))}
-                        </select>
-                        {isShamataEngine(contenderAEngineId) ? (
-                          <select
-                            value={contenderAStyle}
-                            onChange={(e) => setContenderAStyle(e.target.value)}
-                            className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1 text-[11px] text-[var(--sh-text-secondary)]"
-                          >
-                            <option value="">{isNl ? 'Stijl: Standaard' : 'Style: Default'}</option>
-                            <option value="Solid">Solid</option>
-                            <option value="Balanced">Balanced</option>
-                            <option value="Aggressive">Aggressive</option>
-                            <option value="Tal">Tal</option>
-                          </select>
-                        ) : (
-                          <div className="flex items-center px-2 text-[10px] text-[var(--sh-text-muted)]">
-                            UCI Standaard
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Contender B */}
-                    <div className="space-y-1.5 rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-2.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-semibold text-[var(--sh-text-primary)]">
-                          Contender B
-                        </span>
-                        <span className="text-[10px] text-[var(--sh-text-muted)]">Slot B</span>
-                      </div>
-                      <select
-                        value={contenderBEngineId}
-                        onChange={(e) => setContenderBEngineId(e.target.value)}
-                        className="w-full rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1.5 text-xs text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
-                      >
-                        {engines.map((eng) => (
-                          <option key={eng.id} value={eng.id}>
-                            {eng.name}
-                          </option>
-                        ))}
-                      </select>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <select
-                          value={contenderBEloLimit === null ? 'full' : String(contenderBEloLimit)}
-                          onChange={(e) =>
-                            setContenderBEloLimit(
-                              e.target.value === 'full' ? null : Number(e.target.value)
-                            )
-                          }
-                          className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1 text-[11px] text-[var(--sh-text-secondary)]"
-                        >
-                          <option value="full">{isNl ? 'Volle sterkte' : 'Full strength'}</option>
-                          {[1400, 1600, 1800, 2000, 2100, 2200, 2400, 2600].map((el) => (
-                            <option key={el} value={el}>
-                              {el} Elo
-                            </option>
-                          ))}
-                        </select>
-                        {isShamataEngine(contenderBEngineId) ? (
-                          <select
-                            value={contenderBStyle}
-                            onChange={(e) => setContenderBStyle(e.target.value)}
-                            className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1 text-[11px] text-[var(--sh-text-secondary)]"
-                          >
-                            <option value="">{isNl ? 'Stijl: Standaard' : 'Style: Default'}</option>
-                            <option value="Solid">Solid</option>
-                            <option value="Balanced">Balanced</option>
-                            <option value="Aggressive">Aggressive</option>
-                            <option value="Tal">Tal</option>
-                          </select>
-                        ) : (
-                          <div className="flex items-center px-2 text-[10px] text-[var(--sh-text-muted)]">
-                            UCI Standaard
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Games, Time Mode & Opening */}
-                    <div className="space-y-2 rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-2.5">
-                      <div className="grid grid-cols-2 gap-2">
-                        <div>
-                          <label className="mb-1 block text-[10.5px] text-[var(--sh-text-muted)]">
-                            {isNl ? 'Aantal partijen' : 'Number of games'}
-                          </label>
-                          <select
-                            value={matchTotalGames}
-                            onChange={(e) => setMatchTotalGames(Number(e.target.value))}
-                            className="w-full rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1 text-xs text-[var(--sh-text-primary)]"
-                          >
-                            {[2, 4, 6, 10, 20, 40, 100].map((n) => (
-                              <option key={n} value={n}>
-                                {n} {isNl ? 'partijen' : 'games'}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                        <div>
-                          <label className="mb-1 block text-[10.5px] text-[var(--sh-text-muted)]">
-                            {isNl ? 'Tijdmodus' : 'Time mode'}
-                          </label>
-                          <select
-                            value={matchTimeMode}
-                            onChange={(e) =>
-                              setMatchTimeMode(e.target.value as EngineMatchTimeMode)
-                            }
-                            className="w-full rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1 text-xs text-[var(--sh-text-primary)]"
-                          >
-                            <option value="clock">
-                              {isNl ? 'Schaakklok (Inc)' : 'Chess Clock (Inc)'}
-                            </option>
-                            <option value="movetime">
-                              {isNl ? 'Vast per zet' : 'Fixed time / move'}
-                            </option>
-                          </select>
-                        </div>
-                      </div>
-
-                      {matchTimeMode === 'clock' ? (
-                        <div>
-                          <label className="mb-1 block text-[10.5px] text-[var(--sh-text-muted)]">
-                            {isNl ? 'Match-klok' : 'Match clock'}
-                          </label>
-                          <select
-                            value={matchClockPreset}
-                            onChange={(e) => setMatchClockPreset(e.target.value)}
-                            className="w-full rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1 text-xs text-[var(--sh-text-primary)]"
-                          >
-                            {matchClockPresets.map((p) => (
-                              <option key={p.id} value={p.id}>
-                                {p.label}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      ) : (
-                        <div>
-                          <label className="mb-1 block text-[10.5px] text-[var(--sh-text-muted)]">
-                            {isNl ? 'Denktijd per zet' : 'Think time per move'}
-                          </label>
-                          <select
-                            value={matchMovetimeMs}
-                            onChange={(e) => setMatchMovetimeMs(Number(e.target.value))}
-                            className="w-full rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1 text-xs text-[var(--sh-text-primary)]"
-                          >
-                            <option value={250}>0.25 sec (Ultra-fast)</option>
-                            <option value={500}>0.5 sec</option>
-                            <option value={1000}>1.0 sec</option>
-                            <option value={2000}>2.0 sec</option>
-                            <option value={3500}>3.5 sec</option>
-                          </select>
-                        </div>
-                      )}
-
-                      <div>
-                        <label className="mb-1 block text-[10.5px] text-[var(--sh-text-muted)]">
-                          {isNl ? 'Openingsbron' : 'Opening source'}
-                        </label>
-                        <select
-                          value={matchOpeningMode}
-                          onChange={(e) =>
-                            setMatchOpeningMode(e.target.value as EngineMatchOpeningMode)
-                          }
-                          className="w-full rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1 text-xs text-[var(--sh-text-primary)]"
-                        >
-                          {hasOpeningBooks && (
-                            <option value="book">
-                              {isNl
-                                ? `Gepaard Polyglot-boek (${matchBookPlies} plies)`
-                                : `Paired Polyglot Book (${matchBookPlies} plies)`}
-                            </option>
-                          )}
-                          <option value="startpos">
-                            {isNl ? 'Standaard beginstelling' : 'Standard Start Position'}
-                          </option>
-                          <option value="current">
-                            {isNl ? 'Huidige bordstelling' : 'Current Board Position'}
-                          </option>
-                        </select>
-                        {matchOpeningMode === 'book' && (
-                          <div className="mt-1 flex items-center justify-between text-[10.5px] text-[var(--sh-text-muted)]">
-                            <span>{isNl ? 'Boekdiepte:' : 'Book depth:'}</span>
-                            <div className="flex gap-1">
-                              {[6, 8, 12].map((pl) => (
-                                <button
-                                  key={pl}
-                                  onClick={() => setMatchBookPlies(pl)}
-                                  className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${
-                                    matchBookPlies === pl
-                                      ? 'border-sh-accent bg-[var(--sh-bg-elevated)] text-sh-accent-text'
-                                      : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] text-[var(--sh-text-muted)]'
-                                  }`}
-                                >
-                                  {pl}p
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Fairness & Adjudication Checkboxes */}
-                    <div className="space-y-1.5 rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-2.5 text-[11px]">
-                      <label className="flex cursor-pointer items-center justify-between">
-                        <span className="text-[var(--sh-text-secondary)]">
-                          {isNl
-                            ? 'Wissel kleuren elke partij (gepaard)'
-                            : 'Alternate colors every game (paired)'}
-                        </span>
-                        <input
-                          type="checkbox"
-                          checked={matchSwapColors}
-                          onChange={(e) => setMatchSwapColors(e.target.checked)}
-                          className="accent-[#C99A5B]"
-                        />
-                      </label>
-
-                      <label className="flex cursor-pointer items-center justify-between">
-                        <span className="text-[var(--sh-text-secondary)]">
-                          {isNl
-                            ? `Gelijke Threads (${matchThreads}) & Hash (${matchHashMb} MB)`
-                            : `Equalize Threads (${matchThreads}) & Hash (${matchHashMb} MB)`}
-                        </span>
-                        <input
-                          type="checkbox"
-                          checked={matchEqualizeHw}
-                          onChange={(e) => setMatchEqualizeHw(e.target.checked)}
-                          className="accent-[#C99A5B]"
-                        />
-                      </label>
-
-                      {matchEqualizeHw && (
-                        <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-                          <select
-                            value={matchThreads}
-                            onChange={(e) => setMatchThreads(Number(e.target.value))}
-                            className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1 text-[10.5px] text-[var(--sh-text-secondary)]"
-                          >
-                            {[1, 2, 4].map((th) => (
-                              <option key={th} value={th}>
-                                {th} Thread{th > 1 ? 's' : ''}
-                              </option>
-                            ))}
-                          </select>
-                          <select
-                            value={matchHashMb}
-                            onChange={(e) => setMatchHashMb(Number(e.target.value))}
-                            className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1 text-[10.5px] text-[var(--sh-text-secondary)]"
-                          >
-                            {[32, 64, 128, 256].map((mb) => (
-                              <option key={mb} value={mb}>
-                                {mb} MB Hash
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      )}
-
-                      <label className="flex cursor-pointer items-center justify-between">
-                        <span className="text-[var(--sh-text-secondary)]">
-                          {isNl
-                            ? 'Remise- & opgave-adjudicatie (±7.50 / 0.10)'
-                            : 'Draw & resign adjudication (±7.50 / 0.10)'}
-                        </span>
-                        <input
-                          type="checkbox"
-                          checked={matchAdjudicateDraw && matchAdjudicateResign}
-                          onChange={(e) => {
-                            setMatchAdjudicateDraw(e.target.checked);
-                            setMatchAdjudicateResign(e.target.checked);
-                          }}
-                          className="accent-[#C99A5B]"
-                        />
-                      </label>
-
-                      <label className="flex cursor-pointer items-center justify-between border-t border-[var(--sh-border-subtle)] pt-1.5">
-                        <span className="text-[var(--sh-text-secondary)]">
-                          {isNl ? 'SPRT Early Stop (Pentanomial)' : 'SPRT Early Stop (Pentanomial)'}
-                        </span>
-                        <input
-                          type="checkbox"
-                          data-testid="match-sprt-toggle"
-                          checked={matchSprtEnabled}
-                          onChange={(e) => setMatchSprtEnabled(e.target.checked)}
-                          className="accent-[#C99A5B]"
-                        />
-                      </label>
-
-                      {matchSprtEnabled && (
-                        <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-                          <label className="flex items-center justify-between gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1 text-[10.5px] text-[var(--sh-text-muted)]">
-                            <span>Elo0</span>
-                            <input
-                              type="number"
-                              data-testid="match-sprt-elo0"
-                              value={matchSprtElo0}
-                              onChange={(e) => setMatchSprtElo0(Number(e.target.value))}
-                              className="w-14 bg-transparent text-right font-mono text-[var(--sh-text-primary)] focus:outline-none"
-                            />
-                          </label>
-                          <label className="flex items-center justify-between gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1 text-[10.5px] text-[var(--sh-text-muted)]">
-                            <span>Elo1</span>
-                            <input
-                              type="number"
-                              data-testid="match-sprt-elo1"
-                              value={matchSprtElo1}
-                              onChange={(e) => setMatchSprtElo1(Number(e.target.value))}
-                              className="w-14 bg-transparent text-right font-mono text-[var(--sh-text-primary)] focus:outline-none"
-                            />
-                          </label>
-                        </div>
-                      )}
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
-          </>
+          <EngineMatchSetupSection
+            lang={lang}
+            engines={engines}
+            hasOpeningBooks={hasOpeningBooks}
+            polyglotBooks={polyglotBooks}
+            onAddPolyglotBook={onAddPolyglotBook}
+            matchSelectedBookId={matchSelectedBookId}
+            setMatchSelectedBookId={setMatchSelectedBookId}
+            isShamataEngine={isShamataEngine}
+            matchFormat={matchFormat}
+            setMatchFormat={setMatchFormat}
+            tournamentRoster={tournamentRoster}
+            setTournamentRoster={setTournamentRoster}
+            matchGamesPerPairing={matchGamesPerPairing}
+            setMatchGamesPerPairing={setMatchGamesPerPairing}
+            contenderAEngineId={contenderAEngineId}
+            setContenderAEngineId={setContenderAEngineId}
+            contenderAEloLimit={contenderAEloLimit}
+            setContenderAEloLimit={setContenderAEloLimit}
+            contenderAStyle={contenderAStyle}
+            setContenderAStyle={setContenderAStyle}
+            contenderBEngineId={contenderBEngineId}
+            setContenderBEngineId={setContenderBEngineId}
+            contenderBEloLimit={contenderBEloLimit}
+            setContenderBEloLimit={setContenderBEloLimit}
+            contenderBStyle={contenderBStyle}
+            setContenderBStyle={setContenderBStyle}
+            matchTotalGames={matchTotalGames}
+            setMatchTotalGames={setMatchTotalGames}
+            matchTimeMode={matchTimeMode}
+            setMatchTimeMode={setMatchTimeMode}
+            matchClockPreset={matchClockPreset}
+            setMatchClockPreset={setMatchClockPreset}
+            matchCustomMin={matchCustomMin}
+            setMatchCustomMin={setMatchCustomMin}
+            matchCustomIncSec={matchCustomIncSec}
+            setMatchCustomIncSec={setMatchCustomIncSec}
+            matchMovetimeMs={matchMovetimeMs}
+            setMatchMovetimeMs={setMatchMovetimeMs}
+            matchOpeningMode={matchOpeningMode}
+            setMatchOpeningMode={setMatchOpeningMode}
+            matchBookPlies={matchBookPlies}
+            setMatchBookPlies={setMatchBookPlies}
+            matchSuiteText={matchSuiteText}
+            setMatchSuiteText={setMatchSuiteText}
+            matchSuiteRandom={matchSuiteRandom}
+            setMatchSuiteRandom={setMatchSuiteRandom}
+            matchSwapColors={matchSwapColors}
+            setMatchSwapColors={setMatchSwapColors}
+            matchEqualizeHw={matchEqualizeHw}
+            setMatchEqualizeHw={setMatchEqualizeHw}
+            matchThreads={matchThreads}
+            setMatchThreads={setMatchThreads}
+            matchHashMb={matchHashMb}
+            setMatchHashMb={setMatchHashMb}
+            matchClearHash={matchClearHash}
+            setMatchClearHash={setMatchClearHash}
+            matchPonder={matchPonder}
+            setMatchPonder={setMatchPonder}
+            matchAdjudicateDraw={matchAdjudicateDraw}
+            setMatchAdjudicateDraw={setMatchAdjudicateDraw}
+            matchAdjudicateResign={matchAdjudicateResign}
+            setMatchAdjudicateResign={setMatchAdjudicateResign}
+            matchSprtEnabled={matchSprtEnabled}
+            setMatchSprtEnabled={setMatchSprtEnabled}
+            matchSprtElo0={matchSprtElo0}
+            setMatchSprtElo0={setMatchSprtElo0}
+            matchSprtElo1={matchSprtElo1}
+            setMatchSprtElo1={setMatchSprtElo1}
+          />
         )}
       </div>
 
@@ -1924,7 +1528,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
           <button
             disabled={!effectiveEngineId}
             onClick={() => handleStartSparring()}
-            className="flex w-full items-center justify-center gap-2 rounded-md bg-[#C99A5B] py-2 text-xs font-semibold text-[#161514] shadow transition hover:bg-[#D6A86A] disabled:opacity-40"
+            className="flex w-full items-center justify-center gap-2 rounded-[var(--sh-radius-btn,3px)] bg-[var(--shamata-accent)] py-2 text-xs font-semibold text-[var(--sh-primary-fg,var(--sh-bg-app))] shadow transition hover:brightness-105 disabled:opacity-40"
           >
             <Play className="h-3.5 w-3.5" />
             <span>
@@ -1941,15 +1545,45 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
       {panelTab === 'match' && !engineMatch && (
         <div className="shrink-0 border-t border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2.5 py-2">
           <button
-            disabled={engines.length === 0}
+            data-testid="start-engine-match-btn"
+            disabled={
+              engines.length === 0 || (matchFormat !== '1v1' && tournamentRoster.length < 2)
+            }
             onClick={handleStartMatch}
-            className="flex w-full items-center justify-center gap-2 rounded-md bg-[#C99A5B] py-2 text-xs font-semibold text-[#161514] shadow transition hover:bg-[#D6A86A] disabled:opacity-40"
+            className="flex w-full items-center justify-center gap-2 rounded-[var(--sh-radius-btn,3px)] bg-[var(--shamata-accent)] py-2 text-xs font-semibold text-[var(--sh-primary-fg,var(--sh-bg-app))] shadow transition hover:brightness-105 disabled:opacity-40"
           >
-            <Bot className="h-3.5 w-3.5" />
-            <span>{isNl ? 'Start Engine Match' : 'Start Engine Match'}</span>
+            {matchFormat === '1v1' ? (
+              <Bot className="h-3.5 w-3.5" />
+            ) : (
+              <Trophy className="h-3.5 w-3.5" />
+            )}
+            <span>
+              {matchFormat === '1v1'
+                ? isNl
+                  ? 'Start Engine Match'
+                  : 'Start Engine Match'
+                : matchFormat === 'gauntlet'
+                  ? `Start Gauntlet (${buildTournamentPairings(matchFormat, tournamentRoster, matchGamesPerPairing).reduce((s, p) => s + p.gamesCount, 0)}G)`
+                  : `Start Round-Robin (${buildTournamentPairings(matchFormat, tournamentRoster, matchGamesPerPairing).reduce((s, p) => s + p.gamesCount, 0)}G)`}
+            </span>
           </button>
         </div>
       )}
+
+      {engineMatch &&
+        engineMatch.config.format &&
+        engineMatch.config.format !== '1v1' && (
+          <EngineTournamentModal
+            open={tournamentModalOpen}
+            lang={lang}
+            engineMatch={engineMatch}
+            onClose={() => setTournamentModalOpen(false)}
+            onSelectMatchGame={onSelectMatchGame}
+            onExportMatchPgn={onExportMatchPgn}
+            onTogglePauseMatchAfterGame={onTogglePauseMatchAfterGame}
+            onStopEngineMatch={onStopEngineMatch}
+          />
+        )}
     </div>
   );
 };

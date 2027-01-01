@@ -1,7 +1,8 @@
 import { parseSquare } from 'chessops';
 import type { LanguageId } from '../types/chess';
 import { getPositionFromFen, playUciOnFen, uciPvToSan } from './chessRules';
-import type { MotifEvidence, ShamataArchetypeId, TacticalMotifId } from './motifTagger';
+import type { MotifEvidence, ShamataArchetypeId } from './motifTagger';
+import { getMotifGrammar } from './motifGrammar';
 import {
   detectPositionalMotifs,
   formatPositionalMotifPhrase,
@@ -45,134 +46,12 @@ export interface SecondantMoveContext {
   sharpness?: number;
 }
 
-interface MotifGrammar {
-  badge: string;
-  indefinite: string;
-  decisiveClause: string;
-}
-
-const MOTIF_GRAMMAR_NL: Record<TacticalMotifId, MotifGrammar> = {
-  backRankMate: {
-    badge: 'achterlijnmat',
-    indefinite: 'een achterlijnmat',
-    decisiveClause: 'een beslissend achterlijnmat',
-  },
-  zugzwang: {
-    badge: 'zetdwang',
-    indefinite: 'zetdwang',
-    decisiveClause: 'beslissende zetdwang',
-  },
-  interference: {
-    badge: 'interferentie',
-    indefinite: 'een interferentie',
-    decisiveClause: 'een beslissende interferentie',
-  },
-  attraction: {
-    badge: 'lokzet',
-    indefinite: 'een lokzet',
-    decisiveClause: 'een beslissende lokzet',
-  },
-  deflection: {
-    badge: 'afleiding',
-    indefinite: 'een afleiding',
-    decisiveClause: 'een beslissende afleiding',
-  },
-  capturingDefender: {
-    badge: 'uitschakelen van de verdediger',
-    indefinite: 'het uitschakelen van de verdediger',
-    decisiveClause: 'het beslissende uitschakelen van de verdediger',
-  },
-  trappedPiece: {
-    badge: 'ingesloten stuk',
-    indefinite: 'een ingesloten stuk',
-    decisiveClause: 'een beslissend ingesloten stuk',
-  },
-  fork: {
-    badge: 'vork',
-    indefinite: 'een vork',
-    decisiveClause: 'een beslissende vork',
-  },
-  skewer: {
-    badge: 'spies',
-    indefinite: 'een spies',
-    decisiveClause: 'een beslissende spies',
-  },
-  pin: {
-    badge: 'penning',
-    indefinite: 'een penning',
-    decisiveClause: 'een beslissende penning',
-  },
-  quietMove: {
-    badge: 'stille tussenzet',
-    indefinite: 'een stille tussenzet',
-    decisiveClause: 'een beslissende stille tussenzet',
-  },
-};
-
-const MOTIF_GRAMMAR_EN: Record<TacticalMotifId, MotifGrammar> = {
-  backRankMate: {
-    badge: 'back-rank mate',
-    indefinite: 'a back-rank mate',
-    decisiveClause: 'a decisive back-rank mate',
-  },
-  zugzwang: {
-    badge: 'zugzwang',
-    indefinite: 'zugzwang',
-    decisiveClause: 'decisive zugzwang',
-  },
-  interference: {
-    badge: 'interference',
-    indefinite: 'an interference',
-    decisiveClause: 'a decisive interference',
-  },
-  attraction: {
-    badge: 'attraction sacrifice',
-    indefinite: 'an attraction sacrifice',
-    decisiveClause: 'a decisive attraction sacrifice',
-  },
-  deflection: {
-    badge: 'deflection',
-    indefinite: 'a deflection',
-    decisiveClause: 'a decisive deflection',
-  },
-  capturingDefender: {
-    badge: 'removing the defender',
-    indefinite: 'removing the defender',
-    decisiveClause: 'decisively removing the defender',
-  },
-  trappedPiece: {
-    badge: 'trapped piece',
-    indefinite: 'a trapped piece',
-    decisiveClause: 'a decisive trapped piece',
-  },
-  fork: {
-    badge: 'fork',
-    indefinite: 'a fork',
-    decisiveClause: 'a decisive fork',
-  },
-  skewer: {
-    badge: 'skewer',
-    indefinite: 'a skewer',
-    decisiveClause: 'a decisive skewer',
-  },
-  pin: {
-    badge: 'pin',
-    indefinite: 'a pin',
-    decisiveClause: 'a decisive pin',
-  },
-  quietMove: {
-    badge: 'quiet killer move',
-    indefinite: 'a quiet killer move',
-    decisiveClause: 'a decisive quiet killer move',
-  },
-};
-
 function formatMotifPhrase(
   motif: MotifEvidence,
   isNl: boolean,
   form: 'badge' | 'indefinite' | 'decisiveClause' = 'indefinite'
 ): string {
-  const rec = isNl ? MOTIF_GRAMMAR_NL[motif.id] : MOTIF_GRAMMAR_EN[motif.id];
+  const rec = getMotifGrammar(motif.id, isNl ? 'nl' : 'en');
   const lbl = rec[form];
   const targets = motif.targetSquares.slice(0, 2).join('/');
   return targets ? `${lbl} (${targets})` : lbl;
@@ -465,6 +344,7 @@ export class SecondantCommentaryTracker {
   private lastPickerByBucket = new Map<string, number>();
   private strongMoveNotesUsed = 0;
   private readonly maxStrongMoveNotes = 3;
+  private sharpEqualityNotesUsed = 0;
 
   public evaluateStrongMove(
     params: {
@@ -693,7 +573,19 @@ export class SecondantCommentaryTracker {
             `Critical error at a key juncture: ${ctx.san} runs into concrete refutation ${evalShift}${motifClause}.`,
             `Decisive swing: ${ctx.san} turns a playable fight into a lost position ${evalShift}${motifClause}.`,
           ];
-      return this.pickVariant('lost_turnaround', seed, pool);
+      let text = this.pickVariant('lost_turnaround', seed, pool);
+      if (
+        bucket === 'equal_to_lost' &&
+        this.sharpEqualityNotesUsed < 1 &&
+        Math.abs(ctx.beforeCpWhite) <= 45 &&
+        (ctx.sharpness ?? 0) >= 65
+      ) {
+        this.sharpEqualityNotesUsed += 1;
+        text += isNl
+          ? ' In een messcherpe 0.00-stelling maakt elke onnauwkeurigheid direct het verschil.'
+          : ' In a knife-edge 0.00 position, practical precision decides everything.';
+      }
+      return text;
     }
 
     if (bucket === 'winning_to_equal') {
@@ -750,7 +642,18 @@ export class SecondantCommentaryTracker {
             `Inaccurate plan: ${ctx.san} disrupts piece coordination at an awkward moment ${evalShift}${motifClause}.`,
             `After ${ctx.san} the strategic balance tilts clearly toward the opponent ${evalShift}.`,
           ];
-      return this.pickVariant('equal_to_worse', seed, pool);
+      let text = this.pickVariant('equal_to_worse', seed, pool);
+      if (
+        this.sharpEqualityNotesUsed < 1 &&
+        Math.abs(ctx.beforeCpWhite) <= 45 &&
+        (ctx.sharpness ?? 0) >= 65
+      ) {
+        this.sharpEqualityNotesUsed += 1;
+        text += isNl
+          ? ' In een messcherpe 0.00-stelling maakt elke onnauwkeurigheid direct het verschil.'
+          : ' In a knife-edge 0.00 position, practical precision decides everything.';
+      }
+      return text;
     }
 
     // slight_imprecision (lossCp >= 65)

@@ -226,6 +226,10 @@ export const TRAINING_CHAPTERS_EN: HelpChapter[] = [
             description: 'Practices any loaded endgame, tabiya, or sacrificed middlegame directly against the engine with warm persistent hash.',
           },
           {
+            name: 'Full Time Controls, Hover Help & Studio TV-View (v3.3.0)',
+            description: 'Includes Bullet, Blitz, Rapid (15+10), Classical (30+0 to 90+30), Custom, FIDE Multi-stage (40/90+30+30s), h:mm:ss clocks, proportionally scaled classical human pacing (up to 75s), ~380 ms hover-intent InfoPopover tooltips, and the zero-scroll Full | TV toggle inside Shamata Studio.',
+          },
+          {
             name: 'Analyze in Studio CTA',
             description: '1-click transfer into Analysis preserving full move tree, [%clk], and [TimeControl].',
           },
@@ -245,8 +249,12 @@ export const TRAINING_CHAPTERS_EN: HelpChapter[] = [
             description: 'Computes live Log-Likelihood Ratio (LLR) progress bar with automatic early stopping on PASS H1 or FAIL H0.',
           },
           {
+            name: 'CED/CCRL Publish Kit, EPD/PGN Suites & Rating Lists (v3.3.0)',
+            description: 'Supports EPD/PGN opening suites, CCRL/CED cyclic clocks (40/4, 40/15, 40/40, 40/120), Threads 1–32 / Hash 32–8192 MB, separate Clear Hash/Ponder/Draw/Resign controls, pentanomial micro-histogram + H0–H1 SPRT bar, 1-decimal LOS %, Copy MD, sanitized Diagnostics JSON, and 1-click Online Rating Lists (CCRL 40/15, CCRL Blitz, CEDR, CCRL Chess960, MCERL).',
+          },
+          {
             name: 'Gauntlet / Round-Robin & Bradley-Terry MLE',
-            description: 'Runs multi-engine tournaments displaying live ΔElo ± error, LOS %, and exports multi-game .PGN and vector-SVG .PDF reports.',
+            description: 'Runs multi-engine tournaments with live N×N CED-style crosstable modal, per-book Polyglot .bin selector, CEDR 3m+3s & custom clocks, ΔElo ± err, LOS %, Copy CED Markdown, and multi-game .PGN / vector-SVG .PDF reports.',
           },
         ],
       },
@@ -480,6 +488,10 @@ export const TRAINING_CHAPTERS_NL: HelpChapter[] = [
             description: 'Oefen elk eindspel, tabiya of offer direct tegen de engine met warme hashtabel.',
           },
           {
+            name: 'Volledige Tijdcontroles, Hover-Help & Studio TV-View (v3.3.0)',
+            description: 'Bevat Bullet, Blitz, Rapid (15+10), Klassiek (30+0 t/m 90+30), Custom, FIDE Meerstaps (40/90+30+30s), u:mm:ss klokken, meeschalende klassieke bedenktijd (tot 75s), ~380 ms hover-intent InfoPopover-tooltips en de Full | TV-toggle zonder scrollen in Shamata Studio.',
+          },
+          {
             name: 'Analyseer in Studio CTA',
             description: 'Stuurt je partij met 1 klik naar Analyse inclusief zettenboom, [%clk] en [TimeControl].',
           },
@@ -499,8 +511,12 @@ export const TRAINING_CHAPTERS_NL: HelpChapter[] = [
             description: 'Toont live LLR-voortgangsbalk met automatische vroege stop bij PASS H1 of FAIL H0.',
           },
           {
+            name: 'CED/CCRL Publish Kit, EPD/PGN-suites & Ratinglijsten (v3.3.0)',
+            description: 'Ondersteunt EPD/PGN openings-suites, CCRL/CED cyclische klokken (40/4, 40/15, 40/40, 40/120), Threads 1–32 / Hash 32–8192 MB, losse Clear Hash/Ponder/Remise/Opgave-knoppen, pentanomial micro-histogram + H0–H1 SPRT-balk, 1-decimaal LOS %, Copy MD, Diagnostics JSON en 1-klik Online Ratinglijsten (CCRL 40/15, CCRL Blitz, CEDR, CCRL Chess960, MCERL).',
+          },
+          {
             name: 'Gauntlet / Round-Robin & Bradley-Terry MLE',
-            description: 'Draait multi-engine toernooien met ΔElo ± err, LOS % en export naar .PGN en vector-SVG .PDF.',
+            description: 'Draait multi-engine toernooien met live N×N CED-kruistabelmodal, directe Polyglot .bin-kiezer, CEDR 3m+3s & eigen klokken, ΔElo ± err, LOS %, Copy CED Markdown en export naar .PGN / vector-SVG .PDF.',
           },
         ],
       },

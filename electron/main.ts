@@ -1406,8 +1406,8 @@ function registerIpcHandlers(): void {
     return getOrCreateBookManager().removeBook(bookId);
   });
 
-  ipcMain.handle('book:queryPosition', async (_evt, fen: string) => {
-    return getOrCreateBookManager().queryPosition(fen);
+  ipcMain.handle('book:queryPosition', async (_evt, fen: string, bookId?: string) => {
+    return getOrCreateBookManager().queryPosition(fen, bookId);
   });
 
   // Custom Remote / Secondant Cloud & LAN-UCI Proxy (wss://, https://, loopback/LAN ws:// & http://)

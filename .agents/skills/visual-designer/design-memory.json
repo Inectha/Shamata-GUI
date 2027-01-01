@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "lastUpdated": "2026-12-29T19:56:00+01:00",
+  "lastUpdated": "2027-01-01T15:20:00+01:00",
   "depthScale": {
     "L0": "Nog niet visueel geaudit met echte screenshots",
     "L1": "Basis-screenshot in hoofdthema (dark/light) op 1280x720",
@@ -134,7 +134,7 @@
         ".eval-axis-tick"
       ],
       "nextLeads": [],
-      "lastSummary": "v2.4.0/v2.5.0 L3-audit: ShamataStudioPanel zero-hex migrated, enum-driven EN/NL Story (0 raw English engine prose in NL), Practical Trap badge + Layer-3 v2 telemetry, edge-clamped EvalGraph tooltips + volatility diamonds, and pawnStructureCluster badge verified."
+      "lastSummary": "v3.3.0 L3-audit: Zero-scroll TV-View toggle (Overview/Candidates/Telemetry sub-tabs) added to ShamataStudioPanel, Split-Intent Strip (solid Best vs dashed Human) added to ShamataStoryPanel, EvalGraph sharpness toggle tooltip clarified, and shared motifGrammar.ts/gmNarrativeHelpers.ts wired with 0 raw hexes."
     },
     "06-modals-and-dialogs": {
       "depth": "L3",
@@ -182,7 +182,7 @@
         "[data-testid=\"engine-match-sprt\"]"
       ],
       "nextLeads": [],
-      "lastSummary": "v3.1.0 L3-audit: LiveBroadcastStrip 2x2 icon cluster, full-width tournament title, resizable 240-440px vertical rail, flex-wrap filter pills, one-sided --:-- clock stability over 1s ticks, and Arena 4 persona pills + Spar this position."
+      "lastSummary": "v3.3.0 L3-audit: PlaySparPanel split into EngineMatchLiveSection + EngineMatchSetupSection (<1500 lines, zero raw hexes in extracted modules), grouped Bullet/Blitz/Rapid/Classical/Custom/FIDE/CCRL time controls with h:mm:ss clocks, hover-intent InfoPopover tooltips, EPD/PGN suite loader, pentanomial micro-strip, H0-H1 SPRT bar, 1-decimal LOS, Copy MD, Diagnostics JSON, and Online Rating Lists (CCRL 40/15, CCRL Blitz, CEDR, CCRL Chess960, MCERL)."
     },
     "08-pdf-export-and-print": {
       "depth": "L3",

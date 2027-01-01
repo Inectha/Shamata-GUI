@@ -22,6 +22,7 @@ import {
   type ShamataArchetypeId,
 } from './motifTagger';
 import { SecondantCommentaryTracker } from './secondantCommentary';
+import { formatClockPressureClause, summarizeTensionArc } from './gmNarrativeHelpers';
 
 export type BroadcastPresetId = 'fast' | 'standard' | 'deep' | 'custom';
 export type BroadcastSideFilter = 'both' | 'w' | 'b';
@@ -433,6 +434,8 @@ const AUTOMATED_ENGINE_BOILERPLATE_RE =
   /^(?:Inaccuracy|Mistake|Blunder|Onnauwkeurigheid|Fout)\.\s+\S+\s+(?:was best|was beter)\.?$/i;
 const AUTOMATED_MATE_BOILERPLATE_RE =
   /^(?:Checkmate is now unavoidable|Lost forced checkmate sequence)\b/i;
+const AUTOMATED_SUMMARY_BOILERPLATE_RE =
+  /^(?:Very solid game without major errors|Zeer solide partij zonder grote fouten)\b/i;
 
 function stripAutomatedEngineBoilerplate(
   raw: string,
@@ -453,7 +456,8 @@ function stripAutomatedEngineBoilerplate(
       (s) =>
         s.length > 0 &&
         !AUTOMATED_ENGINE_BOILERPLATE_RE.test(s) &&
-        !AUTOMATED_MATE_BOILERPLATE_RE.test(s)
+        !AUTOMATED_MATE_BOILERPLATE_RE.test(s) &&
+        !AUTOMATED_SUMMARY_BOILERPLATE_RE.test(s)
     );
   return {
     preservedTags,
@@ -535,6 +539,10 @@ export function buildBroadcastAnalysisReport(
   const commentaryTracker = new SecondantCommentaryTracker();
   let hasClockData = false;
   let peakTimeTroubleRisk: TimeTroubleRiskItem | null = null;
+  let wroteProseCount = 0;
+  let lastAnalyzedNodeId: string | null = null;
+  const sharpnessHistory: number[] = [];
+  let tensionArcNotesUsed = 0;
 
   for (let i = 0; i < mainline.length; i++) {
     const node = mainline[i];
@@ -549,6 +557,7 @@ export function buildBroadcastAnalysisReport(
     const beforeEval = evalByNodeId.get(prevNodeId);
     const afterEval = evalByNodeId.get(node.id);
     if (!beforeEval || !afterEval) continue;
+    lastAnalyzedNodeId = node.id;
 
     const beforeCp = scoreToCp(beforeEval.scoreCp ?? null, beforeEval.scoreMate ?? null);
     const afterCp = scoreToCp(afterEval.scoreCp ?? null, afterEval.scoreMate ?? null);
@@ -613,17 +622,18 @@ export function buildBroadcastAnalysisReport(
         : null;
     const isErrorMove = errorClass !== null;
 
+    const moveSharpness = computeBatchPositionSharpness({
+      fen: beforeEval.fen,
+      wdl: beforeEval.wdl ?? afterEval.wdl,
+      prevCp: beforeCp,
+      currCp: afterEval.scoreCp ?? null,
+      currMate: afterEval.scoreMate ?? null,
+      san: node.san,
+    });
+    const priorSharpness = sharpnessHistory.slice();
+    sharpnessHistory.push(moveSharpness);
     const tpSharpness =
-      isErrorMove || (classification === 'best' && node.ply > 6)
-        ? computeBatchPositionSharpness({
-            fen: beforeEval.fen,
-            wdl: beforeEval.wdl ?? afterEval.wdl,
-            prevCp: beforeCp,
-            currCp: afterEval.scoreCp ?? null,
-            currMate: afterEval.scoreMate ?? null,
-            san: node.san,
-          })
-        : 0;
+      isErrorMove || (classification === 'best' && node.ply > 6) ? moveSharpness : 0;
 
     const punishMotifs =
       isErrorMove && afterEval.pvUci && afterEval.pvUci.length > 0
@@ -794,48 +804,46 @@ export function buildBroadcastAnalysisReport(
 
     const rawNodeComment = originalTree.nodes[node.id]?.comment ?? node.comment;
     const { clockText } = extractPgnCommentMeta(rawNodeComment);
-    if (clockText) {
-      const clockSeconds = parseClockToSeconds(clockText);
-      if (clockSeconds !== null) {
-        hasClockData = true;
-        const sharpnessScore = computeBatchPositionSharpness({
-          fen: afterEval.fen,
-          wdl: afterEval.wdl ?? beforeEval.wdl,
-          prevCp: beforeCp,
-          currCp: afterEval.scoreCp ?? null,
-          currMate: afterEval.scoreMate ?? null,
-          san: node.san,
-        });
-        const { riskScore, riskLevel } = computeTimeTroubleRiskScore(
-          clockSeconds,
-          sharpnessScore
-        );
-        const evalSwingCp = Math.abs(afterCp - beforeCp);
-        const moveLabel = `${moveNum}.${isWhiteMove ? '' : '..'} ${node.san}`;
-        const headline = isNl
-          ? `${moveLabel}: ${clockText} op klok · scherpte ${sharpnessScore}/100`
-          : `${moveLabel}: ${clockText} remaining · sharpness ${sharpnessScore}/100`;
+    const clockSeconds = clockText ? parseClockToSeconds(clockText) : null;
+    if (clockText && clockSeconds !== null) {
+      hasClockData = true;
+      const sharpnessScore = computeBatchPositionSharpness({
+        fen: afterEval.fen,
+        wdl: afterEval.wdl ?? beforeEval.wdl,
+        prevCp: beforeCp,
+        currCp: afterEval.scoreCp ?? null,
+        currMate: afterEval.scoreMate ?? null,
+        san: node.san,
+      });
+      const { riskScore, riskLevel } = computeTimeTroubleRiskScore(
+        clockSeconds,
+        sharpnessScore
+      );
+      const evalSwingCp = Math.abs(afterCp - beforeCp);
+      const moveLabel = `${moveNum}.${isWhiteMove ? '' : '..'} ${node.san}`;
+      const headline = isNl
+        ? `${moveLabel}: ${clockText} op klok · scherpte ${sharpnessScore}/100`
+        : `${moveLabel}: ${clockText} remaining · sharpness ${sharpnessScore}/100`;
 
-        const riskItem: TimeTroubleRiskItem = {
-          nodeId: node.id,
-          moveNumber: moveNum,
-          color: moveColor,
-          san: node.san,
-          clockText,
-          clockSeconds,
-          sharpnessScore,
-          riskScore,
-          riskLevel,
-          evalSwingCp,
-          headline,
-        };
+      const riskItem: TimeTroubleRiskItem = {
+        nodeId: node.id,
+        moveNumber: moveNum,
+        color: moveColor,
+        san: node.san,
+        clockText,
+        clockSeconds,
+        sharpnessScore,
+        riskScore,
+        riskLevel,
+        evalSwingCp,
+        headline,
+      };
 
-        if (!peakTimeTroubleRisk || riskItem.riskScore > peakTimeTroubleRisk.riskScore) {
-          peakTimeTroubleRisk = riskItem;
-        }
-        if (riskItem.riskScore >= 25) {
-          allRiskItems.push(riskItem);
-        }
+      if (!peakTimeTroubleRisk || riskItem.riskScore > peakTimeTroubleRisk.riskScore) {
+        peakTimeTroubleRisk = riskItem;
+      }
+      if (riskItem.riskScore >= 25) {
+        allRiskItems.push(riskItem);
       }
     }
 
@@ -845,9 +853,29 @@ export function buildBroadcastAnalysisReport(
       parts.push(formatPgnEvalTag(afterEval.scoreCp, afterEval.scoreMate));
     }
     if (config.addBroadcastComments && secondantEval?.broadcastComment) {
-      parts.push(secondantEval.broadcastComment);
+      let enrichedComment = secondantEval.broadcastComment;
+      if (clockSeconds !== null && lossCp >= 50) {
+        const clockClause = formatClockPressureClause(clockSeconds, isNl);
+        if (clockClause) {
+          enrichedComment = `${enrichedComment} ${clockClause}.`;
+        }
+      }
+      if (
+        tensionArcNotesUsed < 2 &&
+        node.ply > 10 &&
+        (classification === 'mistake' || classification === 'blunder')
+      ) {
+        const arcNote = summarizeTensionArc(priorSharpness, isNl);
+        if (arcNote) {
+          enrichedComment = `${enrichedComment} ${arcNote}`;
+          tensionArcNotesUsed += 1;
+        }
+      }
+      parts.push(enrichedComment);
+      wroteProseCount += 1;
     } else if (config.addBroadcastComments && strongMoveNote) {
       parts.push(strongMoveNote);
+      wroteProseCount += 1;
     }
     const thresholdRank = REFUTATION_THRESHOLD_RANK[config.refutationThreshold] ?? 2;
     const classificationRank =
@@ -961,6 +989,17 @@ export function buildBroadcastAnalysisReport(
       : turningPoints.length === 0
         ? `Very solid game without major errors (White ${reviewed.whiteAccuracy}% · ${whiteAcpl} ACPL, Black ${reviewed.blackAccuracy}% · ${blackAcpl} ACPL).`
         : `White scored ${reviewed.whiteAccuracy}% accuracy (${whiteAcpl} ACPL) and Black ${reviewed.blackAccuracy}% (${blackAcpl} ACPL). The biggest turning point came at ${turningPoints[0].headline}.${themeTail}`;
+
+  if (
+    config.addBroadcastComments &&
+    totalAnalyzed > 0 &&
+    wroteProseCount === 0 &&
+    lastAnalyzedNodeId
+  ) {
+    const existing = workingTree.nodes[lastAnalyzedNodeId]?.comment;
+    const merged = mergeComment(existing, summaryText, config.preserveExistingComments, false);
+    workingTree = setNodeComment(workingTree, lastAnalyzedNodeId, merged);
+  }
 
   return {
     tree: workingTree,

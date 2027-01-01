@@ -361,12 +361,15 @@ export class PolyglotBookManager {
     return queryPolyglotFile(filePath, fen);
   }
 
-  async queryPosition(fen: string): Promise<PolyglotBookMove[]> {
-    if (this.books.length === 0) return [];
+  async queryPosition(fen: string, bookId?: string): Promise<PolyglotBookMove[]> {
+    const targetBooks = bookId
+      ? this.books.filter((b) => b.id === bookId)
+      : this.books;
+    if (targetBooks.length === 0) return [];
 
     const aggregated = new Map<string, { weight: number; learn: number; bookName: string }>();
 
-    for (const book of this.books) {
+    for (const book of targetBooks) {
       const hits = queryPolyglotBinRaw(book.filePath, fen);
       for (const h of hits) {
         const cur = aggregated.get(h.uci);

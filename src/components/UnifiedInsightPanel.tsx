@@ -10,6 +10,7 @@ import {
   Pause,
   Play,
   Sparkles,
+  Tv,
   User,
 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
@@ -200,6 +201,25 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
     resolveInitialUnifiedInsightView(initialRouteAlias, defaultView)
   );
   const [isRawTelemetryOpen, setIsRawTelemetryOpen] = useState(false);
+  const [tvMode, setTvMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('shamata_unified_tv_mode') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [tvTab, setTvTab] = useState<'story' | 'moves' | 'telemetry'>('story');
+  const toggleTvMode = () => {
+    setTvMode((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('shamata_unified_tv_mode', String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
   const [canScrollDown, setCanScrollDown] = useState(false);
   const scrollContainerRef = React.useRef<HTMLDivElement | null>(null);
 
@@ -465,6 +485,25 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
             </Button>
           )}
 
+          {activeView === 'insight' && !isSpoilerLocked && (
+            <Button
+              variant="secondary"
+              size="xs"
+              active={tvMode}
+              data-testid="unified-tv-mode-toggle"
+              aria-pressed={tvMode}
+              title={
+                isNl
+                  ? 'TV-weergave zonder scrollen (compacte sub-tabs: Verhaal | Zetten | Telemetrie)'
+                  : 'Zero-scroll TV View (compact sub-tabs: Story | Moves | Telemetry)'
+              }
+              onClick={toggleTvMode}
+            >
+              <Tv className="h-3 w-3 shrink-0" />
+              <span>{tvMode ? 'TV' : 'TV'}</span>
+            </Button>
+          )}
+
           {activeView === 'insight' && (
             <Button
               variant="secondary"
@@ -516,6 +555,184 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
             onOpenEngineManager={onOpenEngineManager}
             onInsertPvLine={onInsertPvLine}
           />
+        </div>
+      ) : tvMode && !isSpoilerLocked ? (
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          {/* Single compact verdict strip (replaces stacked Archetype + Layer 1 cards) */}
+          {(report || primaryLine) && (
+            <div
+              data-testid="unified-tv-verdict-bar"
+              className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2.5 py-1.5 text-[11px]"
+            >
+              <div className="flex flex-wrap items-center gap-1.5">
+                {primaryLine && (
+                  <span className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 font-mono text-[11.5px] font-bold tabular-nums text-[var(--sh-text-primary)]">
+                    {formatCanonicalEval(primaryLine.scoreCp, primaryLine.scoreMate)}
+                  </span>
+                )}
+                {report && (
+                  <>
+                    <span className="inline-flex items-center gap-1 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-1.5 py-0.5 font-mono text-[10.5px] tabular-nums text-[var(--sh-text-secondary)]">
+                      <Flame className="h-3 w-3 text-[var(--sh-accent-text)]" />
+                      <span>
+                        {localizeSharpnessTier(report.sharpness_tier, report.sharpness_label)}{' '}
+                        ({report.sharpness}/100)
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => effectiveEngineMove && onPlayUciMove?.(effectiveEngineMove)}
+                      className="inline-flex items-center gap-1 rounded border border-[var(--sh-accent-text)] bg-[var(--sh-bg-panel)] px-1.5 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums text-[var(--sh-text-primary)]"
+                    >
+                      <span>■</span>
+                      <span>{uciToSan(effectiveEngineMove)}</span>
+                    </button>
+                    {report.human_move && report.human_move !== effectiveEngineMove && (
+                      <button
+                        type="button"
+                        onClick={() => onPlayUciMove?.(report.human_move)}
+                        className="inline-flex items-center gap-1 rounded border border-dashed border-[var(--sh-status-info)] bg-[var(--sh-bg-panel)] px-1.5 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums text-[var(--sh-text-primary)]"
+                      >
+                        <span>○</span>
+                        <span>{uciToSan(report.human_move)}</span>
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+              <div className="flex items-center gap-2 font-mono text-[10px] tabular-nums text-[var(--sh-text-muted)]">
+                {report && (() => {
+                  const [ow] = formatWdlSummary(report.obj_wdl);
+                  const [hw] = formatWdlSummary(report.human_wdl);
+                  return (
+                    <span>
+                      W {ow}% → {hw}%
+                    </span>
+                  );
+                })()}
+                <span>d{report?.depth ?? shamataState?.depth ?? primaryLine?.depth ?? 0}</span>
+              </div>
+            </div>
+          )}
+
+          {/* Compact 3-tab zero-scroll selector */}
+          <div
+            role="tablist"
+            aria-label={isNl ? 'Shamata Studio TV-tabs' : 'Shamata Studio TV tabs'}
+            className="flex shrink-0 items-center gap-1 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] px-2.5 py-1"
+          >
+            {(
+              [
+                ['story', isNl ? 'Verhaal' : 'Story'],
+                [
+                  'moves',
+                  isNl
+                    ? `Zetten (${report?.candidates.length ?? 0})`
+                    : `Moves (${report?.candidates.length ?? 0})`,
+                ],
+                ['telemetry', isNl ? 'Telemetrie' : 'Telemetry'],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={tvTab === id}
+                data-testid={`unified-tv-tab-${id}`}
+                onClick={() => setTvTab(id)}
+                className={`rounded-[var(--sh-radius-btn,3px)] border px-2.5 py-0.5 text-[11px] font-medium transition ${
+                  tvTab === id
+                    ? 'border-[var(--sh-accent-text)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
+                    : 'border-transparent text-[var(--sh-text-muted)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {/* Active TV tab pane (zero-scroll on normal heights, graceful overflow on tiny panes) */}
+          <div className="min-h-0 flex-1 overflow-y-auto p-2">
+            {tvTab === 'story' && (
+              <ShamataStoryPanel
+                lang={lang}
+                fen={fen}
+                engineConfigs={engineConfigs}
+                engineStates={engineStates}
+                onPlayUciMove={onPlayUciMove}
+                embedded
+                section="story"
+                hideSplitIntentStrip
+              />
+            )}
+            {tvTab === 'moves' && (
+              <ShamataStoryPanel
+                lang={lang}
+                fen={fen}
+                engineConfigs={engineConfigs}
+                engineStates={engineStates}
+                onPlayUciMove={onPlayUciMove}
+                embedded
+                section="moves"
+                hideSplitIntentStrip
+              />
+            )}
+            {tvTab === 'telemetry' && (
+              <div className="space-y-2">
+                <ShamataArchetypeStrip
+                  lang={lang}
+                  fen={fen}
+                  report={report}
+                  primaryLine={primaryLine}
+                  secondLine={secondLine}
+                  previousFen={previousFen}
+                  lastPlayedUci={lastPlayedUci}
+                  prevEvalCpWhite={prevEvalCpWhite}
+                />
+                {pawnStructure && (
+                  <div className="flex items-center justify-between rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2.5 py-1.5 text-[11px]">
+                    <span className="font-semibold text-[var(--sh-accent-text)]">
+                      {pawnStructure.label}
+                    </span>
+                    <span className="truncate pl-2 text-[10.5px] text-[var(--sh-text-muted)]">
+                      {pawnStructure.planHint}
+                    </span>
+                  </div>
+                )}
+                {report && (() => {
+                  const [ow, od, ol] = formatWdlSummary(report.obj_wdl);
+                  const [hw, hd, hl] = formatWdlSummary(report.human_wdl);
+                  return (
+                    <div className="rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-2 font-mono text-[10.5px] tabular-nums text-[var(--sh-text-secondary)]">
+                      <div>
+                        {isNl
+                          ? `Obj. WDL (${sideToMoveLabel}): W ${ow}% · R ${od}% · V ${ol}%`
+                          : `Obj WDL (${sideToMoveLabel}): W ${ow}% · D ${od}% · L ${ol}%`}
+                      </div>
+                      <div className="mt-0.5 text-[var(--sh-text-primary)]">
+                        {isNl
+                          ? `Praktisch WDL (${sideToMoveLabel}): W ${hw}% · R ${hd}% · V ${hl}%`
+                          : `Human WDL (${sideToMoveLabel}): W ${hw}% · D ${hd}% · L ${hl}%`}
+                      </div>
+                    </div>
+                  );
+                })()}
+                <div className="overflow-hidden rounded border border-[var(--sh-border-subtle)]">
+                  <ShamataStudioPanel
+                    lang={lang}
+                    fen={fen}
+                    engineConfigs={engineConfigs}
+                    engineStates={engineStates}
+                    isAnalyzing={isAnalyzing}
+                    hideRawLog={true}
+                    onToggleAnalysis={onToggleAnalysis}
+                    onUpdateEngineConfig={onUpdateEngineConfig}
+                    onPlayUciMove={onPlayUciMove}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       ) : (
         <div
@@ -740,6 +957,7 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
                 engineStates={engineStates}
                 onPlayUciMove={onPlayUciMove}
                 embedded
+                hideSplitIntentStrip
               />
             </div>
           )}

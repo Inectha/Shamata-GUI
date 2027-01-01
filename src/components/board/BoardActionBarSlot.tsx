@@ -25,6 +25,7 @@ interface BoardFooterStatusProps {
   isNarrowFooter: boolean;
   clearRefutationPill: React.ReactNode;
   boardLockReason: string | null;
+  onClearBoardLock?: () => void;
   opening: OpeningInfo | null;
   isChess960?: boolean;
   chess960Sp?: number | null;
@@ -36,6 +37,7 @@ export const BoardFooterStatus: React.FC<BoardFooterStatusProps> = ({
   isNarrowFooter,
   clearRefutationPill,
   boardLockReason,
+  onClearBoardLock,
   opening,
   isChess960 = false,
   chess960Sp = null,
@@ -64,6 +66,20 @@ export const BoardFooterStatus: React.FC<BoardFooterStatusProps> = ({
       >
         <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--sh-accent-text)]" />
         <span className="min-w-0 truncate whitespace-nowrap">{boardLockReason}</span>
+        {onClearBoardLock && (
+          <button
+            type="button"
+            data-testid="board-lock-escape-btn"
+            aria-label={lang === 'nl' ? 'Ontgrendel bord / verlaat modus' : 'Unlock board / exit mode'}
+            onClick={(e) => {
+              e.stopPropagation();
+              onClearBoardLock();
+            }}
+            className="ml-0.5 inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full text-[10px] leading-none text-[var(--sh-text-muted)] transition hover:bg-[var(--sh-bg-subtle)] hover:text-[var(--sh-text-primary)]"
+          >
+            ×
+          </button>
+        )}
       </span>
     ) : opening ? (
       <>

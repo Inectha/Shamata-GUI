@@ -1,8 +1,13 @@
 import { AlertTriangle, BookOpenText, CheckCircle2, Cpu, Sparkles } from 'lucide-react';
 import React, { useMemo } from 'react';
 import { computeEngineDisagreement } from '../core/gmMetrics';
+import { buildSplitIntentSummary } from '../core/gmNarrativeHelpers';
 import { isShamataEngineConfig } from '../core/shamataProfiles';
-import { buildShamataMoveStory, type CandidateBadgeKind } from '../core/shamataStory';
+import {
+  buildShamataMoveStory,
+  resolveEffectiveEngineMove,
+  type CandidateBadgeKind,
+} from '../core/shamataStory';
 import type { EngineConfig, EngineLiveState, LanguageId } from '../types/chess';
 
 function candidateBadgeClasses(kind: CandidateBadgeKind): string {
@@ -22,6 +27,10 @@ export interface ShamataStoryPanelProps {
   engineStates: EngineLiveState[];
   onPlayUciMove?: (uci: string) => void;
   embedded?: boolean;
+  /** Optional slice so UnifiedInsightPanel TV-mode can show Story vs Moves without scrolling. */
+  section?: 'all' | 'story' | 'moves';
+  /** Hide the Split-Intent Strip when the host panel already shows Engine vs Human directly above. */
+  hideSplitIntentStrip?: boolean;
 }
 
 export const ShamataStoryPanel: React.FC<ShamataStoryPanelProps> = ({
@@ -31,6 +40,8 @@ export const ShamataStoryPanel: React.FC<ShamataStoryPanelProps> = ({
   engineStates,
   onPlayUciMove,
   embedded = false,
+  section = 'all',
+  hideSplitIntentStrip = false,
 }) => {
   const isNl = lang === 'nl';
 
@@ -77,6 +88,35 @@ export const ShamataStoryPanel: React.FC<ShamataStoryPanelProps> = ({
     [report, fen, lang, shamataLinesForFen, boardNumberedLines]
   );
 
+  const splitIntent = useMemo(() => {
+    if (!report || !story) return null;
+    const effMove = resolveEffectiveEngineMove(report, shamataLinesForFen);
+    const engCand = report.candidates.find((c) => c.move === effMove);
+    const humCand = report.candidates.find((c) => c.move === report.human_move);
+    const engStory = story.candidateStories.find((c) => c.moveUci === effMove);
+    const humStory = story.candidateStories.find((c) => c.moveUci === report.human_move);
+    const otherCp = report.candidates
+      .filter((c) => c.move !== effMove && Number.isFinite(c.obj_cp))
+      .map((c) => c.obj_cp)
+      .sort((a, b) => b - a);
+    const gapCp =
+      engCand && Number.isFinite(engCand.obj_cp) && otherCp.length > 0
+        ? engCand.obj_cp - otherCp[0]
+        : null;
+    return {
+      engSan: engStory?.moveSan || effMove,
+      humSan: humStory?.moveSan || report.human_move || engStory?.moveSan || '',
+      summary: buildSplitIntentSummary({
+        engineSan: engStory?.moveSan || effMove,
+        humanSan: humStory?.moveSan || report.human_move || engStory?.moveSan || '',
+        engineRisk: Math.round(engCand?.risk ?? 0),
+        humanRisk: Math.round(humCand?.risk ?? 0),
+        gapCp,
+        isNl,
+      }),
+    };
+  }, [report, story, shamataLinesForFen, isNl]);
+
   if (!story) {
     return (
       <div className="flex h-full flex-col items-center justify-center bg-[var(--sh-bg-panel)] p-6 text-center text-xs text-[var(--sh-text-muted)]">
@@ -103,7 +143,7 @@ export const ShamataStoryPanel: React.FC<ShamataStoryPanelProps> = ({
     >
       <div className="space-y-2.5">
         {/* Multi-Engine Disagreement Insight (when 2+ engines disagree) */}
-        {disagreement.hasDisagreement && (
+        {section !== 'moves' && disagreement.hasDisagreement && (
           <div className="rounded-[var(--sh-radius-card,4px)] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] p-2.5 text-[11.5px]">
             <div className="flex items-center gap-1.5 font-semibold text-[var(--sh-accent-text)]">
               <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
@@ -126,7 +166,36 @@ export const ShamataStoryPanel: React.FC<ShamataStoryPanelProps> = ({
         )}
 
         {/* Main Position Narrative */}
+        {section !== 'moves' && (
         <div className="rounded-[var(--sh-radius-card,4px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-3">
+          {!hideSplitIntentStrip && splitIntent && splitIntent.engSan && (
+            <div
+              data-testid="story-split-intent-strip"
+              className="mb-2 flex flex-wrap items-center justify-between gap-1.5 rounded-[var(--sh-radius-btn,3px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-2 py-1 text-[10.5px]"
+            >
+              <div className="flex items-center gap-1.5 font-mono tabular-nums">
+                <span className="inline-flex items-center gap-1 rounded-[2px] border border-[var(--sh-accent-text)] bg-[var(--sh-bg-panel)] px-1.5 py-0.5 font-semibold text-[var(--sh-text-primary)]">
+                  <span>■</span>
+                  <span>{splitIntent.engSan}</span>
+                </span>
+                {splitIntent.summary.diverges && splitIntent.humSan && (
+                  <>
+                    <span className="text-[var(--sh-text-muted)]">vs</span>
+                    <span className="inline-flex items-center gap-1 rounded-[2px] border border-dashed border-[var(--sh-status-info)] bg-[var(--sh-bg-panel)] px-1.5 py-0.5 font-semibold text-[var(--sh-text-primary)]">
+                      <span>○</span>
+                      <span>{splitIntent.humSan}</span>
+                    </span>
+                  </>
+                )}
+              </div>
+              <span
+                title={splitIntent.summary.tag}
+                className="truncate text-[10px] font-medium text-[var(--sh-accent-text)]"
+              >
+                {splitIntent.summary.badge} · {splitIntent.summary.tag}
+              </span>
+            </div>
+          )}
           <div className="mb-1.5 flex items-center gap-1.5 text-[10.5px] font-semibold tracking-wider text-[var(--sh-accent-text)] uppercase">
             <Sparkles className="h-3.5 w-3.5 shrink-0" />
             <span>
@@ -198,9 +267,10 @@ export const ShamataStoryPanel: React.FC<ShamataStoryPanelProps> = ({
             <span>{story.choiceSummary}</span>
           </div>
         </div>
+        )}
 
         {/* Readable Candidate Stories */}
-        {story.candidateStories.length > 0 && (
+        {section !== 'story' && story.candidateStories.length > 0 && (
           <div className="space-y-1.5">
             <div className="text-[10.5px] font-semibold tracking-wider text-[var(--sh-text-muted)] uppercase">
               {isNl
