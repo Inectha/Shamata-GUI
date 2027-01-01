@@ -16,7 +16,7 @@ on:
       engine_tag:
         description: 'Inectha/Shamata-NNUE release tag for ARM64 engine binary'
         required: false
-        default: 'v1.0.0'
+        default: 'v1.1.0'
 
 permissions:
   contents: read
@@ -93,7 +93,7 @@ jobs:
       - name: Run macOS ARM64 build
         uses: ./.github/actions/build-macos
         with:
-          engine_tag: ${{ inputs.engine_tag || 'v1.0.0' }}
+          engine_tag: ${{ inputs.engine_tag || 'v1.1.0' }}
 
   build-mac-retry-1:
     name: Build macOS ARM64 (Immediate Retry 2/4)
@@ -112,7 +112,7 @@ jobs:
       - name: Run macOS ARM64 build
         uses: ./.github/actions/build-macos
         with:
-          engine_tag: ${{ inputs.engine_tag || 'v1.0.0' }}
+          engine_tag: ${{ inputs.engine_tag || 'v1.1.0' }}
 
   build-mac-retry-2:
     name: Build macOS ARM64 (Immediate Retry 3/4)
@@ -131,7 +131,7 @@ jobs:
       - name: Run macOS ARM64 build
         uses: ./.github/actions/build-macos
         with:
-          engine_tag: ${{ inputs.engine_tag || 'v1.0.0' }}
+          engine_tag: ${{ inputs.engine_tag || 'v1.1.0' }}
 
   build-mac-retry-3:
     name: Build macOS ARM64 (Immediate Retry 4/4)
@@ -150,7 +150,7 @@ jobs:
       - name: Run macOS ARM64 build
         uses: ./.github/actions/build-macos
         with:
-          engine_tag: ${{ inputs.engine_tag || 'v1.0.0' }}
+          engine_tag: ${{ inputs.engine_tag || 'v1.1.0' }}
 
   attach-mac:
     name: Attach macOS Assets & Refresh SHA256SUMS.txt

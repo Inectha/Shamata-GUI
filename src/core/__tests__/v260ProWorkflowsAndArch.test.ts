@@ -200,7 +200,7 @@ describe('v2.6.0 — Multi-Arch CPU Selection, Remote-UCI WS, Pro-Workflows, Min
     }
     const hubHtml = fs.readFileSync(path.join(REPO_ROOT, 'docs', 'site', 'index.html'), 'utf8');
     expect(hubHtml).toContain("script-src 'self'");
-    expect(hubHtml).toContain('58.3M');
+    expect(hubHtml).toMatch(/58\.3\d*M/);
     const banned = new RegExp(`\\b(?:${['shred' + 'der', 'fri' + 'tz'].join('|')})\\b`, 'i');
     expect(hubHtml).not.toMatch(banned);
   });

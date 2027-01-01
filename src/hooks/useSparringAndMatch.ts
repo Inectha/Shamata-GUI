@@ -187,7 +187,31 @@ export function useSparringAndMatch(
     onEBoardRequestPhysicalSync,
   } = deps;
 
-  const activePlaySessionIdRef = useRef<string | null>(null);
+  const [playSession, setPlaySession] = useState<PlaySession | null>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.LAST_SESSION);
+      if (saved) {
+        const parsed = JSON.parse(saved) as { playSession?: PlaySession | null };
+        if (
+          parsed.playSession &&
+          parsed.playSession.active &&
+          parsed.playSession.status === 'playing'
+        ) {
+          return {
+            ...parsed.playSession,
+            engineThinking: false,
+            pendingCoachAlert: null,
+          };
+        }
+      }
+    } catch {
+      // ignore corrupted session storage
+    }
+    return null;
+  });
+  const activePlaySessionIdRef = useRef<string | null>(
+    playSession?.active && playSession.status === 'playing' ? playSession.sessionId : null
+  );
   const inFlightPlayKeyRef = useRef<string | null>(null);
   const cloudPlayAbortRef = useRef<AbortController | null>(null);
   const forceCloudFallbackRef = useRef<boolean>(false);
@@ -195,7 +219,9 @@ export function useSparringAndMatch(
     timerId: ReturnType<typeof setTimeout>;
     flush: () => void;
   } | null>(null);
-  const isFirstMoveOfSessionRef = useRef<boolean>(false);
+  const isFirstMoveOfSessionRef = useRef<boolean>(
+    Boolean(playSession?.active && playSession.status === 'playing')
+  );
   const autoSavedSessionIdsRef = useRef<Set<string>>(new Set());
 
   const [ratingLedger, setRatingLedger] = useState<PlayerRatingLedger>(() => {
@@ -238,28 +264,6 @@ export function useSparringAndMatch(
   >({});
   const mindReplayRef = useRef<Record<string, ShamataStudioReport>>({});
 
-  const [playSession, setPlaySession] = useState<PlaySession | null>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.LAST_SESSION);
-      if (saved) {
-        const parsed = JSON.parse(saved) as { playSession?: PlaySession | null };
-        if (
-          parsed.playSession &&
-          parsed.playSession.active &&
-          parsed.playSession.status === 'playing'
-        ) {
-          return {
-            ...parsed.playSession,
-            engineThinking: false,
-            pendingCoachAlert: null,
-          };
-        }
-      }
-    } catch {
-      // ignore corrupted session storage
-    }
-    return null;
-  });
   const [hintArrow, setHintArrow] = useState<BoardArrow | null>(null);
   const [hintLoading, setHintLoading] = useState(false);
   const [ratedOpponentGraceExpired, setRatedOpponentGraceExpired] = useState(false);

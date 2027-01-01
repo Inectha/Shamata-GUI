@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "name": "Shamata NNUE 1.0.0",
-  "version": "1.0.0",
+  "name": "Shamata NNUE 1.1.0",
+  "version": "1.1.0",
   "binary": "shamata.exe",
-  "sha256": "705031ac68b0807e8120c5a94661535d089951026faabdaa38083171af12cad5",
-  "size_bytes": 15664640,
+  "sha256": "5e77f5478e9ec31e10d4497debbcc995d45b5187d1b5fa804cff5bc6aafe459a",
+  "size_bytes": 15676928,
   "embedded_nnue": true,
   "eval_net": "gen13-v2-58m",
   "uci_schema_version": 2,
@@ -13,7 +13,7 @@
   "platform": "win32-x64",
   "license_file": "LICENSE-NNUE.md",
   "provenance": {
-    "training_games": "58.3M",
+    "training_games": "58.37M",
     "method": "pure-rl-zero-external-eval",
     "original": true
   },

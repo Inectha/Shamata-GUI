@@ -355,4 +355,152 @@ describe('useSparringAndMatch synchronous engineMatchRef cleanup regression', ()
     hook = renderHook('IDLE_SYNCED');
     expect(hook.playSession?.whiteTimeMs).toBe(frozenAtAlert);
   });
+
+  it('commits engine reply after restart when playSession is restored from LAST_SESSION (u/options93)', async () => {
+    vi.useFakeTimers();
+
+    const playEngineMoveMock = vi.fn(async () => ({
+      bestMove: 'b8c6',
+      scoreCp: 20,
+      scoreMate: null,
+      canceled: false,
+    }));
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: {
+        shamata: {
+          cancelPlayMove: vi.fn(),
+          disposePlayEngine: vi.fn(),
+          playEngineMove: playEngineMoveMock,
+          stopAnalysis: vi.fn(),
+        },
+      },
+    });
+
+    const engine: EngineConfig = {
+      id: 'eng-1',
+      name: 'Shamata NNUE',
+      path: 'shamata.exe',
+      enabled: true,
+      color: '#C99A5B',
+      threads: 1,
+      hash: 16,
+      multiPv: 1,
+    };
+    const userProfile: UserPlayerProfile = {
+      playerName: 'Tester',
+      elo: '1600',
+      title: '',
+      defaultSite: 'Local',
+      club: '',
+      autoApplyToPgn: false,
+      syncSparringElo: false,
+      completedOnboarding: true,
+      lastSeenVersion: '3.2.0',
+    };
+
+    const runScenario = async (humanThinkTime: boolean) => {
+      hookRuntime.reset();
+      playEngineMoveMock.mockClear();
+      globalThis.localStorage.setItem(
+        'shamata.lastSession.v1',
+        JSON.stringify({
+          playSession: {
+            sessionId: 'play_restored_1',
+            active: true,
+            engineId: 'eng-1',
+            engineKind: 'local',
+            engineName: 'Shamata NNUE',
+            playerColor: 'w',
+            startFen: INITIAL_FEN,
+            timeControl: null,
+            whiteTimeMs: 0,
+            blackTimeMs: 0,
+            eloLimit: 1600,
+            eloMode: 'manual',
+            rated: false,
+            coachSensitivity: 'off',
+            enginePace: 'normal',
+            humanThinkTime,
+            status: 'playing',
+            engineThinking: true,
+          },
+        })
+      );
+
+      let currentTree = createEmptyGameTree(INITIAL_FEN);
+      currentTree = addMoveAtNode(currentTree, currentTree.rootId, 'e2', 'e4')!;
+      currentTree = addMoveAtNode(currentTree, currentTree.currentNodeId, 'e7', 'e5')!;
+      const setTree = (
+        updater:
+          | ReturnType<typeof createEmptyGameTree>
+          | ((prev: ReturnType<typeof createEmptyGameTree>) => ReturnType<typeof createEmptyGameTree>)
+      ) => {
+        currentTree = typeof updater === 'function' ? updater(currentTree) : updater;
+      };
+
+      const renderHook = () => {
+        const mainline = getMainlineNodes(currentTree);
+        const latestFen = mainline[mainline.length - 1]?.fen ?? INITIAL_FEN;
+        hookRuntime.beginRender();
+        const res = useSparringAndMatch({
+          lang: 'en',
+          langRef: { current: 'en' as const },
+          tree: currentTree,
+          setTree: setTree as any,
+          currentFen: latestFen,
+          userProfile,
+          setUserProfile: vi.fn(),
+          soundEnabled: false,
+          engineConfigs: [engine],
+          engineConfigsRef: { current: [engine] },
+          cloudEngines: [],
+          setFlipped: vi.fn(),
+          setIsAnalyzing: vi.fn(),
+          setIsThreatMode: vi.fn(),
+          setIsAutoPlaying: vi.fn(),
+          setMultiPgnList: vi.fn(),
+          setActiveDrill: vi.fn(),
+          setReviewSummary: vi.fn(),
+          applyWorkspacePreset: vi.fn(),
+          handleSaveCurrentToLibrary: vi.fn(),
+          showToast: vi.fn(),
+          transitionStudioModeRef: { current: (_m, ok) => ok() },
+          eboardFsmState: 'IDLE_SYNCED',
+        });
+        hookRuntime.flushEffects();
+        return res;
+      };
+
+      // Simulate restart — restored session must start with engineThinking=false
+      let hook = renderHook();
+      expect(hook.playSession?.sessionId).toBe('play_restored_1');
+      expect(hook.playSession?.engineThinking).toBe(false);
+
+      // User plays the next move: 2. Nf3
+      currentTree = addMoveAtNode(currentTree, currentTree.currentNodeId, 'g1', 'f3')!;
+      hook = renderHook();
+      expect(playEngineMoveMock).toHaveBeenCalledTimes(1);
+      expect(playEngineMoveMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sessionId: 'play_restored_1',
+          isNewGame: true,
+        })
+      );
+
+      await Promise.resolve();
+      await Promise.resolve();
+      if (humanThinkTime) {
+        vi.advanceTimersByTime(15_000);
+      }
+
+      hook = renderHook();
+      const mainline = getMainlineNodes(currentTree);
+      expect(mainline[mainline.length - 1]?.uci).toBe('b8c6');
+      expect(hook.playSession?.engineThinking).toBe(false);
+    };
+
+    await runScenario(false);
+    await runScenario(true);
+  });
 });

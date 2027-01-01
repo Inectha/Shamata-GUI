@@ -2,6 +2,17 @@
 
 All notable changes to **Shamata** are documented in this file.
 
+## [3.2.1] — 2027-01-01
+
+### What's new
+- **Bundled Shamata NNUE 1.1.0 (`resources/engines/shamata.exe`, `engine-manifest.json`, cross-OS workflows):** Upgraded the built-in engine across Windows, Linux, and macOS releases to **`Shamata NNUE 1.1.0`** (embedded `gen13-v2-58m`, `14.18 MB`, `58.37M` pure-RL self-play positions): **`+50.74 ± 34.65 Elo`** over `1.0.0` (`200g 2+0.02`, `LOS 99.83%`), **`2.121M nps`** median (6-core AVX2 + LLVM-PGO, **`1.39×`** vs scalar), **`7.284M nps`** on 4 threads (`+84.6%`), Search Wave 5 (`4-stage MovePicker`, `tt_pv`, zero-alloc `MAX_PLY=96 / PV_WIDTH=64`), `Hash 1–16384`, `Clear Hash`, `UCI_Elo 800–3400`, and zero `d=1 +M(>=2)` mate-abort artifacts across all `266` verified games.
+
+### Try this first
+- Start a game against any bundled or external engine, close Shamata mid-game, reopen the app, and play your next move — the engine now resumes cleanly instead of getting stuck thinking.
+
+### Fixed
+- **Unfinished Game Restart Freeze (`useSparringAndMatch.ts`, reported by `u/options93` on `r/ComputerChess`):** Restored active sparring sessions from `LAST_SESSION` now immediately initialize `activePlaySessionIdRef` and `isFirstMoveOfSessionRef`, fixing the silent response drop that left `Engine thinking` stuck forever after restarting with any bundled, external, or cloud engine. Added permanent Vitest regression tests (`sparringMatchRefSync.test.ts`) covering both instant and human-paced replies.
+
 ## [3.2.0] — 2026-12-29
 
 ### What's new

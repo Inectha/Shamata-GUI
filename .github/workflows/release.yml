@@ -7,24 +7,24 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v3.2.0)'
+        description: 'Release tag (e.g. v3.2.1)'
         required: true
-        default: 'v3.2.0'
+        default: 'v3.2.1'
       engine_tag:
-        description: 'Inectha/Shamata-NNUE release tag for cross-OS binaries (e.g. v1.0.0)'
+        description: 'Inectha/Shamata-NNUE release tag for cross-OS binaries (e.g. v1.1.0)'
         required: false
-        default: 'v1.0.0'
+        default: 'v1.1.0'
   workflow_call:
     inputs:
       tag:
-        description: 'Release tag (e.g. v3.2.0)'
+        description: 'Release tag (e.g. v3.2.1)'
         required: true
         type: string
       engine_tag:
         description: 'Inectha/Shamata-NNUE release tag'
         required: false
         type: string
-        default: 'v1.0.0'
+        default: 'v1.1.0'
 
 permissions:
   contents: read
@@ -149,7 +149,7 @@ jobs:
     permissions:
       contents: read
     env:
-      ENGINE_TAG: ${{ inputs.engine_tag || 'v1.0.0' }}
+      ENGINE_TAG: ${{ inputs.engine_tag || 'v1.1.0' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
