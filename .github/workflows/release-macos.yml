@@ -5,8 +5,8 @@ on:
     tags:
       - 'v*'
   schedule:
-    # Unattended hourly retry while the latest release is missing macos-arm64.dmg
-    - cron: '17 * * * *'
+    # Unattended retry every 15 minutes while the latest release is missing macos-arm64.dmg
+    - cron: '*/15 * * * *'
   workflow_dispatch:
     inputs:
       tag:
@@ -17,6 +17,10 @@ on:
         description: 'Inectha/Shamata-NNUE release tag for ARM64 engine binary'
         required: false
         default: 'v1.1.0'
+      attempt:
+        description: 'Auto-retry attempt counter'
+        required: false
+        default: '1'
 
 permissions:
   contents: read
@@ -181,12 +185,13 @@ jobs:
       - name: Upload macOS Assets & Regenerate Complete SHA256SUMS.txt
         run: |
           set -euo pipefail
-          # Ensure release exists (wait up to 10 min on simultaneous tag push)
+          # Ensure release and Windows/Linux assets exist (avoid SHA256SUMS.txt race on simultaneous tag push)
           for i in $(seq 1 20); do
-            if gh release view "${TARGET_TAG}" --repo "${REPO}" >/dev/null 2>&1; then
+            ASSET_COUNT=$(gh release view "${TARGET_TAG}" --repo "${REPO}" --json assets --jq '[.assets[].name | select(startswith("Shamata-Setup-") or endswith("-win-x64.zip") or endswith("-linux-x64.AppImage") or endswith("-linux-x64.deb") or . == "latest.yml")] | length' 2>/dev/null || echo "0")
+            if [ "${ASSET_COUNT}" -ge 5 ]; then
               break
             fi
-            echo "Waiting for ${TARGET_TAG} release to be created by Windows+Linux workflow (${i}/20)..."
+            echo "Waiting for ${TARGET_TAG} Windows+Linux release assets (${ASSET_COUNT}/5, poll ${i}/20)..."
             sleep 30
           done
 
@@ -194,7 +199,8 @@ jobs:
 
           mkdir -p dist-all
           gh release download "${TARGET_TAG}" --repo "${REPO}" --pattern 'Shamata-*' --dir dist-all --clobber
-          (cd dist-all && sha256sum Shamata-* > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          gh release download "${TARGET_TAG}" --repo "${REPO}" --pattern 'latest.yml' --dir dist-all --clobber || true
+          (cd dist-all && sha256sum $(ls -1 | grep -v '^SHA256SUMS.txt$' | sort) > SHA256SUMS.txt && cat SHA256SUMS.txt)
           gh release upload "${TARGET_TAG}" --repo "${REPO}" --clobber dist-all/SHA256SUMS.txt
 
           # Remove temporary "Pending GitHub Actions macos-15" notice if present
@@ -204,3 +210,37 @@ jobs:
             printf '%s\n' "${CLEANED}" > /tmp/release-body.md
             gh release edit "${TARGET_TAG}" --repo "${REPO}" --notes-file /tmp/release-body.md
           fi
+
+  retry-on-queue-timeout:
+    name: Auto-Retry on Runner Queue Timeout
+    needs: [check-pending, build-mac, build-mac-retry-1, build-mac-retry-2, build-mac-retry-3]
+    if: always() && needs.check-pending.outputs.should_build == 'true' && needs.build-mac.result != 'success' && needs.build-mac-retry-1.result != 'success' && needs.build-mac-retry-2.result != 'success' && needs.build-mac-retry-3.result != 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.run_id }}
+      TARGET_TAG: ${{ needs.check-pending.outputs.tag }}
+      ENGINE_TAG: ${{ inputs.engine_tag || 'v1.1.0' }}
+      ATTEMPT: ${{ inputs.attempt || '1' }}
+      MAX_ATTEMPTS: '20'
+    steps:
+      - name: Check if failure was runner acquisition and re-queue immediately
+        run: |
+          set -euo pipefail
+          STEP_COUNT=$(gh api "repos/${REPO}/actions/runs/${RUN_ID}/jobs" --jq '[.jobs[] | select(.name | startswith("Build macOS ARM64")) | (.steps // []) | length] | max // 0')
+          echo "macOS build max step count: ${STEP_COUNT}"
+          if [ "${STEP_COUNT}" -gt 0 ]; then
+            echo "Build actually started on a runner (real build/test failure). Not auto-retrying immediately."
+            exit 0
+          fi
+          NEXT_ATTEMPT=$((ATTEMPT + 1))
+          if [ "${NEXT_ATTEMPT}" -gt "${MAX_ATTEMPTS}" ]; then
+            echo "Reached max immediate auto-retry attempts (${MAX_ATTEMPTS}). 15-minute cron will continue."
+            exit 0
+          fi
+          echo "Runner was never acquired (capacity timeout). Re-queueing immediately (attempt ${NEXT_ATTEMPT}/${MAX_ATTEMPTS})..."
+          gh workflow run release-macos.yml --repo "${REPO}" --ref main -f tag="${TARGET_TAG}" -f engine_tag="${ENGINE_TAG}" -f attempt="${NEXT_ATTEMPT}"
