@@ -171,7 +171,7 @@ jobs:
       REPO: ${{ github.repository }}
     steps:
       - name: Download macOS Artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: shamata-release-mac
           path: dist-mac
